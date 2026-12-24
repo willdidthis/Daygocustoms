@@ -331,6 +331,18 @@ const { useState, useEffect, useRef, useMemo, useCallback } = React;
 const CATALOG = {
   // ---- the garage's own lineup (made-up brands — every one has a 3D model, see LINEUP / STOCK_MODELS). Specs follow the
   // real trucks / car each is modelled on.
+  // (the sand rail: built in code — see buildRailScene. 120" wheelbase long-travel 2-seater, rear engine, RWD; the trim is
+  // the engine it comes with — any of them can be swapped in under Engine)
+  Dunco: {
+    'Sand Viper': [
+      { gen: 'Long Travel', years: [2024, 2026], body: 'rail', fs: 'rail', dims: [130, 182, 84, 62], trims: [
+        ['LS3 V8 · 2-seat', '6.2L LS3 V8', 525, 486, '30x10R14', 15, 90, 80, 45, 1900, 'RWD'],
+        ['Twin-Turbo LS · 2-seat', '7.0L twin-turbo LS V8', 1000, 880, '30x10R14', 15, 90, 80, 45, 2020, 'RWD'],
+        ['K24 Turbo · 2-seat', '2.4L turbo K24 I4', 420, 330, '30x10R14', 15, 90, 80, 45, 1640, 'RWD'],
+        ['VW 2.3 · 2-seat', '2.3L Type 1 flat-four', 180, 165, '30x10R14', 15, 90, 80, 45, 1520, 'RWD'],
+      ] },
+    ],
+  },
   Doyoda: {
     Dundra: [
       { gen: '1st Gen', years: [2000, 2006], body: 'pickup', fs: 'ifs', dims: [128.3, 217.5, 75.2, 71.7], trims: [
@@ -834,9 +846,9 @@ const CATALOG = {
   },
 };
 
-const BODY_LABEL = { pickup: 'Crew-cab pickup', suv: '4-door body-on-frame SUV', suv2: '2-door SUV', crossover: 'Crossover / unibody SUV', sedan: 'Sedan', coupe: 'Coupe', wagon: 'Wagon', hatchback: 'Wagon / hatchback' };
-const OH_FRAC = { pickup: 0.40, suv: 0.46, suv2: 0.50, crossover: 0.50, sedan: 0.42, coupe: 0.44, wagon: 0.46, hatchback: 0.46 };
-const FRAME_OFF = { pickup: 5, suv: 4, suv2: 4, crossover: 1.5, sedan: 1, coupe: 1, wagon: 1, hatchback: 1 };
+const BODY_LABEL = { pickup: 'Crew-cab pickup', suv: '4-door body-on-frame SUV', suv2: '2-door SUV', crossover: 'Crossover / unibody SUV', sedan: 'Sedan', coupe: 'Coupe', wagon: 'Wagon', hatchback: 'Wagon / hatchback', rail: 'Sand rail (tube chassis)' };
+const OH_FRAC = { pickup: 0.40, suv: 0.46, suv2: 0.50, crossover: 0.50, sedan: 0.42, coupe: 0.44, wagon: 0.46, hatchback: 0.46, rail: 0.46 };
+const FRAME_OFF = { pickup: 5, suv: 4, suv2: 4, crossover: 1.5, sedan: 1, coupe: 1, wagon: 1, hatchback: 1, rail: 0 };
 const INCH = 0.0254;
 // gravity on an airborne truck (m/s²): a bit over 1 g — at true 9.81 the jumps read floaty at game scale and you sailed too far
 const AIR_G = 13.2;
@@ -895,6 +907,7 @@ const LINEUP_TYPES = [
   { id: 'truck', label: 'Trucks', icon: 'Truck' }, { id: 'suv', label: 'SUVs', icon: 'CarFront' }, { id: 'sedan', label: 'Sedans', icon: 'Car' },
   { id: 'coupe', label: 'Coupes', icon: 'Car' }, { id: 'hatchback', label: 'Hatchbacks', icon: 'Car' }, { id: 'wagon', label: 'Wagons', icon: 'Car' },
   { id: 'convertible', label: 'Convertibles', icon: 'Car' }, { id: 'sports', label: 'Sports cars', icon: 'Gauge' }, { id: 'van', label: 'Vans', icon: 'Bus' },
+  { id: 'rail', label: 'Sand Rails', icon: 'Flag' },
 ];
 const LINEUP = [
   { type: 'truck', make: 'Doyoda', model: 'Dundra', blurb: 'The one that started it all. Regular, Access & Double Cab, every factory option, fully modded.',
@@ -918,6 +931,8 @@ const LINEUP = [
     gens: [{ gen: 'D92', label: 'D92', years: '2008–2013', note: '4.0 V8 · 6-speed manual · RWD' }] },
   { type: 'hatchback', make: 'DMW', model: 'D3 Touring', blurb: '503 hp xDrive super-wagon: a lift-up tailgate, AWD you can switch to 2WD, turbos and tuning.',
     gens: [{ gen: 'D81', label: 'D81 Touring', years: '2023–2025', note: '3.0 TT I6 · 8-speed · xDrive AWD' }] },
+  { type: 'rail', make: 'Dunco', model: 'Sand Viper', blurb: 'A long-travel sand rail: chromoly tube cage, rear engine (LS3, twin-turbo LS, turbo K24 or VW), paddles out back — it wheelies. Liveries, lights, whips, engines, shocks & more.',
+    gens: [{ gen: 'Long Travel', label: 'Long Travel 2-seat', years: '2024–2026', note: 'Rear engine · RWD · sequential' }] },
 ];
 // the vehicle a lineup generation opens with (its first catalog trim, latest year)
 const lineupVehicle = (make, model, gen) => { const gens = CATALOG[make][model], gi = Math.max(0, gens.findIndex((g) => g.gen === gen)); return makeVehicle(make, model, gi, gens[gi].years[1], 0, make === 'Doyoda' && model === 'Dundra' ? { cab: 'double', trim: 'SR5', engine: 'v8', drive: '4x4' } : undefined); };
@@ -1411,6 +1426,8 @@ const DACOMA_PROF = { engine3d: true, fix: dacomaFix, detailed: true, ownMirror:
   zoneDefaults: { hood: null } };
 const STOCK_MODELS = {
   'Doyoda|Dundra|1st Gen': { url: 'car.glb', ident: { cab: 'double' }, prof: { ...dundraDoors } },
+  // (the sand rail is built in code — 'proc:' sources skip the download; see fetchStock / loadCustomModel)
+  'Dunco|Sand Viper|Long Travel': { url: 'proc:rail', ident: {}, prof: { rail: true, rotY: 0, paint: /^rail_paint$/ } },
   'Doyoda|Dacoma|2.5 Gen 5 ft': { url: 'models/doyoda-dacoma-5ft.glb', ident: { cab: 'double' }, prof: DACOMA_PROF },
   'Doyoda|Dacoma|2.5 Gen 6 ft': { url: 'models/doyoda-dacoma-6ft.glb', ident: { cab: 'double' }, prof: DACOMA_PROF },
   'Doyoda|D-runner|4th Gen': { url: 'models/doyoda-drunner.glb', ident: {}, prof: { engine3d: true, suv: true, ownMirror: true, plateY: { rear: 1.04 }, /* (the rear plate in the liftgate's recessed pocket under the badge garnish) */ paint: /^Main_Paint$/, glass: /^Glass$/, notGlass: /^(Tail_Lights|Indicators)$/,
@@ -1965,6 +1982,9 @@ const TIRE_BRANDS = {
   ocrt:      { brand: 'Toyo', label: 'Open Country R/T', price: 300, tread: 'rt', text: 'TOYO TIRES   OPEN COUNTRY   R/T', desc: 'Rugged-terrain: big alternating blocks, chunky shoulder.' },
   at4w:      { brand: 'Falken', label: 'Wildpeak A/T4W', price: 140, tread: 'at4w', text: 'FALKEN   WILDPEAK   A/T4W', desc: 'Angled 5-row blocks with heavy shoulder notches.' },
   // (snow: far more grip on ice & packed snow — the snow map — a touch less on dry pavement; see driveStep)
+  // (sand: on the dunes the paddles pull like nothing else going forward — but they skate sideways, and on dirt or pavement
+  // they're the wrong tire; the fronts get smooth ribbed sand tires — see sandTires in driveStep)
+  paddle:    { brand: 'Daygo Sand', label: 'Paddle tires (rear) + ribbed fronts · for the dunes', price: 690, tread: 'paddle', text: 'DAYGO SAND   14 PADDLE   SAND ONLY', desc: 'Sand tires: 14 molded paddles on a smooth rear carcass scoop the dune and throw it — far more forward bite in soft sand than any lug, and less sinking — with ribbed fronts that steer instead of ploughing. They slide sideways more, and they\'re poor on dirt and pavement.' },
   studs:     { brand: 'Nokian', label: 'Hakkapeliitta LT3 · studded winter', price: 560, tread: 'stud', snow: true, text: 'NOKIAN   HAKKAPELIITTA LT3', desc: 'An off-road winter tire with steel studs set into every tread block — they bite into ice and packed snow like nothing else (on the snow map, ice holds like dirt). A little less grip on dry pavement.' },
 };
 // Grilles (2003–06 Tundra). letters: raised TOYOTA lettering; markers: amber "Raptor" marker lights.
@@ -2832,7 +2852,7 @@ function carTires(b, v) {
   return { F, R, f0, r0, stock: !legacy && !b.carRim && !b.tireWF && !b.tireWR && !b.tireAF && !b.tireAR };
 }
 // the tire on an axle (trucks: one size all round)
-const tireOf = (b, v, axle = 'F') => (b.car && isCarV(v) ? carTires(b, v)[axle] : tireSpec(b.tire, v));
+const tireOf = (b, v, axle = 'F') => (b.car && isCarV(v) ? carTires(b, v)[axle] : isRailV(v) ? railTires(b)[axle === 'R' ? 'R' : 'F'] : tireSpec(b.tire, v)); // (a rail: its own fronts & rears)
 const damageCost = (dmg) => dmg.reduce((s, d) => s + d.cost, 0);
 
 function computePrice(b, v, dmg = []) {
@@ -3314,6 +3334,7 @@ const ENVIRONMENTS = [
   { id: 'prerunner', hdri: 'qwantani_puresky', label: 'Pre-Runner Jump Track (huge jumps, whoops, road gap) · drivable', layout: 'prerunner', rot: 0, height: 1.7, radius: 1200, exposure: 1.0, fog: 0.0022 },
   { id: 'drift', hdri: 'qwantani_afternoon_puresky', label: 'Drift Road (two-lane through the forest) · drivable', layout: 'drift', rot: 0, height: 1.7, radius: 900, exposure: 1.0, fog: 0.0035 },
   { id: 'mountain', hdri: 'kloofendal_43d_clear_puresky', label: 'Mountain (430 m · long summit trail, steep short cuts, extreme ridge trail) · drivable', layout: 'mountain', rot: 0, height: 1.7, radius: 3000, exposure: 1.0, fog: 0.0011 },
+  { id: 'dunes', hdri: 'kloofendal_43d_clear_puresky', label: 'Sand Dunes (cactus strip · 4 trails · huge dune field · tracks stay in the sand) · drivable', layout: 'dunes', rot: 0, height: 1.7, radius: 3000, exposure: 1.0, fog: 0.00013 },
   // (more pre-runner tracks — jumps, whoops, berms, cross tracks — each somewhere else, with loose ground to manage: mud, sand, snow & ice)
   { id: 'prforest', hdri: 'kloofendal_48d_partly_cloudy_puresky', label: 'Pre-Runner · Forest (tight trees, mud bogs) · drivable', layout: 'prforest', rot: 0, height: 1.7, radius: 1200, exposure: 1.0, fog: 0.003 },
   { id: 'prsnow', hdri: 'kloofendal_overcast_puresky', label: 'Pre-Runner · Snow (packed snow, ice patches) · drivable', layout: 'prsnow', rot: 0, height: 1.7, radius: 1200, exposure: 1.1, fog: 0.004 },
@@ -3516,7 +3537,7 @@ function buildOutdoor(renderer) {
           #endif`)
         .replace('#include <map_fragment>', `${SC.map_fragment.replace('texture2D( map, vUv )', 'texture2D( map, pUv )')}
           diffuseColor.rgb *= pAO;
-          #ifdef USE_MAP
+          #if defined( USE_MAP ) && !defined( NOBREAK )
             // break up the tiling: a second sample of the same photo at another scale / offset, blended in large blotches,
             // plus broad light / dark patches — so the ground doesn't read as one small square stamped over and over
             float mN = texture2D(uPuddle, vWPos.xz / 53.0 + 0.27).r, mN2 = texture2D(uPuddle, vWPos.xz / 17.0 + 0.61).r;
@@ -5453,6 +5474,413 @@ function buildOutdoor(renderer) {
     };
   }
 
+  // ---------- the dunes' clipmap shader (see makeDunesMap): every grid's nodes come out of one float atlas by world node. Shared
+  // by the dunes' ground material and patched into the post-FX override materials (SSAO normals, depth of field) so those see
+  // the same ground — anything without the clipLv attribute reads 0 and is left exactly as it was
+  const CXU = { uCAt: { value: null }, uCO: { value: new Int32Array(12) }, uCT: { value: new Int32Array(6).fill(1) }, uCN: { value: new Int32Array(6) }, uCAx: { value: new Int32Array(6) }, uCS: { value: new Float32Array(6) }, uCB: { value: new Float32Array(6).fill(1) },
+    uCHo: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(1e9, 1e9, -1e9, -1e9)) }, uCMap2: { value: null }, uCMap3: { value: null }, uCTrk: { value: null }, uCTrkC: { value: new THREE.Vector3(0, 0, 512) } };
+  const CX_VS = `
+    attribute float clipLv; varying vec2 vCxW; varying float vCLv; varying vec2 vSD;
+    uniform highp sampler2D uCAt; uniform ivec2 uCO[6]; uniform int uCT[6]; uniform int uCN[6]; uniform int uCAx[6]; uniform float uCS[6]; uniform float uCB[6];
+    vec4 cxT(int L, ivec2 n) { int N = uCN[L], T = uCT[L]; ivec2 q = clamp(n, ivec2(0), ivec2(N)); ivec2 t = (uCO[L] + q + ivec2(T * 8192)) % T; return texelFetch(uCAt, ivec2(t.x + uCAx[L], t.y), 0); }
+    float cxB(int L, ivec2 n, vec4 t) { int N = uCN[L]; ivec2 q = clamp(n, ivec2(0), ivec2(N)); float e = float(min(min(q.x, q.y), min(N - q.x, N - q.y))); return mix(t.g, t.r, smoothstep(0.0, uCB[L], e)); }
+    float cxH(int L, ivec2 n) { return cxB(L, n, cxT(L, n)); }`;
+  const CX_MAIN = `
+    vec3 cxP = vec3(0.0), cxN = vec3(0.0, 1.0, 0.0); vSD = vec2(0.0); vCLv = clipLv;
+    if (clipLv > 0.5) { int L = int(clipLv + 0.5) - 1; int N = uCN[L]; float S = uCS[L]; ivec2 I = ivec2(position.xz + 0.5); vec4 C = cxT(L, I);
+      float dX = float(min(I.x + 1, N) - max(I.x - 1, 0)) * S, dZ = float(min(I.y + 1, N) - max(I.y - 1, 0)) * S;
+      cxN = normalize(vec3((cxH(L, I - ivec2(1, 0)) - cxH(L, I + ivec2(1, 0))) / dX, 1.0, (cxH(L, I - ivec2(0, 1)) - cxH(L, I + ivec2(0, 1))) / dZ));
+      cxP = vec3((float(uCO[L].x) + position.x) * S, cxB(L, I, C), (float(uCO[L].y) + position.z) * S); vSD = C.ba; }`;
+  const clipPatch = (sh, main) => {
+    Object.assign(sh.uniforms, CXU); const SC = THREE.ShaderChunk, v0 = sh.vertexShader;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', CX_VS + '\nvoid main() {\n' + CX_MAIN)
+      .replace('#include <beginnormal_vertex>', SC.beginnormal_vertex.replace('vec3 objectNormal = vec3( normal );', 'vec3 objectNormal = clipLv > 0.5 ? cxN : vec3( normal );'))
+      .replace('#include <begin_vertex>', SC.begin_vertex.replace('vec3 transformed = vec3( position );', 'vec3 transformed = clipLv > 0.5 ? cxP : vec3( position );') + '\nvCxW = (modelMatrix * vec4(transformed, 1.0)).xz;'
+        + (main ? '\n#ifdef USE_UV\nif (clipLv > 0.5) vUv = ( uvTransform * vec3( transformed.x, -transformed.z, 1.0 ) ).xy;\n#endif' : ''));
+    if (!sh.vertexShader.includes('? cxP :') && v0.includes('#include <begin_vertex>')) console.warn('clipPatch: begin_vertex chunk changed');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec2 vCxW; varying float vCLv; uniform vec4 uCHo[6];' + (main ? '\nvarying vec2 vSD; uniform sampler2D uCMap2; uniform sampler2D uCMap3; uniform sampler2D uCTrk; uniform vec3 uCTrkC;' : '') + '\nvoid main() {\n  if (vCLv > 0.5) { vec4 Ho = uCHo[int(vCLv + 0.5) - 1]; if (vCxW.x > Ho.x && vCxW.x < Ho.z && vCxW.y > Ho.y && vCxW.y < Ho.w) discard; }');
+    // (the ground's own look: dune sand · the floor's sandy hardpack · the mountains' rock, from each node's surface value;
+    // tracks darken it — far ones from the mark texture, the dug ruts round the truck by their depth)
+    if (main) sh.fragmentShader = sh.fragmentShader.replace('diffuseColor.rgb *= pAO;', `diffuseColor.rgb *= pAO;
+      if (vCLv > 0.5) { float wH = smoothstep(0.02, 0.5, vSD.x), wR = smoothstep(0.55, 1.0, vSD.x); vec3 gv = texture2D(uCMap2, pUv * 1.3).rgb;
+        // (the tiling broken up gently — wide soft swathes of a second, larger sample, and the wind's long light & dark bands — no blotches)
+        diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, pUv * 0.37 + vec2(0.21, 0.63)).rgb * diffuse * pAO, 0.45 * smoothstep(0.3, 0.7, texture2D(uPuddle, vWPos.xz / 160.0).r));
+        diffuseColor.rgb *= 0.9 + 0.2 * texture2D(uPuddle, vec2(vWPos.x / 900.0, vWPos.z / 340.0) + 0.17).r;
+        diffuseColor.rgb = mix(diffuseColor.rgb, gv * vec3(0.84, 0.72, 0.58) * (0.85 + 0.3 * texture2D(uPuddle, vWPos.xz / 37.0 + 0.3).r), wH * (1.0 - wR));
+        if (wR > 0.0) { vec3 rk = texture2D(uCMap3, vWPos.xz * vec2(1.0, -1.0) / 61.0).rgb; float ny = normalize(vWNor).y; // (the ranges: weathered rock, darker on the steep faces, banded in big patches)
+          rk *= mix(vec3(0.86, 0.68, 0.55), vec3(0.5, 0.42, 0.4), smoothstep(0.88, 0.55, ny)) * (0.75 + 0.5 * texture2D(uPuddle, vWPos.xz / 1300.0 + 0.4).r);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(gv * vec3(0.7, 0.58, 0.47), rk, smoothstep(0.62, 0.9, vSD.x)), wR); }
+        float tk = texture2D(uCTrk, vWPos.xz / uCTrkC.z).r * (1.0 - smoothstep(uCTrkC.z * 0.36, uCTrkC.z * 0.47, distance(vWPos.xz, uCTrkC.xy)));
+        diffuseColor.rgb *= 1.0 - 0.26 * tk - 0.2 * smoothstep(0.003, 0.05, vSD.y); }`);
+  };
+  // ---------- SAND DUNES (2026-12): a 6.6 × 4.2 km desert. The start strip — desert floor with bushes & cacti, four tracks
+  // through them (whoops, ruts, kickers, rollers, tabletops) and three sandy washes across — runs east into a big dune field:
+  // transverse ridges with slip faces and smaller dunes over them, star dunes, seif ridges, barchans, sand holes and whoop
+  // runs, mountains all round in the distance. The ground is a clipmap — square grids each 4× coarser than the one inside,
+  // the finest (12.5 cm) round the truck — whose heights are worked out here as you move, so the sand can take the tires:
+  // every tire presses its rut and spinning digs (see `dig`); ruts stay until Reset tracks. Far off, the tracks are a mark
+  // texture round you (0.5 m cells, ±250 m)
+  let DUNE = null;
+  function makeDunesMap() {
+    const G = new THREE.Group(); G.visible = false; G.userData.noScan = true; g.add(G);
+    const col0 = [], X0 = -320, X1 = 6300, Z0 = -2100, Z1 = 2100, rq = mulberry32(9301);
+    const hsh = (ix, iz) => { let h = (Math.imul(ix, 374761393) + Math.imul(iz, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const vn = (x, z) => { const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz, ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz), a = hsh(ix, iz), b = hsh(ix + 1, iz), c = hsh(ix, iz + 1), e = hsh(ix + 1, iz + 1);
+      return a + (b - a) * ux + (c - a) * uz + (a - b - c + e) * ux * uz; };
+    const fbm = (x, z, o) => { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vn(x * f + i * 17.3, z * f - i * 9.1); n += a; f *= 2.07; a *= 0.5; } return s / n; };
+    const nz = (v) => (v < 0.28 ? 0 : v > 0.72 ? 1 : (v - 0.28) / 0.44); // (fbm sits round 0.5 — spread to 0…1)
+    const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
+    // ---- the desert floor: gentle rolls and swells (dead level on the start pad), rising slowly toward the dunes
+    const floorH = (x, z) => (5.2 * (fbm(x / 240, z / 240, 3) - 0.5) + 1.1 * Math.sin(x / 133 + 0.7) * Math.sin(z / 171 + 1.9) + 0.35 * (vn(x / 31, z / 31) - 0.5)) * smt(28, 95, Math.hypot(x, z)) + 9 * smt(1200, 4200, x);
+    // three dry washes winding across the strip: sandy flat-bottomed channels, every track dips through them
+    const WASH = [[560, 18, 1.9, 1.3], [1180, 26, 2.6, 4.1], [1830, 21, 2.2, 2.4]].map(([x, w, dp, ph]) => ({ x, w, dp, ph }));
+    let wK = 0; // (scratch: how far into a wash, 0…1)
+    const washAt = (x, z) => { wK = 0; if (x < 400 || x > 2000) return 0; let h = 0;
+      for (const W of WASH) { const dx = Math.abs(x - W.x - 46 * Math.sin(z / 160 + W.ph) - 22 * Math.sin(z / 61 + W.ph * 2)); if (dx > W.w) continue; const t = 1 - smt(W.w * 0.3, W.w * 0.5, dx); if (-W.dp * t < h) h = -W.dp * t; if (t > wK) wK = t; }
+      return h; };
+    // ---- the dune field (the erg), from ~2.2 km east. One dune's profile across its wavelength: the windward side rising from
+    // the trough to the crest at 1 − f, then the slip face (~32°) down to the next trough
+    const ergM = (x, z) => smt(2150, 3050, x + 300 * (fbm(z / 640 + 3.1, 0.7, 2) - 0.5));
+    const saw = (fr, f) => { const c = 1 - f; if (fr < c) { const t = fr / c; return 0.5 * t * t * (3 - 2 * t) + 0.5 * t * Math.sqrt(t); } const t = (fr - c) / f; return 1 - t * t * (3 - 2 * t); };
+    const field = (x, z, m, det) => {
+      // the big transverse ridges (wind from the west: their slip faces drop to the east), ~520 m apart, each crest rising
+      // and falling along its length (saddles to cross by), meandering
+      const mz = 80 * Math.sin(z / 340 + 1.3) + 38 * Math.sin(z / 137 + x / 480) + 140 * (fbm(x / 1150, z / 1150, 2) - 0.5);
+      const ph = (x + mz) / 520 + 1.4 * fbm(x / 1600 + 7, z / 1600 + 1, 2), row = Math.floor(ph);
+      const A = m * (18 + 56 * Math.pow(nz(fbm(x / 1300 + 3, z / 1300 + 9, 3)), 1.3)) * (0.6 + 0.4 * Math.sin(z / 105 + row * 2.4 + 0.9 * Math.sin(x / 230)));
+      let h = A * saw(ph - row, THREE.MathUtils.clamp((2.5 * A) / 520, 0.1, 0.42));
+      if (det > 30) return h + m * 3; // (the far rings: the small dunes' average)
+      // smaller dunes over them and across the pans between (turned ~25°, ~150 m apart)
+      const xr = x * 0.906 + z * 0.423, zr = z * 0.906 - x * 0.423, mz2 = 26 * Math.sin(zr / 90 + 0.4) + 50 * (fbm(xr / 520 + 2, zr / 520, 2) - 0.5);
+      const ph2 = (xr + mz2) / 150 + 0.8 * fbm(xr / 700, zr / 700 + 4, 2), row2 = Math.floor(ph2);
+      const A2 = m * (2.5 + 8 * nz(fbm(xr / 600 + 11, zr / 600 + 5, 2))) * (0.5 + 0.5 * Math.sin(zr / 60 + row2 * 1.7));
+      return h + A2 * saw(ph2 - row2, THREE.MathUtils.clamp((2.5 * A2) / 150, 0.1, 0.4)); };
+    // seif dunes up the north side: long sharp-crested ridges running east–west, ~380 m apart
+    const seif = (x, z) => { const zc = z - 25 * Math.sin(x / 170) - 70 * Math.sin(x / 560 + 1), k = Math.floor((zc + 190) / 380), d = Math.abs(zc - k * 380);
+      return (22 + 30 * nz(fbm(x / 900 + k * 3.3, k * 1.7, 2))) * Math.pow(Math.max(0, 1 - d / 115), 1.5); };
+    // mountains all the way round, beyond the edge — the reference on the skyline wherever you are
+    // (rocky foothills from ~150 m past the edge, the ranges themselves 1–4 km out: big on the skyline, never a wall over you)
+    const mtnH = (x, z) => { const dO = Math.max(X0 - x, x - X1, Z0 - z, z - Z1) + 150 * (fbm(x / 800, z / 800, 2) - 0.5); if (dO < 110) return 0;
+      const r1 = 1 - Math.abs(2 * fbm(x / 2100 + 5, z / 2100 + 3, 4) - 1), r2 = 1 - Math.abs(2 * fbm(x / 640 + 1, z / 640 + 8, 3) - 1);
+      return smt(700, 3600, dO) * (160 + 920 * r1 * r1 + 170 * r2 * r2) + smt(110, 700, dO) * (14 + 46 * r2 * r2) * (1 - 0.6 * smt(1500, 3000, dO)) + smt(110, 450, dO) * 9 * fbm(x / 60, z / 60, 2); };
+    // ---- dune features in a coarse hash: star dunes, barchans, sand holes, whoop runs
+    const FH = new Map(), FCs = 128, fk = (cx, cz) => (cx + 1000) * 2048 + (cz + 1000);
+    const addF = (f, R, cx0 = f.x, cz0 = f.z) => { for (let cx = Math.floor((cx0 - R) / FCs); cx <= Math.floor((cx0 + R) / FCs); cx++) for (let cz = Math.floor((cz0 - R) / FCs); cz <= Math.floor((cz0 + R) / FCs); cz++) { const k = fk(cx, cz); (FH.get(k) || FH.set(k, []).get(k)).push(f); } };
+    let fSand = 0; // (scratch: on a dune feature — sand, not the floor's hardpack)
+    const feats = (x, z, hb, h, det) => { fSand = 0; const L = FH.get(fk(Math.floor(x / FCs), Math.floor(z / FCs))); if (!L) return h;
+      for (let i = 0; i < L.length; i++) { const f = L[i], dx = x - f.x, dz = z - f.z;
+        if (f.t === 0) { // star dune: arms radiating from a sharp peak, concave flanks
+          const r = Math.hypot(dx, dz); if (r >= f.R) continue; const th = Math.atan2(dz, dx), af = Math.pow(Math.abs(Math.cos((f.k / 2) * (th - f.th) + 0.35 * Math.sin(2 * th + f.th))), 0.6), u = r / (f.R * (0.6 + 0.4 * af));
+          if (u < 1) { h = smax(h, hb + f.H * Math.pow(1 - u, 1.4), 10); fSand = 1; } }
+        else if (f.t === 1) { // barchan: a crescent, horns downwind (east), its slip face in the hollow between them
+          const qa = (dx / f.a) ** 2 + (dz / f.b) ** 2; if (qa >= 1) continue; const u2 = (dx - 0.55 * f.a) / (0.78 * f.a), v2 = dz / (0.72 * f.b), qb = u2 * u2 + v2 * v2;
+          const hh = f.H * Math.max(0, (1 - qa) ** 2 - 0.92 * (qb < 1 ? (1 - qb) ** 2 : 0)); if (hh > 0.02) { h += hh; fSand = 1; } }
+        else if (f.t === 2) { const d2 = dx * dx + dz * dz; if (d2 > 9 * f.s * f.s) continue; h -= f.D * Math.exp(-d2 / (2 * f.s * f.s)); if (fSand < 0.6) fSand = 0.6; } // sand hole (a bowl)
+        else { // a whoop run down a pan between dunes
+          const a = dx * f.dx + dz * f.dz, l = Math.abs(-dx * f.dz + dz * f.dx); if (a < 0 || a > f.L || l > f.W + 3) continue;
+          const e = smt(0, 2 * f.lam, a) * (1 - smt(f.L - 2 * f.lam, f.L, a)) * (1 - smt(f.W, f.W + 3, l));
+          h += f.A * (det > f.lam / 4 ? 0.5 : 0.5 - 0.5 * Math.cos((2 * Math.PI * a) / f.lam)) * e; } }
+      return h; };
+    // the stars — THE BIG ONE first: a three-armed giant right where the trails come into the dunes
+    const STARS = [[2980, 120, 88, 390, 3, 0.4], [3650, 760, 118, 430, 5, 1.1], [4750, -880, 138, 480, 4, 0.2], [5450, 330, 112, 400, 5, 2.0], [3350, -1250, 96, 370, 4, 0.9], [4380, 1480, 104, 400, 4, 1.6], [5650, -1620, 92, 350, 3, 0.7]];
+    STARS.forEach(([x, z, H, R, k, th]) => addF({ t: 0, x, z, H, R, k, th }, R));
+    for (let n = 0; n < 55; n++) { const H = 3 + Math.pow(rq(), 1.4) * 10, f = { t: 1, x: 1950 + rq() * 950, z: Z0 + 200 + rq() * (Z1 - Z0 - 400), H, a: H * (5.5 + rq() * 2), b: H * (4.6 + rq() * 1.5) }; addF(f, Math.max(f.a, f.b)); }
+    for (let n = 0; n < 30; n++) { const H = 4 + Math.pow(rq(), 1.3) * 10, f = { t: 1, x: 3000 + rq() * 3000, z: Z0 + 250 + rq() * (Z1 - Z0 - 500), H, a: H * (5.5 + rq() * 2), b: H * (4.6 + rq() * 1.5) }; addF(f, Math.max(f.a, f.b)); }
+    for (let n = 0; n < 160; n++) { const s = 7 + rq() * 17, f = { t: 2, x: 2500 + rq() * 3600, z: Z0 + 200 + rq() * (Z1 - Z0 - 400), D: 2 + rq() * 9 * (s / 24), s }; addF(f, 3 * s); }
+    for (let n = 0; n < 26; n++) { const s = 4 + rq() * 5, f = { t: 2, x: 320 + rq() * 1900, z: -1700 + rq() * 3400, D: 0.8 + rq() * 1.8, s }; if (Math.hypot(f.x, f.z) > 120) addF(f, 3 * s); }
+    // ---- the start strip's four tracks, all leaving the start pad and fanning out east to the dunes
+    const TDEF = [['MAIN WASH ROAD', 'road', 5.4, -40, 26, 'wide & fast · rollers · kickers'], ['WHOOP ALLEY', 'whoops', 4.4, 560, 34, 'whoops · whoops · whoops'], ['RUT RUN', 'ruts', 3.8, -620, 40, 'deep ruts · dips · moguls'], ['JUMP LINE', 'jumps', 5.2, 250, 22, 'tabletops · doubles · kickers']];
+    const TRK = TDEF.map(([name, style, w, zEnd, wan, blurb], ti) => {
+      const r = mulberry32(9400 + ti * 17), pts = [[0, 0], [16, 0]];
+      for (let x = 70; x <= 2560; x += 70) pts.push([x, zEnd * smt(0, 900, x) + wan * 2.2 * Math.sin(x / 310 + ti * 1.7) * smt(80, 400, x) + (r() - 0.5) * wan * smt(60, 300, x)]);
+      const crv = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'); crv.arcLengthDivisions = 8000;
+      const L = crv.getLength(), N = Math.floor(L), S = [];
+      for (let i = 0; i <= N; i++) { const u = i / N, p = crv.getPointAt(u), t = crv.getTangentAt(u); S.push({ x: p.x, z: p.z, tx: t.x, tz: t.z, s: (i * L) / N }); }
+      // the features down it, by style
+      const F = []; let s = 80 + r() * 30;
+      while (s < L - 70) { const p = r();
+        if (style === 'road') { if (p < 0.42) { const len = 24 + r() * 18; F.push({ k: 'roll', a: s, b: s + len, h: 0.9 + r() * 1.3 }); s += len + 60 + r() * 90; } else if (p < 0.68) { F.push({ k: 'kick', a: s, b: s + 11, h: 1.0 + r() * 0.5 }); s += 80 + r() * 80; } else if (p < 0.84) { const len = 80 + r() * 60; F.push({ k: 'whoop', a: s, b: s + len, lam: 12 + r() * 3, h: 0.4 + r() * 0.3 }); s += len + 80; } else { const len = 16 + r() * 10; F.push({ k: 'dip', a: s, b: s + len, h: 0.9 + r() * 0.8 }); s += len + 80; } }
+        else if (style === 'whoops') { if (p < 0.72) { const len = 120 + r() * 140; F.push({ k: 'whoop', a: s, b: s + len, lam: 9.5 + r() * 3.5, h: 0.55 + r() * 0.5 }); s += len + 40 + r() * 50; } else { const len = 22 + r() * 14; F.push({ k: 'roll', a: s, b: s + len, h: 1 + r() }); s += len + 40; } }
+        else if (style === 'ruts') { const len = 60 + r() * 140; F.push({ k: 'rut', a: s, b: s + len, h: 0.14 + r() * 0.18 }); if (r() < 0.5) F.push({ k: 'dip', a: s + len * 0.4, b: s + len * 0.4 + 12 + r() * 8, h: 0.7 + r() * 0.9 }); if (r() < 0.45) F.push({ k: 'mog', a: s + len + 4, b: s + len + 40 + r() * 30, h: 0.35 + r() * 0.3 }); s += len + 20 + r() * 50; }
+        else { if (p < 0.38) { F.push({ k: 'table', a: s, b: s + 36, h: 1.4 + r() * 0.8 }); s += 36 + 60 + r() * 50; } else if (p < 0.6) { F.push({ k: 'kick', a: s, b: s + 11, h: 1.1 + r() * 0.6 }); s += 70 + r() * 60; } else if (p < 0.82) { F.push({ k: 'double', a: s, b: s + 34, h: 1.3 + r() * 0.6 }); s += 34 + 60 + r() * 50; } else { const len = 22 + r() * 10; F.push({ k: 'roll', a: s, b: s + len, h: 1.4 + r() * 0.8 }); s += len + 50; } } }
+      const bk = []; for (let i = 0; i <= Math.ceil(L / 40); i++) bk.push(F.filter((f) => f.a < (i + 1) * 40 && f.b > i * 40));
+      return { name, style, w, blurb, S, L, F, bk, rut: style === 'whoops' ? 0.06 : style === 'ruts' ? 0.11 : style === 'road' ? 0.03 : 0 }; });
+    // (each 24 m cell lists every track sample within reach of it: the nearest-track test is one lookup and a short loop)
+    const TC = 24, TCell = new Map(), tck = (cx, cz) => (cx + 1000) * 2048 + (cz + 1000);
+    TRK.forEach((T, ti) => T.S.forEach((p, i) => { const R = T.w / 2 + 6; for (let cx = Math.floor((p.x - R) / TC); cx <= Math.floor((p.x + R) / TC); cx++) for (let cz = Math.floor((p.z - R) / TC); cz <= Math.floor((p.z + R) / TC); cz++) { const k = tck(cx, cz); (TCell.get(k) || TCell.set(k, []).get(k)).push(ti * 100000 + i); } }));
+    let tkT = null, tkS = 0, tkL = 0; // (scratch: the nearest track, how far along it, how far across)
+    const nearT = (x, z) => { tkT = null; const L = TCell.get(tck(Math.floor(x / TC), Math.floor(z / TC))); if (!L) return false; let bd = 1e18, bt = 0, bi = 0;
+      for (let k = 0; k < L.length; k++) { const e = L[k], ti = (e / 100000) | 0, i = e - ti * 100000, p = TRK[ti].S[i], dd = (x - p.x) * (x - p.x) + (z - p.z) * (z - p.z); if (dd < bd) { bd = dd; bt = ti; bi = i; } }
+      const T = TRK[bt], p = T.S[bi]; tkT = T; tkL = -(x - p.x) * p.tz + (z - p.z) * p.tx; tkS = p.s + (x - p.x) * p.tx + (z - p.z) * p.tz; return true; };
+    const trackProf = (T, s, l, det) => {
+      const al = Math.abs(l), hw = T.w / 2, lat = 1 - smt(hw + 0.5, hw + 4, al);
+      let h = -0.09 * (1 - smt(hw - 0.4, hw + 0.7, al)) + 0.13 * Math.max(0, 1 - Math.abs(al - hw - 0.75) / 0.75), rutD = T.rut; // (the worn bed, the sand pushed up along its edges)
+      const B = T.bk[Math.max(0, Math.min(T.bk.length - 1, Math.floor(s / 40)))];
+      for (let i = 0; i < B.length; i++) { const f = B[i]; if (s < f.a || s > f.b) continue; const x = s - f.a, t = x / (f.b - f.a);
+        if (f.k === 'roll') h += f.h * Math.sin(Math.PI * t) ** 2 * lat;
+        else if (f.k === 'dip') h -= f.h * Math.sin(Math.PI * t) ** 2 * lat;
+        else if (f.k === 'whoop') { const e = smt(0, 2 * f.lam, x) * (1 - smt(f.b - f.a - 2 * f.lam, f.b - f.a, x)); h += f.h * (det > f.lam / 4 ? 0.5 : 0.5 - 0.5 * Math.cos((2 * Math.PI * x) / f.lam)) * e * lat; }
+        else if (f.k === 'kick') h += (x < 8 ? f.h * Math.pow(x / 8, 1.7) : f.h * Math.max(0, 1 - (x - 8) / 3)) * lat; // (a steep lip, then the ground falls away)
+        else if (f.k === 'table') h += f.h * (x < 10 ? Math.pow(x / 10, 1.3) : x < 24 ? 1 : Math.pow(Math.max(0, 1 - (x - 24) / 12), 1.2)) * lat;
+        else if (f.k === 'double') h += f.h * (x < 9 ? Math.pow(x / 9, 1.5) : x < 11 ? Math.max(0, 1 - (x - 9) / 2) * 0.6 + 0.4 * (1 - (x - 9) / 2) : x < 23 ? 0 : x < 34 ? Math.sin((Math.PI * (x - 23)) / 22) : 0) * lat;
+        else if (f.k === 'rut') rutD = Math.max(rutD, f.h * Math.pow(Math.sin(Math.PI * t), 0.4));
+        else if (f.k === 'mog' && det < 1) h += f.h * (vn(s / 3.1 + f.a, l / 1.6) - 0.5) * 2.4 * lat * Math.sin(Math.PI * t); }
+      if (rutD > 0 && det < 0.3) { const q1 = (al - 0.86) / 0.17, q2 = (al - 1.34) / 0.16; h += rutD * (0.28 * Math.exp(-q2 * q2) - Math.exp(-q1 * q1)); } // (the two ruts, the sand they threw up beside them)
+      return h; };
+    // ---- the whole ground. det: the grid spacing it's for (0 = the truck's own — every detail); scratch out: eM (dune field),
+    // hbS (floor under any dune), mK (mountain), plus wK / fSand / tkT from the parts
+    let eM = 0, hbS = 0, mK = 0;
+    const heightAt = (x, z, det) => {
+      const hb = floorH(x, z) + washAt(x, z); hbS = hb; eM = x > 1900 ? ergM(x, z) : 0; let h = hb;
+      if (eM > 0) { const sw = smt(850, 1350, z); h += field(x, z, eM, det) * (1 - 0.55 * sw); if (sw > 0) h = smax(h, hb + seif(x, z) * eM * sw, 6); }
+      h = feats(x, z, hb, h, det); tkT = null;
+      if (x > -60 && x < 2720 && nearT(x, z)) h +=trackProf(tkT, tkS, tkL, det) * smt(8, 36, Math.hypot(x, z));
+      mK = x < X0 + 260 || x > X1 - 260 || z < Z0 + 260 || z > Z1 - 260 ? mtnH(x, z) : 0;
+      return h + mK; };
+    // (the texture each node blends to: 0 dune sand · 0.5 the floor's sandy hardpack · 1 rock — from the scratch above)
+    const surfOf = () => { if (mK > 6) return 0.5 + 0.5 * smt(6, 50, mK); const onT = tkT && Math.abs(tkL) < tkT.w / 2 + 0.4; return 0.5 * (1 - eM) * (1 - fSand) * (1 - 0.85 * wK) * (onT ? 0.1 : 1); };
+    // grip & softness (sand 0…1: how deep a tire sinks and how much it loses — see driveStep)
+    const sandAt = (x, z) => { heightAt(x, z, 1); const onT = tkT && Math.abs(tkL) < tkT.w / 2 + 0.3; return Math.min(1, 0.26 + 0.64 * Math.max(eM, fSand) + 0.45 * wK + (onT ? 0.14 : 0)); };
+    const muAt = (x, z) => { heightAt(x, z, 1); return 0.78 - 0.16 * Math.min(1, eM + fSand) - 0.1 * wK; };
+    // whoop runs in the pans between dunes: a line along a trough (lowest point across it) that stays fairly level
+    const WR = [];
+    for (let n = 0; WR.length < 12 && n < 700; n++) {
+      const z = Z0 + 300 + rq() * (Z1 - Z0 - 600), x0 = 2800 + rq() * 3200; let bx = x0, bh = 1e9;
+      for (let dx = -260; dx <= 260; dx += 10) { const h = heightAt(x0 + dx, z, 2); if (h < bh) { bh = h; bx = x0 + dx; } }
+      const th = Math.PI / 2 + (rq() - 0.5) * 0.5, ddx = Math.cos(th), ddz = Math.sin(th), L = 110 + rq() * 130; let lo = 1e9, hi = -1e9;
+      for (let s = 0; s <= L; s += 10) { const h = heightAt(bx + ddx * s, z + ddz * s, 2); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      if (hi - lo > 5 || WR.some((w) => Math.hypot(w.x - bx, w.z - z) < 320)) continue;
+      const f = { t: 3, x: bx, z, dx: ddx, dz: ddz, L, lam: 9.5 + rq() * 3.5, A: 0.5 + rq() * 0.55, W: 3.4 + rq() * 1.2 }; addF(f, L / 2 + 8, bx + (ddx * L) / 2, z + (ddz * L) / 2); WR.push(f); }
+
+    // ---- the deforming sand: what the tires did, per 12.5 cm node (mm, Int16) in 16 m chunks — and, for far off, a mark per
+    // 0.5 m cell (Uint8) in 64 m chunks. Both kept until Reset tracks
+    const DS = 0.125, dCh = new Map(), mCh = new Map(), ck = (cx, cz) => (cx + 4096) * 8192 + (cz + 4096);
+    const defNode = (gi, gj) => { const c = dCh.get(ck(gi >> 7, gj >> 7)); return c ? c[((gj & 127) << 7) | (gi & 127)] * 0.001 : 0; };
+    const defSet = (gi, gj, v) => { const k = ck(gi >> 7, gj >> 7); let c = dCh.get(k); if (!c) { c = new Int16Array(16384); dCh.set(k, c); } c[((gj & 127) << 7) | (gi & 127)] = Math.max(-32000, Math.min(32000, Math.round(v * 1000))); };
+    const defAt = (x, z) => { if (!dCh.size) return 0; const fx = x / DS, fz = z / DS, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
+      return (defNode(i, j) * (1 - tx) + defNode(i + 1, j) * tx) * (1 - tz) + (defNode(i, j + 1) * (1 - tx) + defNode(i + 1, j + 1) * tx) * tz; };
+    const TW = 1024, TCZ = 0.5, trkData = new Uint8Array(TW * TW), trkTex = new THREE.DataTexture(trkData, TW, TW, THREE.RedFormat, THREE.UnsignedByteType);
+    trkTex.wrapS = trkTex.wrapT = THREE.RepeatWrapping; trkTex.magFilter = trkTex.minFilter = THREE.LinearFilter; trkTex.generateMipmaps = false; trkTex.needsUpdate = true;
+    const trk = { org: null, dirty: null }, trkC = { value: new THREE.Vector3(0, 0, TW * TCZ) };
+    const markGet = (ci, cj) => { const c = mCh.get(ck(ci >> 7, cj >> 7)); return c ? c[((cj & 127) << 7) | (ci & 127)] : 0; };
+    const markSet = (ci, cj, v) => { const k = ck(ci >> 7, cj >> 7); let c = mCh.get(k); if (!c) { c = new Uint8Array(16384); mCh.set(k, c); } const o = ((cj & 127) << 7) | (ci & 127); if (v <= c[o]) return; c[o] = v;
+      const O = trk.org; if (!O || ci < O[0] || ci >= O[0] + TW || cj < O[1] || cj >= O[1] + TW) return; trkData[(((cj % TW) + TW) % TW) * TW + (((ci % TW) + TW) % TW)] = v;
+      const D = trk.dirty; if (!D) trk.dirty = [ci, cj, ci, cj]; else { if (ci < D[0]) D[0] = ci; if (cj < D[1]) D[1] = cj; if (ci > D[2]) D[2] = ci; if (cj > D[3]) D[3] = cj; } };
+    let dDirty = null; const dirt = (i0, j0, i1, j1) => { const D = dDirty; if (!D) dDirty = [i0, j0, i1, j1]; else { D[0] = Math.min(D[0], i0); D[1] = Math.min(D[1], j0); D[2] = Math.max(D[2], i1); D[3] = Math.max(D[3], j1); } };
+    // a tire on the sand, swept from where it was (px, pz) to where it is: the tread presses the sand down to `dep` under the
+    // undisturbed surface (never shallower than it already is — rolling the same rut again doesn't dig it deeper; spinning
+    // does, through dep), round in front and behind like the tire itself, and pushes a low berm up either side
+    const press = (x, z, fx, fz, w, Rt, dep, px, pz) => {
+      const hw = w / 2, Lh = Math.max(0.1, Math.sqrt(Math.max(0, 2 * Rt * dep - dep * dep))), bw = Math.max(0.12, hw * 0.75), bh = dep * 0.38, reach = Math.max(Lh, hw + bw) + 0.05;
+      let sx = x - px, sz = z - pz, sl = Math.hypot(sx, sz); if (sl > 3) { sx = 0; sz = 0; sl = 0; px = x; pz = z; } // (a reset or a teleport: no streak across the map)
+      const i0 = Math.floor((Math.min(x, px) - reach) / DS), i1 = Math.ceil((Math.max(x, px) + reach) / DS), j0 = Math.floor((Math.min(z, pz) - reach) / DS), j1 = Math.ceil((Math.max(z, pz) + reach) / DS), lx = -fz, lz = fx, s2 = sl * sl;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const nx = i * DS, nzz = j * DS; let t = s2 > 1e-8 ? ((nx - px) * sx + (nzz - pz) * sz) / s2 : 1; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const qx = nx - px - sx * t, qz = nzz - pz - sz * t, a = Math.abs(qx * fx + qz * fz), l = Math.abs(qx * lx + qz * lz);
+        if (a > Lh || l > hw + bw) continue;
+        const cur = defNode(i, j);
+        if (l < hw + 0.04) { const tg = -Math.max(0, dep - (Rt - Math.sqrt(Math.max(0, Rt * Rt - a * a)))) * (1 - smt(hw - 0.06, hw + 0.04, l));
+          if (tg < cur - 0.0005) { defSet(i, j, tg); markSet(i >> 2, j >> 2, Math.min(255, (46 + -tg * 2300) | 0)); } }
+        else if (cur > -0.004) { const rb = bh * Math.sin(Math.PI * Math.min(1, (l - hw) / bw)) * (1 - a / Lh); if (rb > cur + 0.0005) defSet(i, j, rb); }
+      }
+      dirt(i0, j0, i1, j1); };
+    // sand roosted out behind a spinning tire: a mound that grows while it spins
+    const roost = (x, z, amt) => { const R = 0.55, i0 = Math.floor((x - R) / DS), i1 = Math.ceil((x + R) / DS), j0 = Math.floor((z - R) / DS), j1 = Math.ceil((z + R) / DS);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d2 = ((i * DS - x) ** 2 + (j * DS - z) ** 2) / (R * R); if (d2 >= 1) continue; const cur = defNode(i, j); if (cur < -0.01 || cur > 0.35) continue; defSet(i, j, cur + amt * (1 - d2) * (1 - d2)); }
+      dirt(i0, j0, i1, j1); };
+    // the strip's tracks already carry the ruts of everyone before you (marked for far off too — they read as two-tracks)
+    const seedMarks = () => TRK.forEach((T) => { const rv = T.rut > 0 ? Math.min(230, 100 + T.rut * 1200) : 80;
+      for (let s = 30; s < T.L - 1; s += 0.4) { const p = T.S[Math.floor(s)], fr = s - Math.floor(s), x = p.x + p.tx * fr, z = p.z + p.tz * fr; [-0.86, 0.86].forEach((l) => markSet(Math.floor((x - p.tz * l) / TCZ), Math.floor((z + p.tx * l) / TCZ), rv)); } });
+    seedMarks();
+
+    // ---- the clipmap: six square grids, every one centred on you and snapped to its own cells (so nothing swims). A grid's
+    // nodes live in a float texture laid out by world node (wrapping: moving only fills the new rows) — its own height, the
+    // next grid out's height there (its outer band eases into that, so the rings meet without a seam), the surface blend and
+    // the dug depth — and each grid skips what the one inside it draws
+    const LVS = [[DS, 384, 40], [0.5, 256, 26], [2, 256, 26], [8, 256, 26], [32, 256, 26], [128, 256, 22]].map(([s, N, bl], k) => ({ k, s, N, T: N + 1, bl, org: null }));
+    const gridGeo = (N) => { const n = N + 1, pos = new Float32Array(n * n * 3), idx = new Uint32Array(N * N * 6); let k = 0;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = (j * n + i) * 3; pos[o] = i; pos[o + 2] = j; }
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * n + i, b = a + n, c = b + 1, d = a + 1; idx[k++] = a; idx[k++] = b; idx[k++] = d; idx[k++] = b; idx[k++] = c; idx[k++] = d; } // (a–b–d, b–c–d: see coarseAt)
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gg.setIndex(new THREE.BufferAttribute(idx, 1)); gg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7); return gg; };
+    // all six grids' nodes side by side in one float atlas (a single vertex texture), each grid an InstancedBufferGeometry of
+    // one instance carrying its level (clipLv) — so one material draws them all, and the post-FX override materials (SSAO
+    // normals, depth of field), patched with the same code (clipPatch), see the very same ground
+    let ax = 0; LVS.forEach((L) => { L.ax = ax; ax += L.T; }); const AW = ax, AH = Math.max(...LVS.map((L) => L.T));
+    const atlas = new THREE.DataTexture(new Float32Array(AW * AH * 4), AW, AH, THREE.RGBAFormat, THREE.FloatType); atlas.magFilter = atlas.minFilter = THREE.NearestFilter; atlas.generateMipmaps = false; atlas.needsUpdate = true;
+    renderer.initTexture(atlas); renderer.initTexture(trkTex); // (on the GPU now: from here on only rows & blocks are sent)
+    const baseG = {};
+    const TILE = 3.4, procSand = procMap('#d9bb8c', 26, 77); procSand.repeat.set(1 / TILE, 1 / TILE); CXU.uCMap2.value = procMap('#9c8566', 40, 5); CXU.uCMap2.value.wrapS = CXU.uCMap2.value.wrapT = THREE.RepeatWrapping;
+    CXU.uCAt.value = atlas; CXU.uCTrk.value = trkTex; CXU.uCTrkC.value = trkC.value;
+    const mat = new THREE.MeshStandardMaterial({ map: procSand, roughness: 0.95, metalness: 0, envMapIntensity: 0.42 }); // (less flat sky fill: the sun shapes the dunes — lit windward faces, shaded slip faces)
+    groundShader(mat, { wetness: 0.08, key: 'dunes' }); mat.defines = { ...(mat.defines || {}), NOBREAK: '' };
+    { const gOB = mat.onBeforeCompile; mat.onBeforeCompile = (sh, rr) => { gOB(sh, rr); clipPatch(sh, true); }; }
+    mat.customProgramCacheKey = () => 'apex-dunes' + (mat.defines && 'POM' in mat.defines ? '-pom' : '');
+    LVS.forEach((L) => {
+      L.data = new Float32Array(L.T * L.T * 4); if (L.k === 0) L.base = new Float32Array(L.T * L.T);
+      CXU.uCT.value[L.k] = L.T; CXU.uCN.value[L.k] = L.N; CXU.uCAx.value[L.k] = L.ax; CXU.uCS.value[L.k] = L.s; CXU.uCB.value[L.k] = L.bl;
+      if (!baseG[L.N]) baseG[L.N] = gridGeo(L.N);
+      const gg = new THREE.InstancedBufferGeometry(); gg.setIndex(baseG[L.N].index); gg.setAttribute('position', baseG[L.N].attributes.position); gg.setAttribute('clipLv', new THREE.InstancedBufferAttribute(new Float32Array([L.k + 1]), 1)); gg.instanceCount = 1; gg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7);
+      const me = new THREE.Mesh(gg, mat); me.frustumCulled = false; me.receiveShadow = true; me.castShadow = false; me.userData.noScan = true; G.add(me); L.mesh = me; });
+    { const ld = (u, srgb) => new Promise((res, rej) => tl.load(u, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / TILE, 1 / TILE); t.anisotropy = aniso; if (srgb) t.encoding = THREE.sRGBEncoding; res(t); }, undefined, rej));
+      CXU.uCMap3.value = CXU.uCMap2.value; ld(GROUND_SETS.rocks.d, true).then((t) => { t.repeat.set(1, 1); CXU.uCMap3.value = t; }).catch(() => {});
+      Promise.all([ld(GROUND_SETS.sand.d, true), ld(GROUND_SETS.sand.n, false), ld(GROUND_SETS.sand.r, false), ld(GROUND_SETS.desert.d, true)]).then(([d, n, r2, gd]) => {
+        CXU.uCMap2.value = gd; mat.map = d; mat.normalMap = n; mat.normalScale.set(0.8, 0.8); mat.roughnessMap = r2; mat.roughness = 1; mat.color.setRGB(0.86, 0.66, 0.44); mat.needsUpdate = true;
+        ld(GROUND_SETS.sand.h, false).then((h) => { const U = mat.userData.groundU; U.uDisp.value = h; U.uPom.value = 0.03; mat.defines = { ...(mat.defines || {}), POM: '' }; mat.needsUpdate = true; }).catch(() => {});
+      }).catch(() => {}); }
+    // rows / blocks to the GPU without re-sending the whole texture
+    const glc = renderer.getContext();
+    const texSub = (tex, x, y, w, h, data, fmt, type) => { const p = renderer.properties.get(tex); if (!p.__webglTexture) { renderer.initTexture(tex); return; }
+      renderer.state.bindTexture(glc.TEXTURE_2D, p.__webglTexture); glc.pixelStorei(glc.UNPACK_FLIP_Y_WEBGL, false); glc.pixelStorei(glc.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); glc.pixelStorei(glc.UNPACK_ALIGNMENT, 1);
+      glc.texSubImage2D(glc.TEXTURE_2D, 0, x, y, w, h, fmt, type, data); };
+    const md = (v, T) => ((v % T) + T) % T;
+    // a world-node block [gi0…gi1] × [gj0…gj1] of a grid up to its part of the atlas (split where it wraps)
+    const upBlock = (L, gi0, gj0, gi1, gj1) => { const T = L.T, D = L.data;
+      if (gi1 - gi0 + 1 >= T && gj1 - gj0 + 1 >= T) { texSub(atlas, L.ax, 0, T, T, D, glc.RGBA, glc.FLOAT); return; }
+      const xs = [], ys = [], a = md(gi0, T), b = md(gj0, T), w = Math.min(T, gi1 - gi0 + 1), h = Math.min(T, gj1 - gj0 + 1);
+      if (a + w <= T) xs.push([a, w]); else xs.push([a, T - a], [0, a + w - T]); if (b + h <= T) ys.push([b, h]); else ys.push([b, T - b], [0, b + h - T]);
+      xs.forEach(([x0, ww]) => ys.forEach(([y0, hh]) => { if (ww === T) { texSub(atlas, L.ax, y0, T, hh, D.subarray(y0 * T * 4, (y0 + hh) * T * 4), glc.RGBA, glc.FLOAT); return; }
+        const tmp = new Float32Array(ww * hh * 4); for (let y = 0; y < hh; y++) tmp.set(D.subarray(((y0 + y) * T + x0) * 4, ((y0 + y) * T + x0 + ww) * 4), y * ww * 4); texSub(atlas, L.ax + x0, y0, ww, hh, tmp, glc.RGBA, glc.FLOAT); })); };
+    // L's own triangles at (x, z) — exactly as its mesh draws them (a–b–d / b–c–d)
+    const coarseAt = (L, x, z) => { const fx = x / L.s, fz = z / L.s, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, T = L.T, D = L.data;
+      const i0 = md(i, T), i1 = (i0 + 1) % T, j0 = md(j, T), j1 = (j0 + 1) % T, ha = D[(j0 * T + i0) * 4], hb = D[(j1 * T + i0) * 4], hd = D[(j0 * T + i1) * 4], hc = D[(j1 * T + i1) * 4];
+      return tx + tz <= 1 ? ha + (hd - ha) * tx + (hb - ha) * tz : hc + (hb - hc) * (1 - tx) + (hd - hc) * (1 - tz); };
+    const fillNode = (L, gi, gj) => { const T = L.T, ti = md(gj, T) * T + md(gi, T), o = ti * 4, x = gi * L.s, z = gj * L.s, D = L.data, h = heightAt(x, z, L.s), sf = surfOf();
+      const dd = L.k === 0 ? defNode(gi, gj) : 0; if (L.base) L.base[ti] = h;
+      D[o] = h + dd; D[o + 1] = L.k < LVS.length - 1 ? coarseAt(LVS[L.k + 1], x, z) : h; D[o + 2] = sf; D[o + 3] = -dd; };
+    const placeLevel = (L, fx, fz, last) => {
+      const ni = last ? Math.round(fx / L.s - L.N / 2) : Math.floor((fx / L.s - L.N / 2) / 4) * 4, nj = last ? Math.round(fz / L.s - L.N / 2) : Math.floor((fz / L.s - L.N / 2) / 4) * 4, N = L.N, O = L.org;
+      if (O && O[0] === ni && O[1] === nj) return;
+      if (!O || Math.abs(ni - O[0]) > N || Math.abs(nj - O[1]) > N) { for (let gj = nj; gj <= nj + N; gj++) for (let gi = ni; gi <= ni + N; gi++) fillNode(L, gi, gj); upBlock(L, ni, nj, ni + N, nj + N); }
+      else { const [oi, oj] = O, cols = ni > oi ? [oi + N + 1, ni + N] : ni < oi ? [ni, oi - 1] : null, rows = nj > oj ? [oj + N + 1, nj + N] : nj < oj ? [nj, oj - 1] : null, iA = Math.max(ni, oi), iB = Math.min(ni + N, oi + N);
+        if (cols) { for (let gi = cols[0]; gi <= cols[1]; gi++) for (let gj = nj; gj <= nj + N; gj++) fillNode(L, gi, gj); upBlock(L, cols[0], nj, cols[1], nj + N); }
+        if (rows) { for (let gj = rows[0]; gj <= rows[1]; gj++) for (let gi = iA; gi <= iB; gi++) fillNode(L, gi, gj); upBlock(L, iA, rows[0], iB, rows[1]); } }
+      L.org = [ni, nj]; CXU.uCO.value[2 * L.k] = ni; CXU.uCO.value[2 * L.k + 1] = nj; };
+    // the far-track window: 1024² cells of 0.5 m round you, filled from the marks as you move
+    const placeTrk = (fx, fz) => { const ni = Math.round(fx / TCZ) - TW / 2, nj = Math.round(fz / TCZ) - TW / 2, O = trk.org; if (O && Math.abs(ni - O[0]) < 24 && Math.abs(nj - O[1]) < 24) return;
+      const fill = (ci, cj) => { trkData[md(cj, TW) * TW + md(ci, TW)] = markGet(ci, cj); };
+      if (!O || Math.abs(ni - O[0]) >= TW || Math.abs(nj - O[1]) >= TW) { for (let cj = nj; cj < nj + TW; cj++) for (let ci = ni; ci < ni + TW; ci++) fill(ci, cj); }
+      else { const [oi, oj] = O; if (ni !== oi) { const a = ni > oi ? oi + TW : ni, b = ni > oi ? ni + TW - 1 : oi - 1; for (let ci = a; ci <= b; ci++) for (let cj = nj; cj < nj + TW; cj++) fill(ci, cj); }
+        if (nj !== oj) { const a = nj > oj ? oj + TW : nj, b = nj > oj ? nj + TW - 1 : oj - 1; for (let cj = a; cj <= b; cj++) for (let ci = Math.max(ni, oi); ci < Math.min(ni, oi) + TW; ci++) fill(ci, cj); } }
+      texSub(trkTex, 0, 0, TW, TW, trkData, glc.RED, glc.UNSIGNED_BYTE); // (a scroll every ~12 m: one re-send of the 1 MB window is simpler than juggling strips)
+      trk.org = [ni, nj]; trk.dirty = null; trkC.value.set((ni + TW / 2) * TCZ, (nj + TW / 2) * TCZ, TW * TCZ); };
+    const flushDig = () => {
+      const L = LVS[0], O = L.org, D = dDirty; dDirty = null;
+      if (D && O) { const i0 = Math.max(D[0], O[0]), j0 = Math.max(D[1], O[1]), i1 = Math.min(D[2], O[0] + L.N), j1 = Math.min(D[3], O[1] + L.N);
+        if (i0 <= i1 && j0 <= j1) { const T = L.T; for (let gj = j0; gj <= j1; gj++) for (let gi = i0; gi <= i1; gi++) { const ti = md(gj, T) * T + md(gi, T), dd = defNode(gi, gj); L.data[ti * 4] = L.base[ti] + dd; L.data[ti * 4 + 3] = -dd; } upBlock(L, i0, j0, i1, j1); } }
+      const M = trk.dirty; trk.dirty = null;
+      if (M) { const a = md(M[0], TW), b = md(M[1], TW), w = M[2] - M[0] + 1, h = M[3] - M[1] + 1;
+        if (a + w <= TW && b + h <= TW) { const tmp = new Uint8Array(w * h); for (let y = 0; y < h; y++) tmp.set(trkData.subarray((b + y) * TW + a, (b + y) * TW + a + w), y * w); texSub(trkTex, a, b, w, h, tmp, glc.RED, glc.UNSIGNED_BYTE); }
+        else texSub(trkTex, 0, 0, TW, TW, trkData, glc.RED, glc.UNSIGNED_BYTE); } };
+
+    // ---- plants. Ribbed cactus stems swept along their axis (vertex colours: ridges lighter, grooves darker), pads & fruit
+    // as smooth blobs; creosote / bursage bushes from crossed twig-and-leaf cards
+    const sweep = (pts, rad, ribs, rd, seg, col, out) => { const n0 = out.P.length / 3, M = pts.length; let nr = null;
+      for (let i = 0; i < M; i++) { const p = pts[i], q = pts[Math.min(M - 1, i + 1)], o = pts[Math.max(0, i - 1)]; let tx = q[0] - o[0], ty = q[1] - o[1], tz = q[2] - o[2]; const tl2 = Math.hypot(tx, ty, tz) || 1; tx /= tl2; ty /= tl2; tz /= tl2;
+        if (!nr) nr = Math.abs(ty) > 0.9 ? [1, 0, 0] : [0, 1, 0]; const kk = nr[0] * tx + nr[1] * ty + nr[2] * tz; let nx = nr[0] - kk * tx, ny = nr[1] - kk * ty, nzv = nr[2] - kk * tz; const nl = Math.hypot(nx, ny, nzv) || 1; nx /= nl; ny /= nl; nzv /= nl; nr = [nx, ny, nzv];
+        const bx = ty * nzv - tz * ny, by = tz * nx - tx * nzv, bz = tx * ny - ty * nx, r = rad(i / (M - 1));
+        for (let j = 0; j < seg; j++) { const a = (j / seg) * Math.PI * 2, rib = ribs ? Math.cos(a * ribs) : 0, rr = r * (1 + rd * rib), ca = Math.cos(a), sa = Math.sin(a), sh = 0.8 + 0.2 * rib;
+          out.P.push(p[0] + (nx * ca + bx * sa) * rr, p[1] + (ny * ca + by * sa) * rr, p[2] + (nzv * ca + bz * sa) * rr); out.C.push(col[0] * sh, col[1] * sh, col[2] * sh); } }
+      for (let i = 0; i < M - 1; i++) for (let j = 0; j < seg; j++) { const a = n0 + i * seg + j, a1 = n0 + i * seg + ((j + 1) % seg), b = a + seg, b1 = a1 + seg; out.I.push(a, a1, b, a1, b1, b); } };
+    const ICO = (() => { const ig = new THREE.IcosahedronGeometry(1, 2), p = ig.attributes.position, V = [], I = [], m = new Map();
+      for (let i = 0; i < p.count; i++) { const key = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`; let j = m.get(key); if (j === undefined) { j = V.length / 3; m.set(key, j); V.push(p.getX(i), p.getY(i), p.getZ(i)); } I.push(j); } ig.dispose(); return { V, I }; })();
+    const ell = (cx, cy, cz, rx, ry, rz, yaw, tilt, col, out) => { const n0 = out.P.length / 3, ct = Math.cos(tilt), st = Math.sin(tilt), cw = Math.cos(yaw), sw = Math.sin(yaw);
+      for (let i = 0; i < ICO.V.length; i += 3) { const x = ICO.V[i] * rx, y = ICO.V[i + 1] * ry, z = ICO.V[i + 2] * rz, x1 = x * ct - y * st, y1 = x * st + y * ct; out.P.push(cx + x1 * cw + z * sw, cy + y1, cz - x1 * sw + z * cw); out.C.push(col[0], col[1], col[2]); }
+      ICO.I.forEach((j) => out.I.push(n0 + j)); };
+    const geoOf = (out) => { const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(out.P, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(out.C, 3)); gg.setIndex(out.I); gg.computeVertexNormals(); gg.computeBoundingSphere(); return gg; };
+    const capT = (t, c) => (t > c ? Math.sqrt(Math.max(0, 1 - ((t - c) / (1 - c)) ** 2)) * 0.96 + 0.04 : 1), bez = (P0, P1, P2, t) => { const u = 1 - t; return [0, 1, 2].map((k) => u * u * P0[k] + 2 * u * t * P1[k] + t * t * P2[k]); };
+    const saguaro = (seed) => { const r = mulberry32(seed), out = { P: [], C: [], I: [] }, H = 6.2 + r() * 1.5, R = 0.29, GC = [0.24, 0.35, 0.17], ax = [];
+      const tp = (t) => 1 - Math.pow(1 - t, 1.8); // (rings closer together toward the top: a round crown, not a point)
+      for (let i = 0; i <= 24; i++) ax.push([0, tp(i / 24) * H, 0]);
+      sweep(ax, (t) => R * (1 - 0.1 * tp(t)) * capT(tp(t), 1 - 0.36 / H), 12, 0.075, 24, GC, out);
+      const nA = 1 + Math.floor(r() * 3.4), a0 = r() * 6.28;
+      for (let k = 0; k < nA; k++) { const th = a0 + k * (6.28 / nA) + (r() - 0.5) * 0.8, y0 = H * (0.3 + r() * 0.28), ox = 0.55 + r() * 0.35, up = 1.2 + r() * 1.7, dx = Math.cos(th), dz = Math.sin(th), pts = [];
+        for (let i = 0; i <= 18; i++) pts.push(bez([dx * 0.05, y0, dz * 0.05], [dx * ox, y0 - 0.1, dz * ox], [dx * ox, y0 + up, dz * ox], tp(i / 18)));
+        sweep(pts, (t) => R * 0.66 * (1 - 0.12 * tp(t)) * capT(tp(t), 0.9), 10, 0.08, 16, GC, out); }
+      return geoOf(out); };
+    const barrel = () => { const out = { P: [], C: [], I: [] }, ax = []; for (let i = 0; i <= 12; i++) ax.push([0, (i / 12) * 0.9, 0]);
+      sweep(ax, (t) => 0.34 * Math.pow(Math.max(0, Math.sin(Math.PI * (0.22 + 0.78 * t))), 0.4) * capT(t, 0.82) + 0.01, 18, 0.11, 36, [0.36, 0.44, 0.2], out);
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.28; ell(Math.cos(a) * 0.09, 0.86, Math.sin(a) * 0.09, 0.035, 0.03, 0.035, 0, 0, [0.88, 0.72, 0.14], out); }
+      return geoOf(out); };
+    const cholla = (seed) => { const r = mulberry32(seed), out = { P: [], C: [], I: [] }, GC = [0.74, 0.72, 0.46];
+      const seg = (p, d, len, rad, depth) => { const q = [p[0] + d[0] * len, p[1] + d[1] * len, p[2] + d[2] * len];
+        sweep([p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], q], (t) => rad * (0.75 + 0.3 * Math.sin(Math.PI * t)) * (t > 0.85 ? 0.7 : 1), 8, 0.12, 10, GC, out);
+        if (depth > 0) for (let k = 0, n = 2 + Math.floor(r() * 1.6); k < n; k++) { const nd = [d[0] + (r() - 0.5) * 1.4, d[1] + 0.25 + r() * 0.5, d[2] + (r() - 0.5) * 1.4], l = Math.hypot(...nd); seg(q, nd.map((v) => v / l), len * (0.75 + r() * 0.2), rad * 0.88, depth - 1); } };
+      seg([0, 0, 0], [0, 1, 0], 0.55, 0.085, 3); return geoOf(out); };
+    const ocotillo = (seed) => { const r = mulberry32(seed), out = { P: [], C: [], I: [] };
+      for (let k = 0, n = 10 + Math.floor(r() * 5); k < n; k++) { const a = r() * 6.28, lean = 0.12 + r() * 0.3, L = 2.8 + r() * 1.8, pts = [];
+        for (let i = 0; i <= 8; i++) { const t = i / 8, o = Math.sin(lean) * L * t + 0.02 * Math.sin(t * 9 + k); pts.push([Math.cos(a) * (0.06 + o), Math.cos(lean) * L * t * (1 - 0.06 * t), Math.sin(a) * (0.06 + o)]); }
+        sweep(pts, (t) => 0.032 * (1 - 0.65 * t), 5, 0.25, 6, [0.3, 0.33, 0.2], out); ell(pts[8][0], pts[8][1] + 0.06, pts[8][2], 0.035, 0.08, 0.035, 0, 0, [0.85, 0.22, 0.12], out); }
+      return geoOf(out); };
+    const pear = (seed) => { const r = mulberry32(seed), out = { P: [], C: [], I: [] };
+      const pad = (x, y, z, yaw, tilt, s, depth) => { const st = Math.sin(tilt), ct = Math.cos(tilt), up = [-st * Math.cos(yaw), ct, st * Math.sin(yaw)], wd = [ct * Math.cos(yaw), st, -ct * Math.sin(yaw)], hgt = 0.27 * s;
+        ell(x + up[0] * hgt, y + up[1] * hgt, z + up[2] * hgt, 0.2 * s, hgt, 0.045 * s, yaw, tilt, [0.33 * (0.9 + r() * 0.2), 0.46, 0.27], out);
+        if (depth > 0) for (let k = 0, n = 1 + Math.floor(r() * 2.2); k < n; k++) { const sd = (r() - 0.5) * 1.4, bx = x + up[0] * hgt * 1.75 + wd[0] * sd * 0.14 * s, by = y + up[1] * hgt * 1.75 + wd[1] * sd * 0.14 * s, bz = z + up[2] * hgt * 1.75 + wd[2] * sd * 0.14 * s;
+          pad(bx, by, bz, yaw + (r() - 0.5) * 1.2, tilt * 0.4 + sd * 0.6, s * (0.85 + r() * 0.15), depth - 1); } };
+      for (let k = 0, n = 3 + Math.floor(r() * 2); k < n; k++) pad((r() - 0.5) * 0.4, -0.04, (r() - 0.5) * 0.4, r() * 6.28, (r() - 0.5) * 0.7, 1, 2);
+      return geoOf(out); };
+    const bushTex = canvasTex(512, 256, (c, w, h) => { c.clearRect(0, 0, w, h); const r = mulberry32(77);
+      for (let v = 0; v < 2; v++) { const ox = v * 256; c.lineCap = 'round';
+        for (let i = 0; i < 30; i++) { let x = ox + 128 + (r() - 0.5) * 36, y = 254, a = -Math.PI / 2 + (r() - 0.5) * 1.7; c.strokeStyle = v ? '#77705e' : '#4a3a29'; c.beginPath(); c.moveTo(x, y);
+          for (let k = 0; k < 7; k++) { x += Math.cos(a) * 19; y += Math.sin(a) * 19; a += (r() - 0.5) * 0.5; c.lineWidth = Math.max(0.8, 3.2 - k * 0.42); c.lineTo(x, y); } c.stroke(); }
+        for (let i = 0; i < 1400; i++) { const a = r() * Math.PI * 2, rr = Math.pow(r(), 0.6) * 118, x = ox + 128 + Math.cos(a) * rr, y = 128 + Math.sin(a) * rr * 0.9; if (y > 246 || y < 6) continue; const gg = 0.72 + r() * 0.45;
+          c.fillStyle = v ? `rgb(${(152 * gg) | 0},${(156 * gg) | 0},${(126 * gg) | 0})` : `rgb(${(70 * gg) | 0},${(94 * gg) | 0},${(36 * gg) | 0})`; c.beginPath(); c.ellipse(x, y, 2 + r() * 2.2, 1.1 + r() * 1.1, r() * 3, 0, Math.PI * 2); c.fill(); } } });
+    bushTex.anisotropy = aniso;
+    const bushGeo = (v, seed) => treeGeo((q) => { const r = mulberry32(seed), u0 = v * 0.5 + 0.005, u1 = u0 + 0.49, out = (p) => nrm3(p[0], p[1] - 0.15, p[2]);
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI + (r() - 0.5) * 0.3, o = (r() - 0.5) * 0.24, cx = Math.cos(a) * 0.5, cz = Math.sin(a) * 0.5, ox = -Math.sin(a) * o, oz = Math.cos(a) * o, w2 = 0.8 + r() * 0.3;
+        q([ox - cx * w2, 0, oz - cz * w2], [ox + cx * w2, 0, oz + cz * w2], [ox + cx * w2, 0.9 + r() * 0.12, oz + cz * w2], [ox - cx * w2, 0.9 + r() * 0.12, oz - cz * w2], [u0, 0, u1, 1], out, 0.55, 0.55); } // (a thick clump, not one cross)
+      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI + r(), ca = Math.cos(a) * 0.42, sa = Math.sin(a) * 0.42; q([-ca - sa * 0.3, 0.5, -sa + ca * 0.3], [ca - sa * 0.3, 0.5, sa + ca * 0.3], [ca + sa * 0.3, 0.78, sa - ca * 0.3], [-ca + sa * 0.3, 0.78, -sa - ca * 0.3], [u0, 0.15, u1, 0.85], out, 0.85, 0.85); } });
+    const cacMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, envMapIntensity: 0.6 }), bushMat = foliageMat(bushTex);
+    const KINDS = [{ geo: saguaro(31), r: 0.42 }, { geo: saguaro(57), r: 0.42 }, { geo: barrel(), r: 0.33 }, { geo: cholla(12), r: 0.45 }, { geo: ocotillo(8), r: 0.28 }, { geo: pear(5), r: 0.5 }], CACW = [0.07, 0.07, 0.22, 0.25, 0.16, 0.23];
+    const bushI = [[], []], cacI = KINDS.map(() => []), cullL = [], ob = new THREE.Object3D(), cc0 = new THREE.Color();
+    const plantAt = (x, z, bushOnly) => { const y = heightAt(x, z, 0); if (eM > 0.45 && y - hbS > 2.5) return; if (fSand > 0.5 || wK > 0.6 || mK > 0) return; if (tkT && Math.abs(tkL) < tkT.w / 2 + 1.6) return;
+      if (bushOnly || rq() < 0.84) { const v = rq() < 0.62 ? 0 : 1, hh = v ? 0.45 + rq() * 0.5 : 1.0 + rq() * 1.5; bushI[v].push({ p: [x, y - 0.05, z], ry: rq() * 6.28, s: [hh * (1.1 + rq() * 0.5), hh, hh * (1.1 + rq() * 0.5)], c: 0.78 + rq() * 0.35 }); return; }
+      let u = rq(), k = 0; while (k < KINDS.length - 1 && u > CACW[k]) { u -= CACW[k]; k++; } const sc = 0.65 + rq() * 0.6;
+      cacI[k].push({ p: [x, y - 0.06, z], ry: rq() * 6.28, s: [sc, sc, sc], c: 0.82 + rq() * 0.3 }); col0.push([x, z, KINDS[k].r * sc]); };
+    for (let n = 0; n < 30000; n++) { const x = -280 + rq() * 3000, z = Z0 + 40 + rq() * (Z1 - Z0 - 80); if (Math.hypot(x, z) > 38) plantAt(x, z, false); }
+    for (let n = 0; n < 9000; n++) { const T = TRK[n % 4], p = T.S[Math.floor(rq() * (T.S.length - 1))], l = (rq() < 0.5 ? -1 : 1) * (T.w / 2 + 2 + Math.pow(rq(), 1.6) * 30), x = p.x - p.tz * l, z = p.z + p.tx * l; if (Math.hypot(x, z) > 38) plantAt(x, z, false); } // (thicker either side of the tracks: they run through the plants)
+    for (let n = 0; n < 9000; n++) plantAt(2300 + rq() * 3900, Z0 + 100 + rq() * (Z1 - Z0 - 200), true); // (a few in the pans between the dunes)
+    const scatterC = (geo, mat, items, cell, far, shadow) => { const cells = new Map();
+      items.forEach((it) => { const key = Math.floor(it.p[0] / cell) * 4096 + Math.floor(it.p[2] / cell); (cells.get(key) || cells.set(key, []).get(key)).push(it); });
+      cells.forEach((list) => { const g2 = geo.clone(), im = new THREE.InstancedMesh(g2, mat, list.length), box = new THREE.Box3();
+        list.forEach((it, i) => { ob.position.set(it.p[0], it.p[1], it.p[2]); ob.rotation.set(0, it.ry, 0); ob.scale.set(it.s[0], it.s[1], it.s[2]); ob.updateMatrix(); im.setMatrixAt(i, ob.matrix); im.setColorAt(i, cc0.setScalar(it.c)); box.expandByPoint(ob.position); });
+        box.expandByScalar(10); g2.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g2.boundingBox = box; im.castShadow = shadow; im.receiveShadow = true; im.userData.noScan = true; G.add(im); if (mat.alphaTest) noAO.push(im);
+        const c = box.getCenter(new THREE.Vector3()); cullL.push({ m: im, x: c.x, z: c.z, far: far + box.getSize(new THREE.Vector3()).length() / 2 }); }); };
+    bushI.forEach((items, v) => scatterC(bushGeo(v, 300 + v), bushMat, items, 300, 850, true));
+    cacI.forEach((items, k) => scatterC(KINDS[k].geo, cacMat, items, 300, k < 2 ? 1500 : 800, true));
+    // ---- signs at the start (posts solid), whip flags at the ends of the whoop runs and at THE BIG ONE
+    const woodM = new THREE.MeshStandardMaterial({ color: 0x5a3d22, roughness: 0.9 });
+    const signAt = (x, z, ry, lines, col, wd = 1.6) => { const tex = canvasTex(320, 200, (c2, w, h) => { c2.fillStyle = '#5a3d22'; c2.fillRect(0, 0, w, h); c2.fillStyle = '#f2e6c8'; c2.fillRect(9, 9, w - 18, h - 18); c2.fillStyle = col; c2.textAlign = 'center'; c2.textBaseline = 'middle'; lines.forEach(([t, f], i) => { c2.font = f; c2.fillText(t, w / 2, 46 + i * 52); }); });
+      const y = heightAt(x, z, 0), fm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });
+      [-wd * 0.36, wd * 0.36].forEach((o2) => { const post = mk(new THREE.BoxGeometry(0.1, 2.2, 0.1), woodM); post.position.set(x + Math.cos(ry) * o2, y + 1.1, z - Math.sin(ry) * o2); G.add(post); col0.push([x + Math.cos(ry) * o2, z - Math.sin(ry) * o2, 0.12]); });
+      const board = mk(new THREE.BoxGeometry(wd, wd * 0.62, 0.05), [woodM, woodM, woodM, woodM, fm, fm]); board.position.set(x, y + 1.75, z); board.rotation.y = ry; G.add(board); };
+    signAt(26, 13, -Math.PI / 2, [['THE DUNES', '900 40px Arial Black, Arial'], ['4 trails east · 2.5 km', '700 28px Arial'], ['sand from there on ▸', '600 24px Arial']], '#9a4a12', 2.2);
+    TRK.forEach((T) => { const p = T.S[46], l = (T.w / 2 + 2.6) * (p.tz > 0 ? -1 : 1), x = p.x - p.tz * l, z = p.z + p.tx * l; signAt(x, z, Math.atan2(-p.tx, -p.tz), [[T.name, '900 30px Arial Black, Arial'], [T.blurb, '700 21px Arial'], [`${(T.L / 1000).toFixed(1)} km to the dunes`, '600 21px Arial']], '#2e4a7a'); });
+    const flagM = new THREE.MeshStandardMaterial({ color: 0xff5a14, emissive: 0x401000, side: THREE.DoubleSide, roughness: 0.8 }), poleM = new THREE.MeshStandardMaterial({ color: 0x1d1d1f, roughness: 0.5 }), flags = [];
+    const whip = (x, z) => { const y = heightAt(x, z, 0), p = mk(new THREE.CylinderGeometry(0.012, 0.02, 3.4, 6), poleM); p.position.set(x, y + 1.7, z); G.add(p); col0.push([x, z, 0.06]);
+      const f = mk(new THREE.PlaneGeometry(0.62, 0.36, 6, 2), flagM); f.position.set(x + 0.31, y + 3.18, z); G.add(f); flags.push(f); };
+    WR.forEach((f) => { [0, f.L].forEach((s) => whip(f.x + f.dx * s - f.dz * (f.W + 1.2), f.z + f.dz * s + f.dx * (f.W + 1.2))); });
+    { const [sx, sz] = [STARS[0][0] - STARS[0][3] - 30, STARS[0][1]]; signAt(sx, sz, -Math.PI / 2, [['THE BIG ONE', '900 36px Arial Black, Arial'], [`${STARS[0][2]} m of sand straight up`, '700 25px Arial'], ['4WD · paddles · momentum', '600 22px Arial']], '#8a1c1c', 2.2); whip(sx + 3, sz + 4); whip(sx + 3, sz - 4); }
+    addGrid('dunes', col0);
+    // ---- every frame: the grids & the far-track window round `fx, fz` (the truck when driving), the plants by distance
+    const update = (fx, fz, cam, dt) => {
+      for (let k = LVS.length - 1; k >= 0; k--) placeLevel(LVS[k], fx, fz, k === LVS.length - 1);
+      // (each ring stops a couple of the inner grid's cells inside its edge: there the inner grid is already exactly on this
+      // one's triangles, so the overlap can't show — and no hairline cracks open between them)
+      for (let k = 1; k < LVS.length; k++) { const I = LVS[k - 1], e = I.s * 2; CXU.uCHo.value[k].set(I.org[0] * I.s + e, I.org[1] * I.s + e, (I.org[0] + I.N) * I.s - e, (I.org[1] + I.N) * I.s - e); }
+      CXU.uCHo.value[0].set(1e9, 1e9, -1e9, -1e9);
+      placeTrk(fx, fz); flushDig();
+      for (let i = 0; i < cullL.length; i++) { const c = cullL[i]; c.m.visible = (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2 < c.far * c.far; }
+      const t = performance.now() * 0.006; flags.forEach((f, i) => { f.rotation.y = Math.sin(t + i) * 0.35; });
+    };
+    // reset spot: back where you came from, out of any hole you dug
+    const safe = (x, z, yaw) => { for (const back of [0, 3, 6, 9, 12, 16]) { const px = x - Math.cos(yaw) * back, pz = z + Math.sin(yaw) * back; if (-defAt(px, pz) < 0.05) return { x: px, z: pz, yaw }; } return { x, z, yaw }; };
+    return {
+      group: G, startYaw: 0, bounds: { x0: X0 + 10, x1: X1 - 10, z0: Z0 + 10, z1: Z1 - 10 }, update, safe, _lv: LVS, // (_lv: console debugging)
+      height: (x, z) => heightAt(x, z, 0) + defAt(x, z), base: (x, z) => heightAt(x, z, 0), mu: muAt, sand: sandAt,
+      dig: { press, roost, under: (x, z) => Math.max(0, -defAt(x, z)), reset: () => { dCh.clear(); mCh.clear(); seedMarks(); dDirty = null; LVS[0].org = null; trk.org = null; trk.dirty = null; }, count: () => dCh.size },
+    };
+  }
+
   // knockable cones: tumble away from whatever hits them
   const knock =(x, z, r, vx, vz) => cones.forEach((c) => {
     if (c.lay !== layoutNow) return; const dx = c.m.position.x + (c.lay === 'whoops' ? WSX : 0) - x, dz = c.m.position.z - z, d = Math.hypot(dx, dz);
@@ -5488,12 +5916,18 @@ function buildOutdoor(renderer) {
     collide, noAO,
     knock, stepCones, mudLevel,
     // every frame: wind for the grass, and the grass patch follows the camera
-    tick: (dt, cam, driving) => { windT.value += dt; nearFadeU.value.set(driving ? 0.6 : 2, driving ? 2.2 : 6.5); grassFields.forEach((f) => { if (!f.parent.visible) return; f.parent.worldToLocal(camL.copy(cam)); f.update(camL.x, camL.z); }); },
+    tick: (dt, cam, driving, focus) => { windT.value += dt; nearFadeU.value.set(driving ? 0.6 : 2, driving ? 2.2 : 6.5); grassFields.forEach((f) => { if (!f.parent.visible) return; f.parent.worldToLocal(camL.copy(cam)); f.update(camL.x, camL.z); });
+      if (DUNE && DUNE.group.visible) DUNE.update(focus ? focus.x : cam.x, focus ? focus.z : cam.z, cam, dt); }, // (the dunes' ground round the truck — or the camera)
     heights: { jumps: jumpsHeight, mud: mudHeight, rocks: rocksHeight, whoops: (x, z) => whoopH(x - WSX, z) + dockH(x - WSX, z) - DOCK, ...Object.fromEntries(Object.entries(LOOPS).map(([id, get]) => [id, (x, z) => get().height(x, z)])) },
     loop: (id) => (LOOPS[id] ? LOOPS[id]() : null), isLoop: (id) => !!LOOPS[id], // (the loop maps, built on first use)
     setGrass: (on) => grassFields.forEach((f) => { f.im.visible = !!on; }), // (Settings: grass blades on / off)
     get backroads() { return getBR(); }, get drift() { return getDT(); }, get prerunner() { return getPR(); },
     mountain: () => MT || (MT = makeMountainMap()), // (built the first time it's needed)
+    dunes: () => DUNE || (DUNE = makeDunesMap()),
+    // (a post-FX pass that draws the scene with one material of its own — SSAO's normals, depth of field — gets the dunes'
+    // clipmap code too, or it would see the ground's raw grid)
+    patchOverride: (m) => { if (!m || m.userData.clipx) return; m.userData.clipx = true; const prev = m.onBeforeCompile, k0 = m.customProgramCacheKey();
+      m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); clipPatch(sh, false); }; m.customProgramCacheKey = () => k0 + '-clipx'; m.needsUpdate = true; },
     // the dock's front lip, sides and the tall end of the ramp's sides are walls from below: a point whose dock surface is
     // well above the truck pushes it back out through the nearest face (you drive off it, or up the ramp — not up the face)
     dockPush: (x, z, y) => {
@@ -5505,8 +5939,9 @@ function buildOutdoor(renderer) {
     whoopLane: (x, z) => { x -= WSX; const ln = laneOf(z); if (!ln || !ln.dirt) return false; const [a, b] = xs(ln); return x > a - 1 && x < b + 1; }, // (the concrete lanes count as pavement)
     group: g, leaves, tufts, roadside, park, forest, desert, desertHeight, trailHeight: (x, z) => trailHeight(x, z) + curbAt(x, z), trailPaved, trailBounds: { x0: TX0 + 8, x1: TX1 - 8, z0: TZ0 + 8, z1: TZ1 - 8 }, layoutId: () => layoutNow,
     setLayout: (layout) => {
-      layoutNow = layout; const dz = ['desert', 'lot', 'trail', 'jumps', 'mud', 'rocks', 'straight', 'whoops', 'mountain'].includes(layout) || !!LOOPS[layout];
+      layoutNow = layout; const dz = ['desert', 'lot', 'trail', 'jumps', 'mud', 'rocks', 'straight', 'whoops', 'mountain', 'dunes'].includes(layout) || !!LOOPS[layout];
       if (layout === 'mountain' && !MT) MT = makeMountainMap(); if (MT) MT.group.visible = layout === 'mountain';
+      if (layout === 'dunes' && !DUNE) DUNE = makeDunesMap(); if (DUNE) DUNE.group.visible = layout === 'dunes';
       Object.entries(LOOPS).forEach(([id, get]) => { if (layout === id) get().group.visible = true; else if (get.built) get().group.visible = false; });
       jumps.visible = layout === 'jumps'; mudG.visible = layout === 'mud'; rocksG.visible = layout === 'rocks'; straightG.visible = layout === 'straight'; whoopsG.visible = layout === 'whoops';
       trail.visible = layout === 'trail'; lot.visible = layout === 'lot'; desert.visible = layout === 'desert'; roadside.visible = !dz && layout !== 'park'; park.visible = layout === 'park'; forest.visible = !dz && layout !== 'open';
@@ -5710,6 +6145,10 @@ const TREADS = {
   at4w:  { pitch: 0.082, lug: 0.7, rows: [{ u: -0.4, w: 0.18, len: 0.66, d: 0.013, ph: 0, ang: 0.22, alt: 0.85 }, { u: -0.2, w: 0.17, len: 0.62, d: 0.013, ph: 0.5, ang: 0.22 }, { u: 0, w: 0.16, len: 0.6, d: 0.012, ph: 0, ang: 0.22 }, { u: 0.2, w: 0.17, len: 0.62, d: 0.013, ph: 0.5, ang: -0.22 }, { u: 0.4, w: 0.18, len: 0.66, d: 0.013, ph: 0, ang: -0.22, alt: 0.85 }] },
   // studded winter: a rugged-terrain block pattern with a steel stud set into every block (studs: drawn as little metal pins)
   stud:  { pitch: 0.095, lug: 1.0, studs: true, rows: [{ u: -0.36, w: 0.26, len: 0.7, d: 0.016, ph: 0, ang: 0.12, alt: 0.8 }, { u: -0.12, w: 0.2, len: 0.6, d: 0.015, ph: 0.5, ang: -0.3, zig: true }, { u: 0.12, w: 0.2, len: 0.6, d: 0.015, ph: 0, ang: 0.3, zig: true }, { u: 0.36, w: 0.26, len: 0.7, d: 0.016, ph: 0.5, ang: -0.12, alt: 0.8 }] },
+  // sand: paddles — a smooth carcass with molded scoops standing across it (see paddleGeo) — and the ribbed fronts that go
+  // with them (a tall centre rib and two low ones: they steer in soft sand instead of ploughing)
+  paddle: { pitch: 0.2, lug: 0.4, paddle: true, paddles: 14, paddleH: 0.046, rows: [] },
+  rib:   { pitch: 0.06, lug: 0, rows: [{ u: 0, w: 0.13, len: 0.998, d: 0.024, ph: 0 }, { u: -0.3, w: 0.1, len: 0.998, d: 0.011, ph: 0 }, { u: 0.3, w: 0.1, len: 0.998, d: 0.011, ph: 0 }] },
   // car tires: near-continuous ribs between circumferential grooves (summer), mostly slick (track), small siped blocks (all-season)
   perf:      { pitch: 0.11, lug: 0, rows: [{ u: -0.37, w: 0.24, len: 0.9, d: 0.006, ph: 0, ang: 0.35 }, { u: -0.1, w: 0.2, len: 0.985, d: 0.006, ph: 0 }, { u: 0.14, w: 0.2, len: 0.985, d: 0.006, ph: 0 }, { u: 0.38, w: 0.22, len: 0.86, d: 0.006, ph: 0.5, ang: -0.35 }] },
   perf2:     { pitch: 0.12, lug: 0, rows: [{ u: -0.36, w: 0.26, len: 0.88, d: 0.006, ph: 0, ang: 0.5 }, { u: -0.06, w: 0.24, len: 0.99, d: 0.006, ph: 0 }, { u: 0.25, w: 0.26, len: 0.9, d: 0.006, ph: 0.5, ang: -0.45 }] },
@@ -5776,11 +6215,29 @@ function rotorFaceMat(kind) {
   const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.85 });
   rotorFaceCache.set(kind, m); return m;
 }
+// one sand-tire paddle (in the tire's frame at its root: x out from the axle, y round the tread, z across): a molded scoop —
+// thick at the root, thinner and cupped at the lip, a fillet into the carcass on its working face — running the full width
+// and curling down over both shoulders, lower as it goes
+const paddleGeoCache = new Map();
+function paddleGeo(w, h, Rc) {
+  const key = `${w.toFixed(3)}|${h.toFixed(3)}|${Rc.toFixed(3)}`; if (paddleGeoCache.has(key)) return paddleGeoCache.get(key);
+  const s = new THREE.Shape(), t0 = 0.021, t1 = 0.011, cup = h * 0.26;
+  s.moveTo(-0.03, -t0 - 0.018); s.quadraticCurveTo(0.004, -t0 - 0.004, h * 0.2, -t0 * 0.9); // (root fillet, working face)
+  s.quadraticCurveTo(h * 0.75, -t1 - cup * 0.4, h, -t1 + cup); s.lineTo(h + 0.002, t1 + cup * 0.9); // (up the scoop to its cupped lip)
+  s.quadraticCurveTo(h * 0.6, t0 * 0.8 + cup * 0.3, h * 0.12, t0); s.lineTo(-0.03, t0 + 0.006); s.lineTo(-0.03, -t0 - 0.018);
+  const g = new THREE.ExtrudeGeometry(s, { depth: w * 1.02, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 2, curveSegments: 6, steps: 24 });
+  g.translate(0, 0, -w * 0.51);
+  // (over the shoulders: the ends dip toward the axle, following the carcass round, and get lower)
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const z = p.getZ(i), e = THREE.MathUtils.smoothstep(Math.abs(z), w * 0.36, w * 0.52), x = p.getX(i);
+    p.setX(i, x * (1 - 0.45 * e) - e * e * Math.min(0.06, (Rc - 0.12) * 0.3)); }
+  g.computeVertexNormals(); g.userData.shared = true; paddleGeoCache.set(key, g); return g;
+}
 function buildWheel(M, spec) {
   const { R, w, rimR } = spec, d = WHEEL_DESIGNS[spec.style] || WHEEL_DESIGNS['apex-beadlock'];
   const g = new THREE.Group();
-  const tb = TIRE_BRANDS[spec.tireBrand] || TIRE_BRANDS.oem, tp = TREADS[tb.tread] || TREADS.ht;
-  const dMax = Math.max(...tp.rows.map((r) => r.d)), Rc = R - dMax; // carcass radius under the tread blocks
+  const tb = TIRE_BRANDS[spec.tireBrand] || TIRE_BRANDS.oem, tp = TREADS[tb.tread === 'paddle' && spec.front ? 'rib' : tb.tread] || TREADS.ht; // (paddles go on the rear: the fronts get ribbed sand tires)
+  const dMax = tp.paddle ? Math.min(tp.paddleH, R * 0.12) : Math.max(...tp.rows.map((r) => r.d)), Rc = R - dMax; // carcass radius under the tread blocks (or the paddles)
   const sh = Rc - rimR;
   const prof = [
     [rimR + 0.005, -w * 0.40], [rimR + sh * 0.35, -w * 0.48], [rimR + sh * 0.75, -w * 0.50],
@@ -5803,7 +6260,7 @@ function buildWheel(M, spec) {
       o.rotation.set(0, 0, a); o.rotateX((i % 2 && r.zig ? -1 : 1) * (r.ang || 0));
       o.scale.set(r.d + 0.002, len, r.w * W); o.updateMatrix(); tread.setMatrixAt(k++, o.matrix);
     });
-    if (tp.lug) [-1, 1].forEach((side) => { // shoulder lugs wrapping over the edge + staggered sidewall bars down the sidewall
+    if (tp.lug && !tp.paddle) [-1, 1].forEach((side) => { // shoulder lugs wrapping over the edge + staggered sidewall bars down the sidewall
       const a = ((i + 0.25 + (side > 0 ? 0.5 : 0)) / N) * Math.PI * 2, h = 0.042 * tp.lug * (i % 2 ? 0.65 : 1);
       o.position.set(Math.cos(a) * (Rc - h / 2 + 0.006), Math.sin(a) * (Rc - h / 2 + 0.006), side * w * 0.475);
       o.rotation.set(0, 0, a); o.scale.set(h, ((2 * Math.PI * R) / N) * 0.52, 0.03); o.updateMatrix(); tread.setMatrixAt(k++, o.matrix);
@@ -5814,6 +6271,11 @@ function buildWheel(M, spec) {
     });
   }
   tread.count = k; g.add(tread);
+  if (tp.paddle) { // the scoops, evenly round the carcass, each wrapping down over both shoulders
+    const pg = paddleGeo(w, dMax, Rc), pm = new THREE.InstancedMesh(pg, M.rubber, tp.paddles); pm.castShadow = true; pm.receiveShadow = true;
+    for (let i = 0; i < tp.paddles; i++) { const a = (i / tp.paddles) * Math.PI * 2; o.position.set(Math.cos(a) * Rc, Math.sin(a) * Rc, 0); o.rotation.set(0, 0, a); o.scale.set(1, 1, 1); o.updateMatrix(); pm.setMatrixAt(i, o.matrix); }
+    g.add(pm);
+  }
   if (tp.studs) { // the studs: a short steel pin standing out of the middle of every block
     const studs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0055, 0.007, 0.016, 6), M.studMetal || (M.studMetal = new THREE.MeshStandardMaterial({ color: 0xd4d9de, metalness: 0.95, roughness: 0.22 })), N * tp.rows.length * 2); let ks = 0;
     for (let i = 0; i < N; i++) tp.rows.forEach((r) => [-0.22, 0.22].forEach((du) => { const a = ((i + r.ph + du * r.len * 0.5) / N) * Math.PI * 2; o.position.set(Math.cos(a) * (R + 0.003), Math.sin(a) * (R + 0.003), (r.u + du * 0.4 * r.w) * W); o.rotation.set(0, 0, a - Math.PI / 2); o.scale.set(1, 1, 1); o.updateMatrix(); studs.setMatrixAt(ks++, o.matrix); }));
@@ -6401,7 +6863,7 @@ function buildCharacter(spec) {
         const A = THREE.MathUtils.clamp((o.stride || 1.15) / 4, 0.1, 0.36) * walkK * (1 - cr * 0.4), lift = (0.06 + 0.1 * runK) * walkK, sw = Math.max(0, Math.cos(lph));
         T = V3(sd * 0.1 * W, 0.055 + lift * Math.pow(sw, 0.8), A * Math.sin(lph)); pitch = -0.35 * sw * walkK + 0.25 * Math.max(0, -Math.cos(lph)) * Math.max(0, Math.sin(lph)) * walkK;
       } else if (mode === 'air') T = V3(sd * 0.11 * W, 0.3, -0.12 + (sd > 0 ? 0.08 : -0.02));
-      else if (seated) { T = Hp.clone().add(V3(sd * 0.07, -0.24, 0.72)); pole = V3(sd * 0.25, 1, 0.3); pitch = -0.2; } // (feet out on the floor, knees up either side of the column)
+      else if (seated) { const fo = o.feet || [-0.24, 0.72]; T = Hp.clone().add(V3(sd * 0.07, fo[0], fo[1])); pole = V3(sd * 0.25, 1, 0.3); pitch = -0.2; } // (feet out on the floor, knees up either side of the column — o.feet: a seat's own [down, forward], e.g. a sand rail's low bucket: legs out long)
       else T = V3(sd * 0.105 * W, 0.055, 0.03 * cr);
       if (cr && !seated) pole = V3(sd * 0.3, 0, 1);
       if (sprK > 0) { // (a loose leg: out to the side, one bent more than the other, thrashing in a tumble)
@@ -9711,6 +10173,357 @@ function drawCarScreen(x, W, H, st) {
 // frame, placed every update from the hub (wheel travel, steering) and the body (heave, pitch). Coilover looks by brand.
 const CAR_COIL_LOOKS = { stock: [0x15161a, 0x2b2c30, 0x3a3c40], springs: [0x15161a, 0xc8102e, 0x3a3c40], 'bc-br': [0x111215, 0xc11a1a, 0xc11a1a], 'tein-flexz': [0xb9bdc2, 0x1f5fd0, 0x1f5fd0],
   'kw-v3': [0xc9cdd1, 0x18191c, 0xf2c40c], 'ohlins-rt': [0xd4a12a, 0xf1c40f, 0xd4a12a], 'bilstein-b16': [0xf2c40c, 0x18191c, 0xc9cdd1], air: [0xc9cdd1, 0x101112, 0x2a2b2e] };
+/* =====================================================================
+   SAND RAIL (2026-12) — the Dunco Sand Viper: a long-travel, rear-engine dune buggy built here in code (no .glb). The
+   chromoly cage is the stock "model" (buildRailScene: real bent tubing, gussets, tabs — and placeholder wheels the fit
+   measures); everything you can change is buildRailParts (body panels in the livery, the engine, seats, dash, lights, whips,
+   bumper, roof, spare) on the body, and buildRailSuspension's long-travel arms, coilovers & axles moving with the wheels.
+   It drives on the truck's physics with its own numbers (see driveStep: rail): ~60 % on the rear, light, a sequential box —
+   and enough anti-squat that it wheelies on paddles
+   ===================================================================== */
+const isRailV = (v) => !!v && v.body === 'rail';
+const RAIL_ENGINES = {
+  ls3:  { label: '6.2L LS3 V8 · 525 hp', hp: 525, tq: 486, kind: 'v8', ind: 'itb', redline: 6600, price: 0, desc: 'Naturally aspirated small-block on eight individual throttle bodies: instant throttle, a hard-edged V8 bark out the zoomies.' },
+  lstt: { label: 'Twin-turbo 7.0L LS V8 · 1,000 hp', hp: 1000, tq: 880, kind: 'v8', ind: 'tt', redline: 6800, price: 18500, desc: 'Two big turbos hung off the headers, intercooler and blow-off valves: it rips the paddles through the sand and lifts the nose at will.' },
+  k24t: { label: 'Turbo 2.4L K24 four · 420 hp', hp: 420, tq: 330, kind: 'i4', ind: 'turbo', redline: 8200, final: 4.3, price: 9000, desc: 'The light, high-revving Honda-style four with one side-mount turbo: less weight on the back, screams to 8,200.' },
+  vw:   { label: 'VW-style 2.3L flat-four · 180 hp', hp: 180, tq: 165, kind: 'boxer', ind: 'na', redline: 5600, final: 4.6, price: -6000, desc: 'The classic air-cooled Type 1: the doghouse cooling fan, twin carbs, a header into a single stinger. Simple and light.' },
+};
+const RAIL_LIVERIES = {
+  stars:  { label: 'Stars & stripes', desc: 'Red & white stripes sweeping back, a blue field of stars up front.' },
+  tribal: { label: 'Tribal', desc: 'Sharp tribal blades over the panel colour, in the accent colour with a black edge.' },
+  solid:  { label: 'Solid colour', desc: 'The panel colour, nothing else.' },
+  flames: { label: 'Flames', desc: 'Old-school flames licking back from the nose.' },
+  race:   { label: 'Race number', desc: 'A big number plate, a stripe and made-up sponsor stickers.' },
+  checker:{ label: 'Checkered', desc: 'A checkered band down the side.' },
+};
+const RAIL_FRAMES = { black: ['Satin black', 0x141517, 0.45, 0.55], silver: ['Bare chromoly (silver)', 0xb4b8bd, 0.85, 0.32], white: ['Gloss white', 0xeeeeea, 0.2, 0.3], red: ['Candy red', 0xa1121a, 0.5, 0.3], blue: ['Blue', 0x1c4fa8, 0.5, 0.32], gun: ['Gunmetal', 0x4a4e54, 0.75, 0.38], orange: ['Safety orange', 0xe8601c, 0.2, 0.35] };
+const RAIL_SHOCKS = {
+  coil:   { label: '2.5" coilovers · 18" / 20" travel', travel: [18, 20], zeta: 0.34, price: 0, desc: 'Race coilovers front & rear on long-travel arms.' },
+  bypass: { label: '3.0" coilovers + 3-tube bypasses · 22" / 26"', travel: [22, 26], zeta: 0.4, bypass: true, price: 6800, desc: 'Bigger arms, bypass shocks beside each coilover: it floats the whoops and soaks the big landings.' },
+  race:   { label: 'Trophy-spec 3.5" internal-bypass · 24" / 28"', travel: [24, 28], zeta: 0.44, bypass: true, price: 11900, desc: 'The most travel there is: internal-bypass coilovers, hydraulic bump stops — flat out across anything.' },
+};
+const RAIL_TIRES_F = [['28x10R14', '28 × 10-14'], ['30x10R14', '30 × 10-14'], ['31x10R15', '31 × 10-15']];
+const RAIL_TIRES_R = [['30x13R14', '30 × 13-14'], ['32x14R15', '32 × 14-15'], ['33x15R15', '33 × 15-15']];
+const railTireSpec = (size) => { const p = parseTire(size); return { ...p, size }; };
+const railTires = (b) => ({ F: railTireSpec(b.railTireF || '30x10R14'), R: railTireSpec(b.railTireR || '32x14R15') });
+// what the rail adds to a build (it keeps its own — see kindOf in loadVehicle)
+const RAIL_PARTS_DEFAULT = { railEngine: 'ls3', railLivery: 'stars', railAccent: '#1d3f8f', railFrame: 'black', railRoof: 'panel', railBar: 'pods', railWhips: 'us', railWhipColor: 'red', railBumper: 'prerunner', railSeats: 'red', railSpare: true, railShock: 'bypass', railTireF: '30x10R14', railTireR: '32x14R15', railZoomies: true };
+// (the parts every rail has the same: a tube frame the truck bits never fit)
+const RAIL_SHOCK_AS = { coil: 'fox-25', bypass: 'king-25', race: 'king-30' }; // (their valving, in the truck's shock table)
+const RAIL_DEFAULT_BUILD = { ...DEFAULT_BUILD, ...RAIL_PARTS_DEFAULT, rail: true, car: false, color: '#c81e1e', finish: 'gloss', tireBrand: 'paddle', wheelStyle: 'apex-beadlock', rimFinish: 'black', xfer: '2h', diff: 'locker', tcs: 'off', plate: 'none' };
+// the rail's menu (its own categories: everything a tube buggy can change — no lift kits, beds or bumpers)
+const RAIL_CATS = ['engine', 'wheels', 'suspension', 'paint', 'rail', 'lights', 'character'];
+const RAIL_CAT_DEFS = {
+  engine: { id: 'engine', label: 'Engine', short: 'Engine', icon: 'Cog', view: 'cargo', desc: 'LS3 on individual throttle bodies, a 1,000 hp twin-turbo LS, a turbo K24 or the classic VW — zoomies or mufflers.' },
+  wheels: { id: 'wheels', label: 'Wheels & Paddles', short: 'Wheels', icon: 'CircleDot', view: 'wheels', desc: 'Paddle rears & ribbed fronts (or any tire), front & rear sizes, beadlock wheels and finishes.' },
+  suspension: { id: 'suspension', label: 'Long Travel', short: 'Suspension', icon: 'ArrowUpDown', view: 'suspension', desc: 'Coilovers, bypasses or trophy-spec internal-bypass shocks — up to 28" of travel.' },
+  paint: { id: 'paint', label: 'Livery & Paint', short: 'Paint', icon: 'Paintbrush', view: 'paint', desc: 'Stars & stripes, tribal, flames, race numbers, checkers — panel & accent colours, the frame\'s powder coat.' },
+  rail: { id: 'rail', label: 'Cage & Body', short: 'Cage', icon: 'Wrench', view: 'armor', desc: 'Roof panel, pre-runner bumper, seats, spare tire on the cage.' },
+  lights: { id: 'lights', label: 'Lights & Whips', short: 'Lights', icon: 'Lightbulb', view: 'lights', desc: 'A row of round pods or an LED bar on the roof, LED whips with flags.' },
+  character: null,
+};
+const railBuild = (b) => ({ ...b, ...CAR_NEUTRAL, ...Object.fromEntries(Object.entries(RAIL_PARTS_DEFAULT).map(([k, v]) => [k, b[k] ?? v])), car: false, rail: true, tire: 'stock', lift: 0, plate: 'none', bedCover: 'none', topper: 'none', bedRack: 'none', roofRack: 'none', roofTent: 'none', bedTent: 'none', hitch: 'none', snorkel: false, rearSpare: false, bedSpare: 'none', subs: 'none', sunroof: false, starlight: false, tint: b.tint || 0,
+  shock: RAIL_SHOCK_AS[b.railShock || 'bypass'] || 'king-25', diff: b.diff || 'locker', xfer: '2h', wheelStyle: b.wheelStyle && b.wheelStyle !== 'model' ? b.wheelStyle : 'apex-beadlock', tireBrand: b.tireBrand && b.tireBrand !== 'oem' ? b.tireBrand : 'paddle' });
+// the rail's own numbers for driveStep: weight split, travel, damping, engine
+const railSpecOf = (b, v) => { const E = RAIL_ENGINES[b.railEngine] || RAIL_ENGINES.ls3, S = RAIL_SHOCKS[b.railShock] || RAIL_SHOCKS.bypass;
+  return { E, S, hp: E.hp, tq: E.tq, cgX: (E.kind === 'i4' ? -0.52 : E.kind === 'boxer' ? -0.5 : -0.62) * RAIL_SX, travel: { front: S.travel[0], rear: S.travel[1] }, zeta: S.zeta, hcg: 0.55, curbAdj: E.kind === 'v8' ? (E.ind === 'tt' ? 120 : 0) : E.kind === 'i4' ? -260 : -380 }; };
+
+// a polyline with every corner rounded into a bend of radius rad (the tube's real bend, as a bender makes it)
+function filletPts(pts, rad) {
+  const V3 = (p) => new THREE.Vector3(p[0], p[1], p[2]), out = [V3(pts[0])];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const P = V3(pts[i]), a = V3(pts[i - 1]), c = V3(pts[i + 1]), d1 = P.clone().sub(a), d2 = c.clone().sub(P), l1 = d1.length(), l2 = d2.length(); d1.normalize(); d2.normalize();
+    const r = Math.min(rad, l1 * 0.45, l2 * 0.45), A = P.clone().addScaledVector(d1, -r), B = P.clone().addScaledVector(d2, r);
+    for (let k = 0; k <= 6; k++) { const t = k / 6, u = 1 - t; out.push(new THREE.Vector3(u * u * A.x + 2 * u * t * P.x + t * t * B.x, u * u * A.y + 2 * u * t * P.y + t * t * B.y, u * u * A.z + 2 * u * t * P.z + t * t * B.z)); }
+  }
+  out.push(V3(pts[pts.length - 1])); return out;
+}
+// one tube: bent along pts, round ends (coped into whatever it meets)
+function railTube(pts, r, mat, bend = 0.09) {
+  const P = filletPts(pts, bend), crv = new THREE.CatmullRomCurve3(P, false, 'centripetal'), L = crv.getLength();
+  const g = new THREE.TubeGeometry(crv, Math.max(6, Math.round(L / 0.04)), r, 14, false), m = mk(g, mat);
+  m.userData.tubeEnds = [P[0], P[P.length - 1]]; return m;
+}
+const mirZ = (p) => [p[0], p[1], -p[2]];
+// the rail's measurements (metres, body space: x forward from mid-wheelbase, y up from the ground at ride height, z out to
+// the passenger side) — the cage, the panels and the suspension all hang off these
+const RG = { xF: 1.524, xR: -1.524, tF: 0.99, tR: 0.97, y0: 0.4, dashX: 0.82, hoopX: -0.55, roofY: 1.76, noseX: 1.98, tailX: -2.08 };
+// (the user wanted it longer and lower, 2026-12: everything is still laid out in that design space above, then mapped onto
+// the real proportions — stretched 8 % along the body (a 130" wheelbase), everything above the floor 16 % lower (the roof at
+// ~1.54 m). Long pieces (tubes, panels) are bent onto the new shape vertex by vertex; small ones (lamps, seats, engine bits,
+// the wheels) just move, so nothing round goes oval)
+const RAIL_SX = 1.083, RAIL_SY = 0.84;
+const railMap = (x, y, z) => [x * RAIL_SX, y <= RG.y0 ? y : RG.y0 + (y - RG.y0) * RAIL_SY, z];
+const railMapV = (v) => { const p = railMap(v.x, v.y, v.z); return v.set(p[0], p[1], p[2]); };
+function railReshape(root) {
+  root.updateMatrixWorld(true);
+  const bx = new THREE.Box3(), c = new THREE.Vector3(), t = new THREE.Vector3(), v = new THREE.Vector3(), n = new THREE.Vector3();
+  const move = (o) => { bx.setFromObject(o).getCenter(c); railMapV(t.copy(c)).sub(c); if (o.matrixAutoUpdate === false) { o.matrix.elements[12] += t.x; o.matrix.elements[13] += t.y; o.matrix.elements[14] += t.z; } else o.position.add(t); };
+  const bend = (m) => { const g = m.geometry; m.updateMatrix(); g.applyMatrix4(m.matrix); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); m.matrixAutoUpdate = true; m.updateMatrix();
+    const p = g.attributes.position, nr = g.attributes.normal; for (let i = 0; i < p.count; i++) { railMapV(v.fromBufferAttribute(p, i)); p.setXYZ(i, v.x, v.y, v.z); if (nr) { n.fromBufferAttribute(nr, i); n.set(n.x / RAIL_SX, n.y / RAIL_SY, n.z).normalize(); nr.setXYZ(i, n.x, n.y, n.z); } }
+    p.needsUpdate = true; if (nr) nr.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); };
+  const walk = (parent) => [...parent.children].forEach((o) => {
+    if (o.name === 'railEngine') { walk(o); return; }
+    if (!o.isMesh || /^wheel_/.test(o.name) || (o.geometry && o.geometry.userData.shared)) { move(o); return; } // (groups — seats, pods, whips, the spare — and the wheels: as they are)
+    const s = bx.setFromObject(o).getSize(c); if (Math.max(s.x, s.y) > 0.45) bend(o); else move(o); });
+  walk(root); return root;
+}
+function buildRailScene() {
+  const root = new THREE.Group(); root.name = 'dunco_sand_viper';
+  const frame = new THREE.MeshStandardMaterial({ name: 'rail_frame', color: 0x141517, metalness: 0.45, roughness: 0.55 });
+  const T = (pts, r = 0.022, bend) => { const m = railTube(pts, r, frame, bend); m.name = 'rail_tube'; root.add(m); return m; };
+  const both = (pts, r, bend) => { T(pts, r, bend); T(pts.map(mirZ), r, bend); };
+  const { y0, dashX, hoopX, roofY, noseX, tailX } = RG;
+  // lower frame rails, nose to tail
+  both([[noseX, 0.52, 0.2], [1.7, 0.47, 0.27], [1.15, 0.43, 0.33], [dashX - 0.1, y0, 0.46], [hoopX, y0, 0.5], [-1.0, 0.44, 0.44], [-1.78, 0.5, 0.36], [tailX, 0.56, 0.28]], 0.024, 0.18);
+  // door bars, A-pillars (the front hoop), the main hoop behind the seats, roof rails running back over the engine
+  both([[dashX, 0.92, 0.52], [0.25, 0.84, 0.66], [hoopX, 0.86, 0.62], [-1.0, 0.9, 0.54], [-1.86, 0.98, 0.4]], 0.022, 0.3);
+  both([[dashX - 0.04, 0.42, 0.47], [dashX, 0.94, 0.52], [0.66, 1.4, 0.52], [0.42, roofY - 0.02, 0.5]], 0.024, 0.16);
+  T([[hoopX, y0, 0.5], [hoopX, 1.2, 0.54], [hoopX, roofY, 0.5], [hoopX, roofY, -0.5], [hoopX, 1.2, -0.54], [hoopX, y0, -0.5]], 0.025, 0.14);
+  both([[0.42, roofY - 0.02, 0.5], [hoopX, roofY, 0.5], [-1.05, 1.7, 0.47], [-1.6, 1.32, 0.43], [-1.86, 0.98, 0.4], [-1.95, 0.72, 0.34], [tailX, 0.56, 0.28]], 0.022, 0.22);
+  // cross tubes: dash bar, roof front & rear, the seat-belt bar, the X behind the seats, floor cross members, the tail
+  [[[dashX, 0.94, -0.52], [dashX, 0.94, 0.52]], [[0.42, roofY - 0.02, -0.5], [0.42, roofY - 0.02, 0.5]], [[-1.05, 1.7, -0.47], [-1.05, 1.7, 0.47]], [[hoopX, 1.08, -0.53], [hoopX, 1.08, 0.53]],
+    [[hoopX, y0 + 0.02, 0.5], [hoopX, 1.08, -0.53]], [[hoopX, y0 + 0.02, -0.5], [hoopX, 0.7, -0.05]], [[dashX - 0.1, y0, -0.46], [dashX - 0.1, y0, 0.46]], [[0.1, y0, -0.49], [0.1, y0, 0.49]],
+    [[-1.0, 0.44, -0.44], [-1.0, 0.44, 0.44]], [[-1.78, 0.5, -0.36], [-1.78, 0.5, 0.36]], [[-1.86, 0.98, -0.4], [-1.86, 0.98, 0.4]], [[tailX, 0.56, -0.28], [tailX, 0.56, 0.28]],
+    [[0.42, roofY - 0.02, 0.5], [hoopX, roofY, -0.5]], [[-1.6, 1.32, -0.43], [-1.6, 1.32, 0.43]]].forEach(([a, b]) => T([a, b], 0.018));
+  // the nose: the upper rails from the dash down to the front, the front suspension's shock towers & their cross bar
+  both([[dashX, 0.94, 0.5], [1.32, 0.9, 0.36], [noseX, 0.72, 0.22], [noseX, 0.52, 0.2]], 0.022, 0.16);
+  T([[noseX, 0.72, -0.22], [noseX, 0.72, 0.22]], 0.02); T([[noseX, 0.52, -0.2], [noseX, 0.52, 0.2]], 0.02);
+  both([[1.18, 0.43, 0.32], [1.22, 1.06, 0.33], [1.32, 0.9, 0.36]], 0.02, 0.08); both([[1.72, 0.47, 0.27], [1.62, 0.82, 0.29]], 0.019);
+  T([[1.22, 1.06, -0.33], [1.22, 1.06, 0.33]], 0.02); both([[1.22, 1.06, 0.33], [dashX, 0.94, 0.5]], 0.018);
+  // the rear: shock towers off the roof rails, the engine cradle, diagonal braces
+  both([[-1.05, 1.7, 0.47], [-1.24, 1.38, 0.47], [-1.0, 0.9, 0.54]], 0.021, 0.08); both([[-1.24, 1.38, 0.47], [-1.6, 1.32, 0.43]], 0.018);
+  both([[-1.0, 0.44, 0.44], [-1.24, 1.38, 0.47]], 0.018); both([[-1.78, 0.5, 0.36], [-1.6, 1.32, 0.43]], 0.018);
+  // gussets at the main joints: little triangular plates (chromoly sheet), and the tabs the panels bolt to
+  const gm = frame, gus = (p, d1, d2, s = 0.07) => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(s, 0); sh.quadraticCurveTo(s * 0.35, s * 0.35, 0, s); sh.lineTo(0, 0);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.004, bevelEnabled: false, curveSegments: 6 }); g.translate(0, 0, -0.002);
+    const m = mk(g, gm), a = new THREE.Vector3(...d1).normalize(), b2 = new THREE.Vector3(...d2).normalize(), n = new THREE.Vector3().crossVectors(a, b2).normalize(), bb = new THREE.Vector3().crossVectors(n, a);
+    m.matrix.makeBasis(a, bb, n).setPosition(...p); m.matrixAutoUpdate = false; m.name = 'rail_gusset'; root.add(m); };
+  [1, -1].forEach((s) => { gus([dashX, 0.94, 0.52 * s], [-0.3, 0.8, 0], [0, -1, 0]); gus([hoopX, roofY - 0.02, 0.5 * s], [0, -1, 0], [1, 0, 0]); gus([hoopX, 0.86, 0.6 * s], [0, 1, 0], [1, 0, 0.05 * s]);
+    gus([hoopX, y0 + 0.02, 0.5 * s], [0, 1, 0], [-1, 0, 0]); gus([-1.86, 0.98, 0.4 * s], [0.35, 0.95, 0], [1, 0, 0]); gus([1.22, 1.06, 0.33 * s], [0, -1, 0], [-1, 0, 0]); });
+  // (the paint system's own material: a speck inside the frame — the panels wear the livery, see buildRailParts)
+  { const dm = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), new THREE.MeshStandardMaterial({ name: 'rail_paint', color: 0xc81e1e })); dm.name = 'rail_paint_speck'; dm.position.set(0, 0.6, 0); root.add(dm); }
+  // placeholder wheels (for the fit to measure: the stage swaps in its own)
+  const tireM = new THREE.MeshStandardMaterial({ name: 'tire', color: 0x111111, roughness: 0.9 });
+  [[RG.xF, 0.381, RG.tF, 'fl'], [RG.xF, 0.381, -RG.tF, 'fr'], [RG.xR, 0.406, RG.tR, 'rl'], [RG.xR, 0.406, -RG.tR, 'rr']].forEach(([x, r, z, k]) => { const g = new THREE.CylinderGeometry(r, r, k[0] === 'f' ? 0.25 : 0.36, 28); g.rotateX(Math.PI / 2); const m = new THREE.Mesh(g, tireM); m.name = 'wheel_' + k; m.position.set(x, r, z); root.add(m); });
+  return railReshape(root); // (onto the real proportions — see railMap)
+}
+
+const PROC_MODELS = { rail: () => buildRailScene() }; // (lineup models built in code: STOCK_MODELS url 'proc:<id>')
+// ---- the livery: one canvas laid over every panel by body position (u along the body, v up it) — so a stripe runs from
+// the nose down the side unbroken
+const railLiveryCache = new Map();
+function railLiveryTex(b) {
+  const key = [b.railLivery, b.color, b.railAccent].join('|'); if (railLiveryCache.has(key)) return railLiveryCache.get(key);
+  const base = b.color || '#c81e1e', acc = b.railAccent || '#1d3f8f', kind = b.railLivery || 'stars';
+  const tex = canvasTex(1024, 512, (c, w, h) => {
+    c.fillStyle = base; c.fillRect(0, 0, w, h); const r = mulberry32(7);
+    if (kind === 'stars') { // stripes sweeping back and down, the star field up front (u: 0 = tail → 1 = nose)
+      for (let i = 0; i < 7; i++) { c.fillStyle = i % 2 ? '#f4f4f0' : '#b3121b'; c.beginPath(); const y0 = 40 + i * 52; c.moveTo(0, y0 + 160); c.bezierCurveTo(300, y0 + 120, 560, y0, 760, y0 - 30); c.lineTo(760, y0 + 22); c.bezierCurveTo(560, y0 + 52, 300, y0 + 172, 0, y0 + 212); c.closePath(); c.fill(); }
+      c.fillStyle = '#17307a'; c.fillRect(700, 0, 324, h); c.fillStyle = '#f4f4f0';
+      for (let y = 30; y < h; y += 46) for (let x = 724 + ((y / 46) % 2) * 24; x < w; x += 48) { c.save(); c.translate(x, y); c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? 6 : 15; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fill(); c.restore(); } }
+    else if (kind === 'tribal') { const blade = (x, y, L, H, f) => { c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + L * 0.3, y - H * f, x + L * 0.7, y - H * 0.2 * f, x + L, y - H * 0.9 * f); c.bezierCurveTo(x + L * 0.6, y + H * 0.1 * f, x + L * 0.3, y + H * 0.35 * f, x, y); c.fill(); c.stroke(); };
+      c.fillStyle = acc; c.strokeStyle = '#0c0c0d'; c.lineWidth = 7; for (let i = 0; i < 9; i++) blade(40 + i * 104 + r() * 30, 300 + Math.sin(i * 1.3) * 90, 220 + r() * 160, 120 + r() * 90, i % 2 ? 1 : -1); }
+    else if (kind === 'flames') { c.fillStyle = '#f1a10b'; c.strokeStyle = '#b3121b'; c.lineWidth = 9; for (let i = 0; i < 6; i++) { const y = 180 + i * 46; c.beginPath(); c.moveTo(w, y); c.bezierCurveTo(800, y - 30, 640, y + 40, 420 - i * 30 - r() * 80, y - 40 + r() * 40); c.bezierCurveTo(600, y + 60, 780, y + 40, w, y + 44); c.closePath(); c.fill(); c.stroke(); } }
+    else if (kind === 'race') { c.fillStyle = acc; c.fillRect(0, 300, w, 70); c.fillStyle = '#f4f4f0'; c.fillRect(0, 290, w, 10); c.fillRect(0, 370, w, 10);
+      c.fillStyle = '#f4f4f0'; c.beginPath(); c.ellipse(420, 160, 120, 100, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#111'; c.font = '900 150px Arial Black, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('77', 420, 168);
+      c.font = '900 40px Arial Black, Arial'; c.fillStyle = '#111'; ['DUNCO', 'SANDLINE', 'DAYGO', 'ROOST'].forEach((t, i) => c.fillText(t, 140 + i * 240, 450)); }
+    else if (kind === 'checker') { const s = 34; for (let y = 230; y < 230 + s * 4; y += s) for (let x = 0; x < w; x += s) { if (((x + y) / s) % 2 < 1) { c.fillStyle = '#111'; c.fillRect(x, y, s, s); } } c.fillStyle = acc; c.fillRect(0, 214, w, 16); c.fillRect(0, 366, w, 16); }
+    c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(0, 0, w, 30); // (a soft sheen at the top edges)
+  });
+  tex.anisotropy = 8; railLiveryCache.set(key, tex); return tex;
+}
+// a panel: a smooth surface through rows of points (each row across the panel) — real curvature, rolled edges; uv from the
+// body position for the livery
+function railPanel(rows, mat, uvOf, flip = false) {
+  const pos = [], uv = [], idx = [], nr = rows.length, nc = rows[0].length;
+  rows.forEach((row) => row.forEach((p) => { pos.push(p[0], p[1], p[2]); const [u, v] = uvOf(p); uv.push(u, v); }));
+  for (let i = 0; i < nr - 1; i++) for (let j = 0; j < nc - 1; j++) { const a = i * nc + j, b = a + nc; if (flip) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const m = mk(g, mat); return m;
+}
+const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+// ---- the parts that change with the build, on the body (rest pose): panels, engine, cockpit, lights, whips, bumper, roof, spare
+function buildRailParts(M, P, b, opts = {}) {
+  const g = new THREE.Group(); g.name = 'railParts';
+  const fr = RAIL_FRAMES[b.railFrame] || RAIL_FRAMES.black, frameM = new THREE.MeshStandardMaterial({ color: fr[1], metalness: fr[2], roughness: fr[3] });
+  const liv = new THREE.MeshPhysicalMaterial({ map: railLiveryTex(b), metalness: 0.15, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.12, side: THREE.DoubleSide });
+  const alu = new THREE.MeshStandardMaterial({ color: 0xc8ccd1, metalness: 0.9, roughness: 0.3 }), blk = new THREE.MeshStandardMaterial({ color: 0x0f1012, metalness: 0.3, roughness: 0.6 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, metalness: 1, roughness: 0.08 }), steel = new THREE.MeshStandardMaterial({ color: 0x6d7177, metalness: 0.85, roughness: 0.35 });
+  const add = (o) => { g.add(o); return o; }, T = (pts, r, mat = frameM, bend) => add(railTube(pts, r, mat, bend));
+  const { dashX, hoopX, roofY, noseX, tailX, y0 } = RG, U = (p) => [(p[0] - tailX) / (noseX - tailX), (p[1] - 0.3) / 1.6];
+  // side panels: from the A-pillar back past the seats, between the floor rail and the door bar, bowed out, top edge swooping
+  [1, -1].forEach((s) => { const rows = [];
+    for (let i = 0; i <= 14; i++) { const t = i / 14, x = dashX - 0.02 - t * (dashX - hoopX + 0.06), top = 0.86 + 0.05 * Math.sin(Math.PI * t) - 0.02 * t, row = [];
+      for (let j = 0; j <= 6; j++) { const v = j / 6, y = y0 + 0.03 + v * (top - y0 - 0.05), z = s * (0.5 + (0.66 - 0.5) * Math.sin(Math.PI * Math.min(1, t * 1.15)) * Math.pow(v, 0.8) + 0.028 * Math.sin(Math.PI * v)); row.push([x, y, z]); }
+      rows.push(row); }
+    add(railPanel(rows, liv, U, s < 0)); });
+  // the nose / hood: crowned, narrowing to the front, rolled down at its edges over the suspension box
+  { const rows = []; for (let i = 0; i <= 16; i++) { const t = i / 16, x = dashX + 0.02 + t * (noseX - dashX - 0.02), hw = 0.52 - 0.3 * Math.pow(t, 1.2), yc = 0.98 - 0.26 * t - 0.04 * t * t, row = [];
+      for (let j = 0; j <= 12; j++) { const v = j / 12 * 2 - 1, edge = Math.pow(Math.abs(v), 3.2); row.push([x, yc + 0.07 * (1 - v * v) - edge * 0.16, v * hw * (1 - 0.06 * edge)]); } rows.push(row); }
+    add(railPanel(rows, liv, U)); }
+  // the dash (black, gauges & switches), the floor (diamond plate), the firewall behind the seats (bare aluminium)
+  { const dash = add(rbox(dashX - 0.14, dashX - 0.02, 0.78, 0.96, -0.5, 0.5, blk, 0.02));
+    const gm = new THREE.MeshStandardMaterial({ color: 0x0a0a0b, emissive: 0x2b4a7a, emissiveIntensity: 0.5, roughness: 0.3 });
+    [-0.36, -0.24, -0.12].forEach((z, i) => { const gauge = cylAxis(i ? 0.033 : 0.045, 0.03, gm, 'x', 24); gauge.position.set(dashX - 0.15, 0.89, z); add(gauge); const bez = mk(new THREE.TorusGeometry(i ? 0.034 : 0.046, 0.005, 6, 24), chrome); bez.rotation.y = Math.PI / 2; bez.position.set(dashX - 0.165, 0.89, z); add(bez); });
+    for (let k = 0; k < 6; k++) { const sw = cylAxis(0.006, 0.02, k % 2 ? chrome : M.reservoir || chrome, 'x', 8); sw.position.set(dashX - 0.15, 0.82, 0.05 + k * 0.05); add(sw); }
+    const plate = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#9a9ea4'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c9cdd2'; c.lineWidth = 5; for (let y = 0; y < h; y += 22) for (let x = (y / 22) % 2 * 11; x < w; x += 22) { c.beginPath(); c.moveTo(x - 6, y - 4); c.lineTo(x + 6, y + 4); c.stroke(); } });
+    plate.wrapS = plate.wrapT = THREE.RepeatWrapping; plate.repeat.set(6, 3); const floor = add(rbox(hoopX, dashX - 0.1, y0 - 0.01, y0 + 0.01, -0.48, 0.48, new THREE.MeshStandardMaterial({ map: plate, metalness: 0.85, roughness: 0.38 }), 0.004));
+    add(rbox(hoopX - 0.03, hoopX - 0.01, y0, 1.06, -0.5, 0.5, alu, 0.004)); dash.name = 'railDash'; floor.name = 'railFloor'; }
+  // seats: race buckets (a shell lofted through its cross-sections: bolsters, head surround), harnesses, the wheel & shifter
+  const seatM = new THREE.MeshStandardMaterial({ color: ({ red: 0xa11a1d, black: 0x161618, blue: 0x1f3d8a, tan: 0x9a7a52, gray: 0x55585e })[b.railSeats] || 0xa11a1d, roughness: 0.78 }), shellM = blk;
+  const seat = (z, driver) => { const sg = new THREE.Group(), rows = [];
+    for (let i = 0; i <= 14; i++) { const t = i / 14, ang = t * 1.55, row = [], depth = t < 0.4 ? 0.44 * (1 - t / 0.4) : 0, hgt = t < 0.4 ? 0 : (t - 0.4) / 0.6 * 0.72;
+      for (let j = 0; j <= 10; j++) { const v = j / 10 * 2 - 1, bol = Math.pow(Math.abs(v), 4) * (t < 0.4 ? 0.09 : 0.12), w = 0.24 * (t > 0.85 ? 0.75 : 1); row.push([depth - hgt * 0.22 + bol * (t < 0.4 ? 0 : 0.6), (t < 0.4 ? 0.0 : hgt) + bol + 0.02, v * w]); } rows.push(row); }
+    const sh = railPanel(rows, seatM, (p) => [p[0], p[1]], true); sg.add(sh);
+    const back = railPanel(rows.map((r) => r.map((p) => [p[0] - 0.02, p[1] - 0.005, p[2] * 1.05])), shellM, (p) => [p[0], p[1]]); sg.add(back);
+    const strapM = new THREE.MeshStandardMaterial({ color: driver ? 0xc81e1e : 0x1f3d8a, roughness: 0.7 });
+    [-0.09, 0.09].forEach((dz) => { const st = mk(new THREE.BoxGeometry(0.008, 0.7, 0.05), strapM); st.position.set(-0.08, 0.38, dz); st.rotation.z = 0.25; sg.add(st); });
+    const lap = mk(new THREE.BoxGeometry(0.05, 0.006, 0.44), strapM); lap.position.set(0.16, 0.06, 0); sg.add(lap); const buckle = cylAxis(0.035, 0.012, chrome, 'x', 16); buckle.position.set(0.17, 0.08, 0); sg.add(buckle);
+    sg.position.set(hoopX + 0.2, y0 + 0.08, z); sg.rotation.z = -0.12; add(sg); return sg; };
+  seat(-0.27, true); seat(0.27, false);
+  // (the steering wheel turns on its own pivot — the stage rotates it with the steering, and your character's hands find its
+  // rim there: model.steerRig, see applyBuild)
+  let steerPiv = null;
+  { const col = T([[dashX - 0.1, 0.7, -0.27], [dashX - 0.47, 0.84, -0.27]], 0.016, steel); const rim = mk(new THREE.TorusGeometry(0.18, 0.017, 10, 40), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.75 })); rim.rotation.y = Math.PI / 2; rim.rotation.x = 0; const wg = new THREE.Group(); wg.add(rim);
+    [0, 2.1, 4.2].forEach((a) => { const sp = mk(new THREE.BoxGeometry(0.012, 0.17, 0.03), alu); sp.position.set(0, Math.cos(a) * 0.085, Math.sin(a) * 0.085); sp.rotation.x = -a; wg.add(sp); });
+    const hub = cylAxis(0.035, 0.05, alu, 'x', 18); wg.add(hub); wg.rotation.z = -0.34; wg.name = 'railWheel';
+    steerPiv = new THREE.Group(); steerPiv.name = 'railSteerPivot'; steerPiv.position.set(dashX - 0.48, 0.845, -0.27); steerPiv.add(wg); add(steerPiv);
+    const shifter = T([[hoopX + 0.62, y0 + 0.05, 0.02], [hoopX + 0.68, y0 + 0.44, 0.02]], 0.01, chrome); const knob = mk(new THREE.SphereGeometry(0.028, 14, 10), blk); knob.position.set(hoopX + 0.68, y0 + 0.46, 0.02); add(knob); col.name = shifter.name = 'railCockpit'; }
+  // the fuel cell (aluminium) behind the seats, a fire bottle on the hoop
+  add(rbox(hoopX - 0.34, hoopX - 0.06, y0 + 0.02, y0 + 0.36, -0.3, 0.3, alu, 0.02)); { const cap = cylAxis(0.04, 0.03, blk, 'y', 16); cap.position.set(hoopX - 0.2, y0 + 0.38, 0.15); add(cap); }
+  { const ext = cylAxis(0.045, 0.34, new THREE.MeshStandardMaterial({ color: 0xc8161d, metalness: 0.3, roughness: 0.35 }), 'y', 18); ext.position.set(hoopX + 0.04, 0.6, 0.08); add(ext); }
+  // ---- the engine, behind the main hoop (crank along the body): block, heads, valve covers, intake, headers into the exhaust,
+  // turbos & intercooler pipes, pulleys & belt, the transaxle behind it at the rear axle, the radiator & fans up top
+  const E = RAIL_ENGINES[b.railEngine] || RAIL_ENGINES.ls3, eg = new THREE.Group(); eg.name = 'railEngine';
+  const blockM = new THREE.MeshStandardMaterial({ color: E.kind === 'boxer' ? 0x9ea2a6 : 0x2b2d31, metalness: 0.55, roughness: 0.45 }), coverM = new THREE.MeshStandardMaterial({ color: E.kind === 'v8' ? (E.ind === 'tt' ? 0xc81e1e : 0x1d1e21) : E.kind === 'i4' ? 0xc81e1e : 0x8a8e93, metalness: 0.6, roughness: 0.28 });
+  const hdrM = new THREE.MeshStandardMaterial({ color: 0xbfa98a, metalness: 0.9, roughness: 0.32 }), turboM = new THREE.MeshStandardMaterial({ color: 0x5b5f66, metalness: 0.8, roughness: 0.4 }), ex = (o) => { eg.add(o); return o; };
+  const eX = -1.06, eY = 0.68, crankLen = E.kind === 'v8' ? 0.62 : E.kind === 'i4' ? 0.56 : 0.42;
+  const word = (txt, w, h) => new THREE.MeshStandardMaterial({ map: canvasTex(256, 64, (c, W, H) => { c.clearRect(0, 0, W, H); c.fillStyle = '#e9e9e6'; c.font = '900 40px Arial Black, Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, W / 2, H / 2 + 2); }), transparent: true, alphaTest: 0.3, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 });
+  if (E.kind === 'v8' || E.kind === 'i4') {
+    ex(rbox(eX - crankLen / 2, eX + crankLen / 2, eY - 0.2, eY + 0.1, -0.15, 0.15, blockM, 0.03)); // block
+    ex(rbox(eX - crankLen / 2 + 0.02, eX + crankLen / 2 - 0.04, eY - 0.3, eY - 0.18, -0.16, 0.16, steel, 0.03)); // oil pan
+    const banks = E.kind === 'v8' ? [1, -1] : [0];
+    banks.forEach((s) => { const head = new THREE.Group(); head.add(rbox(-crankLen / 2 + 0.02, crankLen / 2 - 0.02, 0, 0.1, -0.08, 0.08, blockM, 0.02));
+      const vc = rbox(-crankLen / 2 + 0.03, crankLen / 2 - 0.03, 0.1, 0.16, -0.07, 0.07, coverM, 0.025); head.add(vc);
+      for (let k = 0; k < 6; k++) { const rib = rbox(-crankLen / 2 + 0.07 + k * ((crankLen - 0.14) / 5) - 0.006, -crankLen / 2 + 0.07 + k * ((crankLen - 0.14) / 5) + 0.006, 0.155, 0.168, -0.055, 0.055, coverM, 0.004); head.add(rib); }
+      const lt = mk(new THREE.PlaneGeometry(0.22, 0.055), word(E.kind === 'v8' ? 'DUNCO' : 'K24')); lt.rotation.x = -Math.PI / 2; lt.position.set(0, 0.171, 0); head.add(lt);
+      const cyl = E.kind === 'v8' ? 4 : 4; for (let k = 0; k < cyl; k++) { const coil = rbox(-crankLen / 2 + 0.08 + k * ((crankLen - 0.16) / (cyl - 1)) - 0.02, -crankLen / 2 + 0.08 + k * ((crankLen - 0.16) / (cyl - 1)) + 0.02, 0.1, 0.19, (s || 1) * 0.07 - 0.02, (s || 1) * 0.07 + 0.02, blk, 0.006); head.add(coil); }
+      head.position.set(eX, eY + 0.08, s * 0.13); head.rotation.x = s * 0.62; ex(head); });
+    // headers: per cylinder a primary out of the port, down & back, into a collector each side — then the exhaust
+    const nC = E.kind === 'v8' ? 4 : 4, coll = [];
+    (E.kind === 'v8' ? [1, -1] : [1]).forEach((s) => { const cx = eX - crankLen / 2 - 0.12, cy = eY - 0.12, cz = s * 0.36;
+      for (let k = 0; k < nC; k++) { const px = eX - crankLen / 2 + 0.1 + k * ((crankLen - 0.2) / (nC - 1)); ex(railTube([[px, eY + 0.05, s * 0.25], [px, eY + 0.02, s * 0.34], [px - 0.06, eY - 0.08, s * 0.38], [cx + 0.08, cy, cz], [cx, cy, cz]], 0.019, hdrM, 0.05)); }
+      ex(cylAxis(0.035, 0.12, hdrM, 'x', 18)).position.set(cx - 0.04, cy, cz); coll.push([cx - 0.1, cy, cz]); });
+    if (E.ind === 'itb') { // eight trumpets (individual throttle bodies) standing out of the valley
+      for (let k = 0; k < 8; k++) { const s = k % 2 ? 1 : -1, px = eX - crankLen / 2 + 0.1 + Math.floor(k / 2) * ((crankLen - 0.2) / 3), st = ex(cylAxis(0.034, 0.16, chrome, 'y', 20, 0.046)); st.position.set(px, eY + 0.3, s * 0.06); st.rotation.x = -s * 0.25;
+        const lip = ex(mk(new THREE.TorusGeometry(0.044, 0.006, 8, 20), chrome)); lip.rotation.x = Math.PI / 2 - s * 0.25; lip.position.set(px, eY + 0.38, s * 0.08); } }
+    else { // a plenum on top, and the turbo(s) hung off the collectors with their pipes to an intercooler up behind the hoop
+      ex(rbox(eX - crankLen / 2 + 0.04, eX + crankLen / 2 - 0.08, eY + 0.22, eY + 0.34, -0.09, 0.09, coverM, 0.04)); const tb = ex(cylAxis(0.05, 0.1, alu, 'x', 20)); tb.position.set(eX + crankLen / 2 - 0.02, eY + 0.28, 0);
+      const turbo = (p, s) => { const tg = new THREE.Group(); tg.add(mk(new THREE.TorusGeometry(0.075, 0.045, 12, 28), turboM)); const cw = cylAxis(0.07, 0.09, alu, 'z', 24); cw.position.z = s * 0.08; tg.add(cw); const inlet = cylAxis(0.05, 0.12, alu, 'z', 20); inlet.position.z = s * 0.17; tg.add(inlet);
+        const wg = cylAxis(0.025, 0.06, M.reservoir || alu, 'y', 14); wg.position.set(0.06, -0.1, 0); tg.add(wg); tg.position.set(...p); eg.add(tg); return tg; };
+      (E.ind === 'tt' ? coll : [coll[0]]).forEach((c, i) => { const s = Math.sign(c[2]) || 1; turbo([c[0] - 0.08, c[1] + 0.12, c[2] * 0.95], s);
+        ex(railTube([[c[0] - 0.08, c[1] + 0.12, c[2] * 0.95 + s * 0.16], [c[0] - 0.02, eY + 0.45, s * 0.3], [hoopX - 0.4, 1.12, s * 0.22], [hoopX - 0.3, 1.14, s * 0.1]], 0.035, alu, 0.08)); });
+      ex(rbox(hoopX - 0.36, hoopX - 0.24, 1.0, 1.22, -0.36, 0.36, new THREE.MeshStandardMaterial({ color: 0x2f3236, metalness: 0.7, roughness: 0.5 }), 0.01)); // (the intercooler core)
+      ex(railTube([[hoopX - 0.3, 1.0, 0], [eX + crankLen / 2 + 0.05, eY + 0.4, 0], [eX + crankLen / 2 + 0.02, eY + 0.3, 0]], 0.036, alu, 0.08));
+      if (E.ind === 'tt') [1, -1].forEach((s) => { const bov = ex(cylAxis(0.022, 0.05, chrome, 'y', 12)); bov.position.set(hoopX - 0.42, 1.18, s * 0.22); }); }
+    // the front of the engine (toward the seats): pulleys and the belt round them
+    [[eY - 0.1, 0.085], [eY + 0.05, 0.06], [eY + 0.12, 0.05]].forEach(([y, r], i) => { const p = ex(cylAxis(r, 0.03, i ? alu : steel, 'x', 28)); p.position.set(eX + crankLen / 2 + 0.03, y, i === 2 ? 0.12 : i === 1 ? -0.1 : 0); });
+    { const belt = ex(mk(new THREE.TorusGeometry(0.15, 0.008, 6, 40), blk)); belt.rotation.y = Math.PI / 2; belt.scale.set(1, 0.8, 1.0); belt.position.set(eX + crankLen / 2 + 0.035, eY + 0.01, 0.01); }
+    // the exhaust: collectors back to two mufflers & tips at the tail (or open "zoomies" straight up out of the headers)
+    coll.forEach((c) => { const s = Math.sign(c[2]) || 1;
+      if (b.railZoomies && E.ind !== 'tt' && E.ind !== 'turbo') { ex(railTube([c, [c[0] - 0.08, c[1] + 0.02, c[2]], [c[0] - 0.16, c[1] + 0.42, c[2] * 0.95], [c[0] - 0.22, c[1] + 0.66, c[2] * 0.95]], 0.04, hdrM, 0.12)); const tip = ex(cylAxis(0.05, 0.12, chrome, 'y', 22)); tip.position.set(c[0] - 0.225, c[1] + 0.71, c[2] * 0.95); }
+      else { ex(railTube([c, [c[0] - 0.2, c[1] - 0.05, c[2]], [-1.85, 0.58, s * 0.2]], 0.038, steel, 0.12)); const muf = ex(cylAxis(0.075, 0.34, steel, 'x', 24)); muf.position.set(-1.84, 0.6, s * 0.2); const tip = ex(cylAxis(0.05, 0.1, chrome, 'x', 22)); tip.position.set(-2.06, 0.6, s * 0.2); } });
+  } else { // the VW-style flat-four: cylinders out each side, the doghouse fan shroud on top, two carbs, a single stinger
+    ex(rbox(eX - 0.18, eX + 0.18, eY - 0.14, eY + 0.12, -0.13, 0.13, blockM, 0.04));
+    [1, -1].forEach((s) => { for (let k = 0; k < 2; k++) { const c = ex(cylAxis(0.06, 0.2, blockM, 'z', 20)); c.position.set(eX - 0.08 + k * 0.16, eY - 0.02, s * 0.22); for (let f = 0; f < 7; f++) { const fin = ex(cylAxis(0.075, 0.006, blockM, 'z', 20)); fin.position.set(eX - 0.08 + k * 0.16, eY - 0.02, s * (0.14 + f * 0.024)); } }
+      const vc = ex(rbox(eX - 0.18, eX + 0.18, eY - 0.1, eY + 0.06, s * 0.33, s * 0.37, coverM, 0.02)); vc.name = 'railVC'; });
+    ex(rbox(eX - 0.24, eX + 0.2, eY + 0.12, eY + 0.36, -0.2, 0.2, new THREE.MeshStandardMaterial({ color: 0x1d1e21, metalness: 0.5, roughness: 0.4 }), 0.08));
+    const fan = ex(cylAxis(0.13, 0.06, alu, 'x', 30)); fan.position.set(eX - 0.26, eY + 0.24, 0);
+    [1, -1].forEach((s) => { const carb = ex(cylAxis(0.04, 0.14, alu, 'y', 18)); carb.position.set(eX, eY + 0.42, s * 0.24); const ac = ex(cylAxis(0.07, 0.05, chrome, 'y', 22)); ac.position.set(eX, eY + 0.52, s * 0.24); });
+    ex(railTube([[eX + 0.05, eY - 0.1, 0.28], [eX - 0.1, eY - 0.16, 0.2], [eX - 0.1, eY - 0.16, -0.2], [eX + 0.05, eY - 0.1, -0.28]], 0.02, hdrM, 0.06));
+    ex(railTube([[eX - 0.1, eY - 0.16, 0], [-1.7, eY - 0.1, 0], [-2.05, eY + 0.08, 0]], 0.03, hdrM, 0.15)); const tip = ex(cylAxis(0.04, 0.08, chrome, 'x', 18)); tip.position.set(-2.08, eY + 0.09, 0); }
+  // the transaxle at the rear axle: a finned case, its shifter cable, the CV flanges
+  { const tx = ex(rbox(-1.72, -1.36, 0.42, 0.66, -0.17, 0.17, new THREE.MeshStandardMaterial({ color: 0x8c9096, metalness: 0.7, roughness: 0.42 }), 0.03));
+    for (let k = 0; k < 6; k++) ex(rbox(-1.7 + k * 0.06, -1.69 + k * 0.06, 0.4, 0.43, -0.15, 0.15, steel, 0.003)); tx.name = 'railTransaxle'; }
+  // the radiator up behind the roof, two fans and the hoses
+  { const rad = ex(rbox(-1.5, -1.44, 1.08, 1.5, -0.38, 0.38, new THREE.MeshStandardMaterial({ color: 0x3a3d42, metalness: 0.8, roughness: 0.45 }), 0.01)); rad.rotation.z = 0.5;
+    [-0.18, 0.18].forEach((z) => { const sh = ex(cylAxis(0.16, 0.05, blk, 'x', 28)); sh.position.set(-1.52, 1.3, z); sh.rotation.z = 0.5; for (let k = 0; k < 7; k++) { const bl = ex(mk(new THREE.BoxGeometry(0.008, 0.13, 0.035), steel)); bl.position.set(-1.535, 1.3, z); bl.rotation.set(k * 0.9, 0, 0.5); } });
+    [[0.3, 1.1], [-0.3, 1.0]].forEach(([z, y]) => ex(railTube([[-1.4, y, z], [-1.2, 0.9, z * 0.8], [eX + crankLen / 2, eY + 0.12, z * 0.3]], 0.022, blk, 0.1))); }
+  add(eg);
+  // ---- roof: a panel in the livery, or bare; the light bar across its front; the whips at the back with their flags
+  if (b.railRoof !== 'none') { const rows = []; for (let i = 0; i <= 10; i++) { const t = i / 10, x = 0.44 - t * 1.48, y = roofY + 0.025 - (t > 0.66 ? (t - 0.66) * 0.22 : 0), row = []; for (let j = 0; j <= 8; j++) { const v = j / 8 * 2 - 1; row.push([x, y + 0.03 * (1 - v * v), v * 0.52]); } rows.push(row); }
+    add(railPanel(rows, b.railRoof === 'bare' ? alu : liv, (p) => [(p[0] + 1.1) / 1.6, (p[2] + 0.5)])); }
+  const lampOn = new THREE.MeshStandardMaterial({ color: 0xfafcff, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.1 }), tailOn = new THREE.MeshStandardMaterial({ color: 0x5a0000, emissive: 0xff1010, emissiveIntensity: 0.25, roughness: 0.3 });
+  const pods = [];
+  if (b.railBar === 'pods' || b.railBar === 'both') for (let k = 0; k < 6; k++) { const z = -0.42 + k * 0.168, pg = new THREE.Group(); pg.add(cylAxis(0.062, 0.08, blk, 'x', 24)); const ln = cylAxis(0.054, 0.005, lampOn, 'x', 24); ln.position.x = 0.042; pg.add(ln); const rf = mk(new THREE.TorusGeometry(0.058, 0.006, 6, 24), chrome); rf.rotation.y = Math.PI / 2; rf.position.x = 0.04; pg.add(rf); pg.position.set(0.5, roofY + 0.1, z); add(pg); pods.push(pg); }
+  if (b.railBar === 'bar' || b.railBar === 'both') { const bar = add(rbox(0.46, 0.54, roofY + (b.railBar === 'both' ? 0.18 : 0.06), roofY + (b.railBar === 'both' ? 0.26 : 0.14), -0.5, 0.5, blk, 0.015)); const ln = add(rbox(0.539, 0.545, roofY + (b.railBar === 'both' ? 0.19 : 0.07), roofY + (b.railBar === 'both' ? 0.25 : 0.13), -0.48, 0.48, lampOn, 0.002)); ln.name = 'railBarLens'; }
+  T([[0.5, roofY + 0.0, -0.46], [0.5, roofY + 0.06, -0.46]], 0.012); T([[0.5, roofY, 0.46], [0.5, roofY + 0.06, 0.46]], 0.012);
+  // the nose lamps: two round LED pods low on the nose
+  [1, -1].forEach((s) => { const pg = new THREE.Group(); pg.add(cylAxis(0.07, 0.07, blk, 'x', 24)); const ln = cylAxis(0.062, 0.005, lampOn, 'x', 24); ln.position.x = 0.037; pg.add(ln); pg.position.set(noseX + 0.02, 0.66, s * 0.15); add(pg); });
+  // tail lamps: red LED strips on the rear upper bar
+  [1, -1].forEach((s) => add(rbox(-1.9, -1.885, 0.94, 0.99, s * 0.18, s * 0.34, tailOn, 0.004)));
+  // whips: tall LED whips at the rear corners with a flag near the top
+  const whipM = new THREE.MeshStandardMaterial({ color: 0x222222, emissive: new THREE.Color(({ red: 0xff2020, blue: 0x2060ff, green: 0x20ff50, white: 0xffffff, amber: 0xffa010, rgb: 0xff2080 })[b.railWhipColor] || 0xff2020), emissiveIntensity: 1.6, roughness: 0.3 }), whips = [];
+  if (b.railWhips && b.railWhips !== 'none') [1, -1].forEach((s) => { const wg = new THREE.Group(), L = 1.6; const pole = mk(new THREE.CylinderGeometry(0.009, 0.014, L, 10), whipM); pole.position.y = L / 2; wg.add(pole); const base = cylAxis(0.025, 0.06, blk, 'y', 14); base.position.y = 0.03; wg.add(base);
+    if (b.railWhips !== 'plain') { const fTex = canvasTex(256, 160, (c, w, h) => { const k = b.railWhips; if (k === 'us') { for (let i = 0; i < 13; i++) { c.fillStyle = i % 2 ? '#f4f4f0' : '#b3121b'; c.fillRect(0, (i * h) / 13, w, h / 13 + 1); } c.fillStyle = '#17307a'; c.fillRect(0, 0, w * 0.42, h * 0.54); c.fillStyle = '#fff'; for (let y = 8; y < h * 0.5; y += 14) for (let x = 8 + ((y / 14) % 2) * 7; x < w * 0.4; x += 14) c.fillRect(x, y, 3, 3); }
+        else if (k === 'checker') { for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { c.fillStyle = ((x + y) / 32) % 2 < 1 ? '#111' : '#f4f4f0'; c.fillRect(x, y, 32, 32); } } else { c.fillStyle = k === 'black' ? '#111' : '#ff5a14'; c.fillRect(0, 0, w, h); } });
+      const fl = mk(new THREE.PlaneGeometry(0.4, 0.25, 8, 2), new THREE.MeshStandardMaterial({ map: fTex, side: THREE.DoubleSide, roughness: 0.85 })); fl.position.set(-0.2, L - 0.16, 0); wg.add(fl); wg.userData.flag = fl; }
+    wg.position.set(-1.86, 0.99, s * 0.4); add(wg); whips.push(wg); });
+  // ---- the front bumper: a pre-runner tube hoop with a skid plate, a simple nerf, or none; the spare on the rear cage
+  if (b.railBumper === 'prerunner') { both2(T, [[noseX, 0.48, 0.18], [noseX + 0.16, 0.44, 0.26], [noseX + 0.2, 0.62, 0.26], [noseX + 0.08, 0.84, 0.2], [noseX - 0.02, 0.88, 0.16]], 0.022);
+    T([[noseX + 0.2, 0.62, -0.26], [noseX + 0.2, 0.62, 0.26]], 0.022); T([[noseX + 0.16, 0.44, -0.26], [noseX + 0.16, 0.44, 0.26]], 0.02); add(rbox(noseX - 0.3, noseX + 0.16, 0.42, 0.44, -0.24, 0.24, alu, 0.004)).rotation.z = 0.12; }
+  else if (b.railBumper === 'nerf') T([[noseX + 0.05, 0.5, -0.24], [noseX + 0.09, 0.5, -0.1], [noseX + 0.09, 0.5, 0.1], [noseX + 0.05, 0.5, 0.24]], 0.02);
+  if (b.railSpare && opts.spare) { const sp = buildWheel(M, opts.spare); sp.rotation.y = Math.PI / 2; sp.rotation.z = 0; sp.position.set(-1.98, 1.25, 0); sp.rotation.set(0, Math.PI / 2, 0.42); add(sp); T([[-1.86, 0.98, -0.2], [-1.98, 1.25, 0], [-1.86, 0.98, 0.2]], 0.016); }
+  railReshape(g); // (onto the real proportions — see railMap)
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  let lit = -1;
+  return { group: g, pods, whips, steer: steerPiv, steerAxis: new THREE.Vector3(Math.cos(-0.34), Math.sin(-0.34), 0), // (the column, toward the dash)
+    lamps: (on, brake) => { const k = on ? 4 : 0; if (k !== lit) { lit = k; lampOn.emissiveIntensity = k; } tailOn.emissiveIntensity = brake ? 2.4 : on ? 0.9 : 0.25; },
+    tick: (t, v) => { whips.forEach((w, i) => { if (w.userData.flag) { w.userData.flag.rotation.y = Math.sin(t * (5 + v * 0.4) + i) * (0.25 + Math.min(0.6, v * 0.03)); } }); if (b.railWhipColor === 'rgb') whipM.emissive.setHSL((t * 0.15) % 1, 1, 0.5); } };
+}
+function both2(T, pts, r) { T(pts, r); T(pts.map(mirZ), r); }
+
+// ---- the long-travel suspension (truck space, moving with the wheels like the car's: see updateRig) — front: tube A-arms,
+// spindle, tie rod, a coilover (+ a bypass) up to its tower; rear: a boxed trailing arm off a pivot behind the seats, its
+// coilover (+ bypass) up to the rear tower, and the CV axle from the transaxle to the hub, turning with the wheel
+function buildRailSuspension(M, P) {
+  const frame = new THREE.Group(), links = new THREE.Group(); tag(frame, 'suspension'); tag(links, 'suspension');
+  const armM = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, metalness: 0.5, roughness: 0.45 }), shaftM = new THREE.MeshStandardMaterial({ color: 0xe1e4e8, metalness: 1, roughness: 0.12 });
+  const bodyM = new THREE.MeshStandardMaterial({ color: 0xc9a227, metalness: 0.85, roughness: 0.28 }), resM = new THREE.MeshStandardMaterial({ color: 0x2a62c9, metalness: 0.8, roughness: 0.3 }), springM = new THREE.MeshStandardMaterial({ color: 0x111214, metalness: 0.35, roughness: 0.4 });
+  const L = (r, mat) => { const m = makeLink(r, mat); tag(m, 'suspension'); links.add(m); return m; }, Bx = (w, h, mat) => { const m = mk(new THREE.BoxGeometry(1, h, w), mat); tag(m, 'suspension'); links.add(m); return m; };
+  const ball = (r, mat) => { const m = mk(new THREE.SphereGeometry(r, 12, 8), mat); tag(m, 'suspension'); links.add(m); return m; };
+  const shock = (r) => ({ body: L(r, bodyM), shaft: L(r * 0.4, shaftM), coil: (() => { const c = mk(helixGeo(r * 1.9, r * 0.32, 7), springM); tag(c, 'suspension'); links.add(c); return c; })(), res: L(r * 0.8, resM), byp: L(r * 1.05, bodyM), bypS: L(r * 0.35, shaftM) });
+  const corners = P.spots.map((sp) => { const front = sp.x > 0;
+    return front ? { front, lca: [L(0.017, armM), L(0.017, armM)], uca: [L(0.014, armM), L(0.014, armM)], up: L(0.03, armM), tie: L(0.011, shaftM), lbj: ball(0.026, armM), ubj: ball(0.022, armM), sh: shock(0.03) }
+      : { front, arm: Bx(0.06, 0.1, armM), rod: L(0.013, armM), axle: L(0.026, shaftM), cv: [ball(0.045, armM), ball(0.045, armM)], sh: shock(0.032) }; });
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z), X = new THREE.Vector3(1, 0, 0), dirT = new THREE.Vector3();
+  const placeBox = (m, a, b) => { dirT.subVectors(b, a); const l = dirT.length(); m.position.copy(a).addScaledVector(dirT, 0.5); m.scale.set(Math.max(0.001, l), 1, 1); m.quaternion.setFromUnitVectors(X, dirT.normalize()); };
+  const placeShock = (S, A, B, bypass) => { const D = V3(0, 0, 0).subVectors(B, A), len = D.length(); D.normalize(); const C = B.clone().addScaledVector(D, -Math.min(0.42, len * 0.6));
+    placeLink(S.body, C, B); placeLink(S.shaft, A, C); const s0 = A.clone().addScaledVector(D, len * 0.12), s1 = B.clone().addScaledVector(D, -0.05); S.coil.position.copy(s0); S.coil.quaternion.setFromUnitVectors(UP, D); S.coil.scale.set(1, s0.distanceTo(s1), 1);
+    const side = V3(0, 0, 0).crossVectors(D, UP).normalize().multiplyScalar(0.075); placeLink(S.res, B.clone().add(side).addScaledVector(D, -0.04), B.clone().add(side).addScaledVector(D, -0.24));
+    S.byp.visible = S.bypS.visible = !!bypass; if (bypass) { const o = side.clone().multiplyScalar(-1.1); placeLink(S.byp, C.clone().add(o).addScaledVector(D, 0.02), B.clone().add(o)); placeLink(S.bypS, A.clone().add(o), C.clone().add(o).addScaledVector(D, 0.02)); } };
+  return { frame, links, corners,
+    update(ctx) {
+      const Bd = (x, y, z) => ctx.body(V3(...railMap(x, y, z))), xF = RG.xF; // (mounts on the cage: design space → the real proportions, see railMap)
+      ctx.spots.forEach((sp, i) => {
+        const k = corners[i], s = sp.s, H = ctx.hub(i);
+        if (k.front) { const st = ctx.steer, rot = (dx, dy, dz) => V3(dx, dy, s * dz).applyAxisAngle(UP, st).add(H);
+          const LB = rot(0.0, -0.14, -0.1), UB = rot(-0.02, 0.15, -0.14), TA = rot(-0.15, -0.02, -0.12);
+          const inL1 = Bd(xF + 0.2, 0.44, s * 0.3), inL2 = Bd(xF - 0.24, 0.43, s * 0.32), inU1 = Bd(xF + 0.12, 0.78, s * 0.33), inU2 = Bd(xF - 0.16, 0.8, s * 0.34);
+          placeLink(k.lca[0], inL1, LB); placeLink(k.lca[1], inL2, LB); placeLink(k.uca[0], inU1, UB); placeLink(k.uca[1], inU2, UB); placeLink(k.up, LB, UB); k.lbj.position.copy(LB); k.ubj.position.copy(UB);
+          placeLink(k.tie, Bd(xF - 0.15, 0.58, s * 0.22), TA);
+          const A = inL1.clone().lerp(inL2, 0.5).lerp(LB, 0.62); A.y += 0.03; placeShock(k.sh, A, Bd(1.22, 1.04, s * 0.33), ctx.bypass); }
+        else { const piv = Bd(-0.62, 0.5, s * 0.47), hubC = H.clone().add(V3(0.04, 0, -s * 0.12));
+          placeBox(k.arm, piv, hubC); placeLink(k.rod, Bd(-0.72, 0.82, s * 0.5), hubC.clone().add(V3(0.08, 0.14, 0)));
+          const A = piv.clone().lerp(hubC, 0.82); A.y += 0.06; placeShock(k.sh, A, Bd(-1.24, 1.36, s * 0.47), ctx.bypass);
+          const tx = Bd(RG.xR, 0.54, s * 0.18); placeLink(k.axle, tx, H.clone().add(V3(0, 0, -s * 0.08))); k.cv[0].position.copy(tx); k.cv[1].position.copy(H).add(V3(0, 0, -s * 0.1));
+          k.axle.rotateY(ctx.spin(i)); }
+      });
+    } };
+}
+
 function buildCarSuspension(M, P) {
   const frame = new THREE.Group(), links = new THREE.Group(); tag(frame, 'suspension'); tag(links, 'suspension');
   const alu = new THREE.MeshStandardMaterial({ color: 0x8f9398, metalness: 0.75, roughness: 0.42 }), sub = new THREE.MeshStandardMaterial({ color: 0x26272a, metalness: 0.45, roughness: 0.55 });
@@ -10525,7 +11338,8 @@ function createStage(container, initialVehicle, initialBuild, handlers) {
     const cfg = ENVIRONMENTS.find((e) => e.id === id) || ENVIRONMENTS[0];
     outdoor.setLayout(cfg.layout);
     // (the mountain is seen from far off — its far side and summit 500–700 m away; elsewhere 400 m and the fog are plenty)
-    envFar = cfg.layout === 'mountain' ? 4000 : cfg.layout === 'prmount' ? 1800 : 400; camera.far = envFar * prefs.view; camera.updateProjectionMatrix();
+    // (the dunes: the mountains round the edge, up to ~8 km off)
+    envFar = cfg.layout === 'dunes' ? 9000 : cfg.layout === 'mountain' ? 4000 : cfg.layout === 'prmount' ? 1800 : 400; camera.far = envFar * prefs.view; camera.updateProjectionMatrix();
     const useProcedural = () => {
       sky.visible = true; if (envState.gp) envState.gp.visible = false;
       scene.environment = proceduralEnv; renderer.toneMappingExposure = 1.0;
@@ -10592,6 +11406,7 @@ function createStage(container, initialVehicle, initialBuild, handlers) {
             c.rgb += n * uGrain * (1.0 - c.rgb * 0.5); vec2 d = vUv - 0.5; c.rgb *= 1.0 - uVig * dot(d, d) * 1.7; gl_FragColor = c; }`,
       });
       composer.addPass(grain);
+      outdoor.patchOverride(ssao.normalMaterial); if (bokeh) outdoor.patchOverride(bokeh.materialDepth); // (the dunes' clipmap ground in those passes too)
       Object.assign(post, { on: true, composer, ssao, bloom, fxaa, bokeh, grain });
     } catch (e) { console.warn('Post-processing unavailable', e); post.on = false; }
   }
@@ -10614,6 +11429,7 @@ function createStage(container, initialVehicle, initialBuild, handlers) {
 
   const base = { vehicle: initialVehicle, P: null };
   let model = null, acc = null, lights = null, lightsKey = '', bumpers = null, bumpersKey = '', chassis = null, carSusp = null, extras = null, extrasKey = '', bayParts = null, bayKey = '', hitch = null, hitchKey = '';
+  let railSusp = null, railParts = null, railKey = ''; // (the sand rail: its suspension, and the parts its build puts on it — buildRailParts)
   // each build's own hitbox (truck rest space): the body's measured ends plus whatever the build hangs off them — bumpers,
   // skid plates, tire carriers, the hitch and what's in it — how wide it is (fiberglass, sliders) and how low the nose and
   // tail really sit. The drive's wall collisions and the body's ground contact use it (driveStep), so a long bumper or a
@@ -11130,6 +11946,8 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
       });
       if (chassis) chassis.update({ body: (v) => { body(v); return v; }, wyOf, spots: P.spots, zOffF: rig.offF, zOffR: rig.offR, ltF: ((LCA_KITS[build.lca] || LCA_KITS.stock).track || 0) * INCH, leaves: leafCount(build),
         straps: !!build.straps, droopF: travelOf(build).front * (1 - bumpShare(travelOf(build).front)) * INCH, suspOf: (sp) => rig.susp[P.spots.indexOf(sp)] || 0, spinOf: (sp) => (drive.spinA ? drive.spinA[P.spots.indexOf(sp)] || 0 : 0) });
+      if (railSusp) railSusp.update({ body: (v) => body(v), spots: P.spots, steer: drive.on ? drive.steer || 0 : 0, bypass: !!(RAIL_SHOCKS[build.railShock] || RAIL_SHOCKS.bypass).bypass, spin: (i) => (drive.spinA ? drive.spinA[i] || 0 : 0),
+        hub: (i) => { const sp = P.spots[i]; return V(sp.x, (wheels[i] && wheels[i].userData.wy) || wyOf(sp) - (rig.susp[i] || 0), sp.s * (sp.z + offOf(sp))).add(V(0, rig.susp[i] || 0, 0)); } });
       if (carSusp) carSusp.update({ body: (v) => body(v), spots: P.spots, steer: drive.on ? drive.steer || 0 : 0, susp: build.carSusp || 'stock',
         hub: (i) => { const sp = P.spots[i]; return V(sp.x, (wheels[i] && wheels[i].userData.wy) || wyOf(sp) - (rig.susp[i] || 0), sp.s * (sp.z + offOf(sp))).add(V(0, rig.susp[i] || 0, 0)); } });
       updateCutMatrix(); updateWindowPlanes(); // (matrix first: the window clip planes ride on the fresh body matrix too)
@@ -11231,12 +12049,12 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     // (a car's axles each on their own tire — staggered front & rear: each wheel's radius against its axle's factory size, on the
     // model's own measured wheels, so it sits exactly on the ground)
     const mR = model && model.wheelFit && !model.wheelFit.synthetic && !model.reference ? model.wheelFit.R : null;
-    const axR = (front) => (!carT ? R : mR ? (mR * (front ? t : tR).dia) / (front ? carT.f0 : carT.r0).dia : (((front ? t : tR).dia / 2) * INCH));
-    const specOf = (ts, Rx) => ({ R: Rx, w: ts.width * INCH, rimR: (ts.rim / 2) * INCH + 0.012, style, tireBrand: tireBrandId(b), beadColor: b.beadColor, brakes: b.car ? b.carBrakes || 'stock' : null });
+    const axR = (front) => (!carT ? R : mR && !carT.rail ? (mR * (front ? t : tR).dia) / (front ? carT.f0 : carT.r0).dia : (((front ? t : tR).dia / 2) * INCH));
+    const specOf = (ts, Rx, front) => ({ R: Rx, w: ts.width * INCH, rimR: (ts.rim / 2) * INCH + 0.012, style, tireBrand: tireBrandId(b), beadColor: b.beadColor, brakes: b.car ? b.carBrakes || 'stock' : null, front });
     base.P.spots.forEach((sp) => {
       const { x, s, z } = sp, off = offOf(sp), front = isFrontSpot(sp), ts = front ? t : tR, Rx = axR(front); // offset & spacers just push the wheel outboard (no visible spacer disc)
       const cal = b.caliperColor && b.caliperColor !== 'factory' && CALIPER_COLORS[b.caliperColor] ? CALIPER_COLORS[b.caliperColor][1] : null;
-      const w = own ? ownWheel(sp, carT ? { t: ts, f0: front ? carT.f0 : carT.r0, R: Rx, rim: b.ownRim || null, cal } : null) : buildWheel(M, specOf(ts, Rx));
+      const w = own ? ownWheel(sp, carT ? { t: ts, f0: front ? carT.f0 : carT.r0, R: Rx, rim: b.ownRim || null, cal } : null) : buildWheel(M, specOf(ts, Rx, front));
       w.userData.wy = Rx;
       w.position.set(x, Rx, s * (z + off));
       if (s < 0) w.rotation.y = Math.PI;
@@ -12904,6 +13722,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
   function applyBuild(b, opts = {}, instant = false) {
     if (model && model.prof && model.prof.car && !b.car) b = carBuild(b); // (a car body never wears truck parts — e.g. mid-switch)
     if (model && model.prof && model.prof.suv) b = suvBuild(b); // (nor an SUV bed gear: the trucks share one build)
+    if (model && model.prof && model.prof.rail && !b.rail) b = railBuild(b); // (a rail: its own parts — a truck's never fit a tube frame)
     build = b;
     const P = base.P; if (!P) return;
     TRIM_COL.value.set(headlinerHex(b)); // (interior pillar trim follows the headliner)
@@ -12920,11 +13739,12 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     M.rim.color.setHex(r.color); M.rim.metalness = r.metalness; M.rim.roughness = r.roughness; M.rimAccent.color.setHex(r.accent);
     M.rim.envMapIntensity = r.env || 1; M.rimAccent.envMapIntensity = r.env || 1; // (real chrome: a mirror, so the sky & ground show in it)
     M.caliper.color.set(b.caliperColor && CALIPER_COLORS[b.caliperColor] ? CALIPER_COLORS[b.caliperColor][1] : b.car ? CALIPER_COLORS.factory[1] : '#c81e1e');
-    const carT = b.car && isCarV(base.vehicle) ? carTires(b, base.vehicle) : null, t = carT ? carT.F : tireSpec(b.tire, base.vehicle), tR = carT ? carT.R : t;
+    const railV = !!(model && model.prof && model.prof.rail), rT = railV ? railTires(b) : null; // (a rail: narrow ribbed fronts, big paddles out back — each axle its own size)
+    const carT = rT ? { F: rT.F, R: rT.R, f0: rT.F, r0: rT.R, rail: true } : b.car && isCarV(base.vehicle) ? carTires(b, base.vehicle) : null, t = carT ? carT.F : tireSpec(b.tire, base.vehicle), tR = carT ? carT.R : t;
     const modelR = model && model.wheelFit && !model.wheelFit.synthetic && !model.reference ? model.wheelFit.R : null;
     // (a car: each axle's tire against its factory size, on the model's own measured wheels — so the body rides at the real height)
     const carK = carT ? (t.dia + tR.dia) / (carT.f0.dia + carT.r0.dia) : 1;
-    rig.wy = carT ? (modelR ? modelR * carK : ((t.dia + tR.dia) / 4) * INCH) : b.tire === 'stock' && modelR ? modelR : (t.dia / 2) * INCH;
+    rig.wy = rT ? ((t.dia + tR.dia) / 4) * INCH : carT ? (modelR ? modelR * carK : ((t.dia + tR.dia) / 4) * INCH) : b.tire === 'stock' && modelR ? modelR : (t.dia / 2) * INCH;
     rig.offF = wheelShiftIn(b, 'F') * INCH; rig.offR = wheelShiftIn(b, 'R') * INCH;
     // (a lineup model on its own wheels drives on them too — copies on the rolling hubs, not a stand-in factory design; a car's
     // factory wheels stay its own through a new size or colour: resized & recoloured copies)
@@ -12932,6 +13752,16 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     const key = `${ownRoll ? 'own|' : ''}${t.size}|${tR.size}|${t.dia}|${t.width}|${t.rim}|${style}|${b.tireBrand}|${b.beadColor || ''}|${JSON.stringify(b.ownRim || null)}|${b.caliperColor || ''}|${b.car ? b.carBrakes || 'stock' : ''}|${rig.wy.toFixed(4)}|${rig.offF.toFixed(4)}|${rig.offR.toFixed(4)}|${b.spacerF}|${b.spacerR}|${P.spots.map((s) => s.x.toFixed(3) + s.z.toFixed(3)).join()}`;
     if (key !== wheelKey) { wheelKey = key; rebuildWheels(t, style, rig.wy, b, ownRoll, tR, carT); }
     P.spareSpec = { R: rig.wy, w: t.width * INCH, rimR: (t.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, beadColor: b.beadColor }; // (spares match the truck's wheels)
+    if (railV) { // the rail's own parts (panels in the livery, engine, cockpit, lights, whips, bumper, roof, spare), and its frame's finish
+      const rk = JSON.stringify([b.railEngine, b.railLivery, b.color, b.railAccent, b.railFrame, b.railRoof, b.railBar, b.railWhips, b.railWhipColor, b.railBumper, b.railSeats, b.railSpare, b.railZoomies, wheelKey]);
+      if (rk !== railKey || !railParts) { railKey = rk;
+        if (railParts) { model.holder.remove(railParts.group); railParts.group.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); }
+        try { railParts = buildRailParts(M, P, b, { spare: { R: (tR.dia / 2) * INCH, w: tR.width * INCH, rimR: (tR.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, beadColor: b.beadColor, front: false } }); } catch (e) { console.warn('rail parts', e); railParts = null; }
+        if (railParts) { railParts.group.position.set(-model.holder.position.x, -model.baseY, -model.holder.position.z); model.holder.add(railParts.group);
+          // (its steering wheel is the one that turns, and the one your hands hold)
+          if (railParts.steer) model.steerRig = { pivot: railParts.steer, axis: railParts.steerAxis.clone().normalize(), pos0: railParts.steer.position.clone() }; } }
+      const fr = RAIL_FRAMES[b.railFrame] || RAIL_FRAMES.black; model.obj.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'rail_frame') { o.material.color.setHex(fr[1]); o.material.metalness = fr[2]; o.material.roughness = fr[3]; } });
+    }
     const swap = swapActive();
     wheels.forEach((w, i) => { w.visible = swap && !(cutaway && P.spots[i].s > 0); });
     if (model && model.wheelFit) model.wheelFit.meshes.forEach((m) => { m.visible = !swap && !(cutaway && String(m.userData.wheelK || '')[1] === 'P'); });
@@ -13171,6 +14001,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
   // buffer: ArrayBuffer of a .glb / self-contained .gltf. opts: { name, rotY, paint, kind }
   function loadCustomModel(buffer, opts = {}) {
     return new Promise((resolve, reject) => {
+      if (buffer && buffer.proc) { try { installModel({ scene: PROC_MODELS[buffer.proc](), asset: { extras: { author: 'Daygo Customs' } } }, buffer, opts); resolve(modelInfo()); } catch (e) { console.error(e); reject(e); } return; } // (a model built in code)
       if (!THREE.GLTFLoader) { reject(new Error('GLTFLoader failed to load from the CDN.')); return; }
       makeGLTFLoader().parse(buffer, '', (gltf) => {
         try { installModel(gltf, buffer, opts); resolve(modelInfo()); } catch (e) { console.error(e); reject(e); }
@@ -13568,7 +14399,10 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     chassis = buildChassis(M, base.P, { fourWD: /4x4|4wd|awd/i.test(spec.drive || ''), horn: model && model.prof && !(model.prof.car) ? { x: base.P.front - 0.34, y: Math.max(base.P.rockerY + 0.08, base.P.bumperY) } : null, railH: model && model.prof && !model.prof.car ? 0.19 : 0.16,
       coilZ: model && model.prof && model.prof.suv ? 0.58 : 0.52, frameUp: model && model.prof && model.prof.frameUp !== undefined ? model.prof.frameUp : model && model.prof && model.prof.suv ? 0.04 : 0, kick: model && model.prof && model.prof.frameKick }); // (an SUV's narrower bay: its coilovers sit out under the inner fenders, clear of the engine)
     chassis.frame.position.copy(restOff); model.holder.add(chassis.frame); truck.add(chassis.links);
-    if (model.prof && model.prof.car) { chassis.frame.visible = false; chassis.links.visible = false; } // (a unibody car: its own floor & suspension, no ladder frame)
+    if (model.prof && (model.prof.car || model.prof.rail)) { chassis.frame.visible = false; chassis.links.visible = false; } // (a unibody car: its own floor & suspension, no ladder frame — a rail: its tube frame)
+    if (railSusp) { if (railSusp.frame.parent) railSusp.frame.parent.remove(railSusp.frame); truck.remove(railSusp.links); [railSusp.frame, railSusp.links].forEach((g) => g.traverse((o) => o.geometry && o.geometry.dispose())); railSusp = null; }
+    if (railParts) { if (railParts.group.parent) railParts.group.parent.remove(railParts.group); railParts = null; } railKey = '';
+    if (model.prof && model.prof.rail) { railSusp = buildRailSuspension(M, base.P); railSusp.frame.position.copy(restOff); model.holder.add(railSusp.frame); truck.add(railSusp.links); }
     // (…its double wishbones & coilovers at all four corners instead)
     if (carSusp) { if (carSusp.frame.parent) carSusp.frame.parent.remove(carSusp.frame); truck.remove(carSusp.links); [carSusp.frame, carSusp.links].forEach((g) => g.traverse((o) => o.geometry && o.geometry.dispose())); carSusp = null; }
     if (model.prof && model.prof.car) { carSusp = buildCarSuspension(M, base.P); carSusp.frame.position.copy(restOff); model.holder.add(carSusp.frame); truck.add(carSusp.links); }
@@ -14410,6 +15244,8 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
   // 6,800 rpm redline, quicker shifts and the 170 mph limiter
   const DRIVELINES = {
     truck: { gears: [3.3, 2.15, 1.52, 1.14, 0.88, 0.69], rev: 3.1, final: 4.1, redline: 6200, up: 5900, down: 2300, vmax: 62, shiftT: 0.1, power: 3.5 },
+    // (the sand rail: a 4-speed sequential transaxle — short gears, quick shifts; its redline is the engine's, see driveStep)
+    rail: { gears: [2.75, 1.95, 1.45, 1.12], rev: 2.9, final: 3.9, redline: 6600, up: 6350, down: 3200, vmax: 46, shiftT: 0.06, power: 1.0 },
     // (a car's power is close to real: it used to be ×2.65, which made the stock car traction-limited to 130 mph — twice as quick
     // as the real one, and a supercharger changed nothing. Now: stock 0-60 ≈ 4.4 s, 0-100 ≈ 9.7 s, ¼ mile 12.7 s @ 117 mph; the
     // Rotrex kit ≈ 8.4 s to 100 and 128 mph through the quarter)
@@ -14502,6 +15338,12 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     if (lay === 'mountain') { // spawn at the trailhead, pointed up the summit road (the map's trailhead is the world origin)
       const MTm = outdoor.mountain(), B = MTm.bounds;
       return { H: MTm.height, mu: MTm.mu, loose: () => true, roll: 0.028, dust: [0.55, 0.47, 0.37], safe: MTm.safe, start: { x: 0, z: 0, yaw: MTm.startYaw }, clamp: (d) => {
+        let hit = false; const lim = (k, lo, hi) => { if (d[k] < lo) { d[k] = lo; hit = true; } if (d[k] > hi) { d[k] = hi; hit = true; } };
+        lim('x', B.x0, B.x1); lim('z', B.z0, B.z1); return hit; } };
+    }
+    if (lay === 'dunes') { // spawn on the start pad, pointed east down the strip toward the dunes (the pad is the world origin)
+      const DNm = outdoor.dunes(), B = DNm.bounds;
+      return { H: DNm.height, mu: DNm.mu, sand: DNm.sand, dig: DNm.dig, loose: () => true, roll: 0.026, dust: [0.8, 0.68, 0.52], safe: DNm.safe, start: { x: 0, z: 0, yaw: DNm.startYaw }, clamp: (d) => {
         let hit = false; const lim = (k, lo, hi) => { if (d[k] < lo) { d[k] = lo; hit = true; } if (d[k] > hi) { d[k] = hi; hit = true; } };
         lim('x', B.x0, B.x1); lim('z', B.z0, B.z1); return hit; } };
     }
@@ -14616,11 +15458,11 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
   // back as it was: nothing of yours is rebuilt or disposed. (The shared uniforms — cab trim box, cut-outs — are re-applied.)
   let remoteLoader = null; const vctx = new Map();
   const vctxKey = (v) => [vehicleKey(v), v.cab || '', v.wb, v.len].join('|'); // (a Dundra's cab is a different fit of the same model)
-  const ctxGet = () => ({ model, acc, lights, lightsKey, bumpers, bumpersKey, chassis, carSusp, extras, extrasKey, bayParts, bayKey, hitch, hitchKey, hitShape, hitShapeKey,
+  const ctxGet = () => ({ model, acc, lights, lightsKey, bumpers, bumpersKey, chassis, carSusp, railSusp, railParts, railKey, extras, extrasKey, bayParts, bayKey, hitch, hitchKey, hitShape, hitShapeKey,
     wheels, wheelKey, build, damage, damageGroup, markers, archLiners, archKey, seamSeals, seamKey, twinPaint, twinSrc, carLamps, carLampsKey, carKit, carKitKey, winModel,
     P: base.P, vehicle: base.vehicle, rig: { ...rig, susp: rig.susp.slice() }, winCur: { ...winCur }, winTarget: { ...winTarget }, probe: { ...probeAcc }, probeKey: probeKey.slice(), ant: { ...ant } });
   const ctxSet = (c) => {
-    ({ model, acc, lights, lightsKey, bumpers, bumpersKey, chassis, carSusp, extras, extrasKey, bayParts, bayKey, hitch, hitchKey, hitShape, hitShapeKey,
+    ({ model, acc, lights, lightsKey, bumpers, bumpersKey, chassis, carSusp, railSusp, railParts, railKey, extras, extrasKey, bayParts, bayKey, hitch, hitchKey, hitShape, hitShapeKey,
       wheels, wheelKey, build, damage, damageGroup, markers, archLiners, archKey, seamSeals, seamKey, twinPaint, twinSrc, carLamps, carLampsKey, carKit, carKitKey, winModel } = c);
     base.P = c.P; base.vehicle = c.vehicle;
     Object.keys(rig).forEach((k) => { if (!(k in c.rig)) delete rig[k]; }); Object.assign(rig, c.rig, { susp: c.rig.susp.slice() });
@@ -14652,7 +15494,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
   async function loadVehCtx(c) {
     try {
       const src = remoteLoader ? await remoteLoader(c.vehicle) : null; if (!src || !src.buf) throw new Error('no model for ' + vehicleKey(c.vehicle));
-      const gltf = await new Promise((res, rej) => makeGLTFLoader().parse(src.buf, '', res, rej));
+      const gltf = src.buf.proc ? { scene: PROC_MODELS[src.buf.proc](), asset: {} } : await new Promise((res, rej) => makeGLTFLoader().parse(src.buf, '', res, rej));
       if (c.dead) return;
       const xr = xray; withVehicle(c, () => installModel(gltf, src.buf, src.opts || {})); applyBuild(build, { xray: xr }, true);
       c.ready = true;
@@ -14837,6 +15679,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
   // the cab's seats (truck rest space): each one's hip point (where you sit on the cushion) and where you step out beside it.
   // (A Regular Cab only has the front two; anyone in its "back seats" — riding in a bigger cab's — sits in the bed.)
   function seatsOf() {
+    if (model && model.prof && model.prof.rail && base.P) return { list: [[-0.27, -1], [0.27, 1]].map(([z, s], i) => ({ i, hip: V(...railMap(-0.27, 0.57, z)), door: V(railMap(-0.3, 0, 0)[0], 0, s * (base.P.halfW + 0.6)), side: s, ceil: railMap(0, RG.roofY - 0.04, 0)[1], feet: [-0.085, 0.8] })), n: 2 }; // (the rail's two buckets: buildRailParts — low, legs out long to the pedals)
     const bi = model && model.bedInfo, P = base.P; if (!bi || !P) return null;
     if (bi.seats) return bi.seats;
     // (measured on the Tundra: the front cushion's top is 0.36 m under the wheel's centre, the seatback ~0.45 m behind it at
@@ -14881,6 +15724,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
   // headliner. A 6'0" driver fits a sedan's roof; at 6'4" the hair brushes it)
   const seatDrop = (C, seat) => (seat.ceil == null ? 0 : THREE.MathUtils.clamp(seat.hip.y + 0.915 * C.scale + 0.012 - seat.ceil, 0, 0.06));
   function seatChar(C, tk, seat, mode, o) {
+    if (seat.feet) o = { ...o, feet: seat.feet }; // (where this seat puts your feet)
     C.root.position.copy(tkW(tk, V(seat.hip.x + seatSlide(C, seat.i), seat.hip.y - 0.875 * C.scale - seatDrop(C, seat), seat.hip.z)));
     tk.holder.getWorldQuaternion(C.root.quaternion).multiply(qTurn); C.root.updateMatrixWorld(true);
     if ('bob' in o) { // (your own driver: where your eyes are in the truck — sitting still, looking ahead — for the first-person camera)
@@ -15725,6 +16569,38 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     tb.still = tb.vel.length() < 1.2 && tb.w.length() < 0.8 ? tb.still + dt : 0;
     if (up > 0.88 && wheelsDown >= 3 && tb.still > 0.25) { d.flipped = false; d.tb = null; d.ws = base.P.spots.map(() => ({ u: 0, du: 0, Fs: 0, Ft: 0, vw: 0 })); d.hsPrev = null; d.gvF = null; d.rollV = 0; d.pitchV = 0; } // (the suspension picks up, settled)
   }
+  // ---- sand (the dunes). Each tire sinks into the sand under its load — wider and lighter sinks less, faster planes up on top
+  // — and a spinning tire digs: on the spot it keeps going down (a hole where you launched), rolling on it leaves that behind.
+  // The tire presses its rut to that depth (A.dig.press); what it's sitting in then decides the drag — it has to bulldoze its
+  // way out, the deeper the harder, and dug in to the axles it won't come out under power (back it out, rock it, feather it).
+  // The tread decides the grip: paddles bite like nothing else going forward but skate sideways, street tires spin and dig,
+  // ribbed fronts steer. Everything else — suspension, articulation, the dirt / pavement grip — is left exactly as it was
+  const SAND_TREAD = { paddle: [1.75, 0.6], rib: [0.82, 1.18], ht: [0.72, 0.8], stud: [0.86, 0.86] }; // [forward, sideways] in soft sand
+  const sandKOf = (tread, lug, car) => SAND_TREAD[tread] || (car && !lug ? [0.6, 0.7] : [0.74 + 0.14 * Math.min(1.8, lug), 0.82 + 0.06 * Math.min(1.8, lug)]);
+  function sandTires(d, A, wpos, fr, Rt, dt, veh, b, m) {
+    const TB = tireBrandOf(b), tp = TREADS[TB.tread] || TREADS.ht, car = isCarV(veh), v = Math.hypot(d.u, d.vz), dir = d.inRev ? -1 : 1;
+    if (!d.sk || d.sk.length !== wpos.length) d.sk = wpos.map(([x, z]) => ({ px: x, pz: z, dig: 0 }));
+    const out = { lonF: 0, lonR: 0, latF: 0, latR: 0, res: 0, sf: 0 }, cnt = [0, 0];
+    wpos.forEach(([x, z], i) => {
+      const S = d.sk[i], f = fr[i], sf = A.sand(x, z), a = d.yaw + (f ? d.steer : 0), fx = Math.cos(a), fz = -Math.sin(a);
+      const W0 = d.ws && d.ws[i] ? d.ws[i].Ft * (9.81 / AIR_G) : (m * 9.81) / 4, onG = !d.air && W0 > 60, W = Math.min(W0, (m * 9.81) / 4 * 1.7); // (the tire's real load — a landing's spike doesn't bore a crater)
+      const tread = TB.tread === 'paddle' ? (f ? 'rib' : 'paddle') : TB.tread, [kLon, kLat] = sandKOf(tread, tp.lug || 0, car);
+      const wT = Math.max(0.16, (tireOf(b, veh, f ? 'F' : 'R').width || 10) * INCH);
+      let z0 = (sf * 0.055 * Math.pow(Math.max(0, W) / 4500, 0.75) * Math.pow(0.3 / wT, 0.6) * (tread === 'paddle' ? 0.8 : 1)) / (1 + v / 14); // (how far it sinks rolling)
+      if (sf > 0.12) z0 = Math.max(z0, 0.006 + 0.014 * sf); // (always a print)
+      const slip = Math.abs(d.spinW ? d.spinW[i] || 0 : 0) * Rt, moved = Math.hypot(x - S.px, z - S.pz);
+      if (onG && slip > 1.2) S.dig = Math.min(0.55, S.dig + sf * (tread === 'paddle' ? 0.016 : 0.01) * Math.min(slip, 20) * dt); // (spinning: digging down)
+      S.dig *= Math.exp(-Math.min(moved, 3) / 0.7); // (rolling on leaves the hole behind)
+      if (onG && sf > 0.05) { A.dig.press(x, z, fx, fz, wT, Rt, z0 + S.dig, S.px, S.pz);
+        if (slip > 3) A.dig.roost(x - fx * dir * (Rt + 0.55), z - fz * dir * (Rt + 0.55), sf * 0.012 * Math.min(slip, 15) * dt); } // (the sand it throws piles up behind)
+      S.px = x; S.pz = z;
+      const r = onG ? A.dig.under(x, z) / Rt : 0, k = f ? 0 : 1;
+      if (onG) out.res += W * sf * (0.03 + 0.95 * Math.pow(r, 1.25)); // (bulldozing: what it's sunk into, in front of it)
+      out[f ? 'lonF' : 'lonR'] += 1 + sf * (kLon - 1); out[f ? 'latF' : 'latR'] += (1 + sf * (kLat - 1)) * (f ? 1 - 0.5 * Math.min(1, r) : 1); cnt[k]++; out.sf += sf / wpos.length; // (sunk fronts plough instead of steering)
+    });
+    out.lonF /= Math.max(1, cnt[0]); out.latF /= Math.max(1, cnt[0]); out.lonR /= Math.max(1, cnt[1]); out.latR /= Math.max(1, cnt[1]);
+    return out;
+  }
   function driveStep(dt) {
     const d = drive, P = base.P, A = d.area, H = A.H, veh = base.vehicle, b = build, g = 9.81;
     if (d.rHeld && performance.now() - d.rHeld >= 800) resetTruck(true); // (R held: reset)
@@ -15759,13 +16635,16 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     // a car (the sedan): its own driveline, a low center of gravity (lower still on coilovers), stiff short-travel suspension,
     // sticky street tires and quick steering — see the `car ?` branches below
     const car = isCarV(veh), CS = car ? carSuspOf(b) : null, lowerIn = car ? carLowerOf(b) : 0; DL = car ? carSpecOf(veh) : DRIVELINES.truck; // (each car its own gearbox & redline)
+    // (a sand rail: the truck's physics with its own numbers — ~60 % on the rear (cgX: the weight's this far behind mid-wheelbase),
+    // its long travel, the engine you put in it and that engine's redline)
+    const rail = isRailV(veh), RS = rail ? railSpecOf(b, veh) : null, cgX = rail ? RS.cgX : 0; if (rail) DL = { ...DRIVELINES.rail, redline: RS.E.redline, up: RS.E.redline - 260, final: RS.E.final || DRIVELINES.rail.final };
     const fwdCar = car && veh.drive === 'FWD', awdCar = car && veh.drive === 'AWD' && (b.awdMode || 'awd') !== 'rwd'; // (an AWD car's xDrive can be switched to 2WD)
     // (static camber on a car: a few degrees helps the outside tire in a corner, a lot costs grip and straight-line bite)
     const cgF = car ? camberGrip(b.camberF) : null, cgR = car ? camberGrip(b.camberR) : null;
     // 4L at a crawl: a tire meeting a ledge walks up its face (traction on the face, the sidewall wrapping the edge) instead of
     // stopping dead against it — the tires and the nose see a steep ramp up any step ahead (see hs / bodyC)
     const crawlNow = !car && /4x4|4wd|awd/i.test(veh.drive || '') && !!(TRANSFER[b.xfer] || {}).crawl, cDir = d.u < -0.2 || (!thr && rev > 0.25) ? -1 : 1;
-    const m = (veh.curb + 250 - (car ? carWeightOf(b) : 0)) * 0.4536, a_ = Math.max(0.6, P.xF), b_ = Math.max(0.6, -P.xR), L = a_ + b_, Iz = m * (a_ * a_ + b_ * b_) * 0.55, hcg = car ? 0.5 - lowerIn * INCH * 0.55 : isSuvV(veh) ? 0.86 : 0.78; // (a tall SUV: its weight sits higher — a bit more lean & sway)
+    const m = (veh.curb + 250 - (car ? carWeightOf(b) : 0) + (rail ? RS.curbAdj - 70 : 0)) * 0.4536, a_ = Math.max(0.6, P.xF - cgX), b_ = Math.max(0.6, cgX - P.xR), L = a_ + b_, Iz = m * (a_ * a_ + b_ * b_) * 0.55, hcg = car ? 0.5 - lowerIn * INCH * 0.55 : rail ? RS.hcg : isSuvV(veh) ? 0.86 : 0.78; // (a tall SUV: its weight sits higher — a bit more lean & sway)
     const cy = Math.cos(d.yaw), sy = Math.sin(d.yaw);
     // ground under the four tires
     const wpos = P.spots.map((sp) => { const lx = sp.x, lz = sp.s * (sp.z + offOf(sp)); return [d.x + lx * cy + lz * sy, d.z - lx * sy + lz * cy]; });
@@ -15773,6 +16652,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     // terrain reaches into its circle, sampled fore-aft along the tread and across both shoulders. A ledge, rock or whoop face
     // meets the front of the tire before the axle is over it and the tire rolls up it — no more sinking into an edge and popping
     const fr = P.spots.map(isFrontSpot), Rt = Math.max(0.25, rig.wy || 0.4), TW = 0.13;
+    const SK = A.dig && !d.flipped ? sandTires(d, A, wpos, fr, Rt, dt, veh, b, m) : null; // (sand: each tire presses its rut first — the ground it sits on is the ground it made)
     const hs = wpos.map(([x, z], i) => {
       const a = d.yaw + (fr[i] ? d.steer : 0), fx = Math.cos(a), fz = -Math.sin(a), lx = Math.sin(a), lz = Math.cos(a);
       let h = H(x, z);
@@ -15792,8 +16672,8 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     const targetY = (hF + hR) / 2 - Math.tan(pitchG) * midX;
     // suspension: travel from the kit, damping from the shocks (+ clickers)
     // (a car: its coilovers' travel — dropping it eats into the bump travel — and their damping, + the clickers on adjustable ones)
-    const tv = car ? { front: CS.travel[0] - lowerIn * 0.35, rear: CS.travel[1] - lowerIn * 0.35 } : travelOf(b);
-    const zeta = car ? CS.zeta + (CS.adj ? ((b.damping ?? 0.5) - 0.5) * 0.2 : 0) : dampingOf(b), upF = bumpShare(tv.front), upR = bumpShare(tv.rear); // (long travel is set up with more up-travel)
+    const tv = car ? { front: CS.travel[0] - lowerIn * 0.35, rear: CS.travel[1] - lowerIn * 0.35 } : rail ? RS.travel : travelOf(b);
+    const zeta = car ? CS.zeta + (CS.adj ? ((b.damping ?? 0.5) - 0.5) * 0.2 : 0) : rail ? RS.zeta : dampingOf(b), upF = bumpShare(tv.front), upR = bumpShare(tv.rear); // (long travel is set up with more up-travel)
     const droop = [tv.front * (1 - upF), tv.rear * (1 - upR)].map((v) => v * INCH), bump = [tv.front * upF, tv.rear * upR].map((v) => v * INCH);
     const dr = (i) => droop[fr[i] ? 0 : 1], bp = (i) => bump[fr[i] ? 0 : 1];
     // what each tire is really carrying right now (the four-corner suspension's tire forces, last step; 0 = off the ground)
@@ -15814,7 +16694,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     const wkF = car ? Math.pow((tF.width || tWidth) / tWidth, 0.3) : 1, wkR = car ? Math.pow((tRr.width || tWidth) / tWidth, 0.3) : 1;
     const mu = A.mu(d.x, d.z) * 1.12 * (paved && wth === 'dry' ? 1.1 : 1) * (wth === 'rain' ? (paved ? 0.72 : 0.8) : wth === 'mud' ? (paved ? 0.78 : 0.55) : 1) * muT * carK * (1 - 0.4 * (d.chop || 0));
     const lockK = car ? (STEER_LOCKS[b.steerLock] || STEER_LOCKS.stock).k : 1; // (an angle kit: more lock — for deep drifts — and less of it taken away at speed)
-    const steerMax = car ? (0.6 * lockK) / (1 + (Math.abs(d.u) * 0.032) / Math.sqrt(lockK)) : 0.62 / (1 + Math.abs(d.u) * 0.045); // (a car's quick rack)
+    const steerMax = car ? (0.6 * lockK) / (1 + (Math.abs(d.u) * 0.032) / Math.sqrt(lockK)) : rail ? 0.66 / (1 + Math.abs(d.u) * 0.04) : 0.62 / (1 + Math.abs(d.u) * 0.045); // (a car's quick rack; a rail's)
     d.steer += (stIn * steerMax - d.steer) * Math.min(1, dt * (analogSt ? (car ? 14 : 10) : car ? 7.5 : 5)); // (a stick / touch wheel: the rack follows your hand closely — you're doing the smoothing)
     // axle loads: from the tires themselves (a front tire skipping off a rock or the rear unloading over a whoop really does lose
     // grip; a hard landing presses them in) — capped at twice static so a landing spike isn't a glue patch
@@ -15848,11 +16728,13 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     const tireIn = (2 * rig.wy) / INCH, crawlK = crawl ? 1 + (0.25 + 0.04 * THREE.MathUtils.clamp(tireIn - 31, 0, 9)) * THREE.MathUtils.clamp(1 - Math.abs(d.u) / 7, 0, 1) : 1;
     // (a car: sticky street tires, a low CG squatting onto the driven rears and launch control — it puts the power down far
     // harder than a truck on all-terrains, so it leaves one behind off the line)
-    const tracLim = (rearT + frontT) * 1.15 * crawlK * (car ? 1.7 * cgR.lon : 1), rearShare = rearT + frontT > 0 ? rearT / (rearT + frontT) : 1;
+    // (in sand each axle's tread counts: paddles on the rear pull far harder, street tires much less)
+    const rearTs = rearT * (SK ? SK.lonR : 1), frontTs = frontT * (SK ? SK.lonF : 1);
+    const tracLim = (rearTs + frontTs) * 1.15 * crawlK * (car ? 1.7 * cgR.lon : 1), rearShare = rearTs + frontTs > 0 ? rearTs / (rearTs + frontTs) : 1;
     // final drive from the rear ring & pinion (× low range in 4L); the tire radius is in Rw, so bigger tires = taller effective gearing
     d.drift = d.drift || 0;
-    const finalR = (car ? b.finalCar || DL.final : b.gearR || DL.final) * (fourWD && !car ? XF.low : 1), gearR = (d.inRev && !burn ? DL.rev : DL.gears[Math.min(d.gear, DL.gears.length - 1)]) * finalR, Rw = Math.max(0.2, rig.wy);
-    const boost = engineBoost(b), hpE = veh.hp + boost.hp, tqE = veh.tq + boost.tq; // supercharger / intake gains
+    const finalR = (car ? b.finalCar || DL.final : rail ? DL.final : b.gearR || DL.final) * (fourWD && !car ? XF.low : 1), gearR = (d.inRev && !burn ? DL.rev : DL.gears[Math.min(d.gear, DL.gears.length - 1)]) * finalR, Rw = Math.max(0.2, rig.wy);
+    const boost = engineBoost(b), hpE = rail ? RS.hp : veh.hp + boost.hp, tqE = rail ? RS.tq : veh.tq + boost.tq; // supercharger / intake gains (a rail: the engine in it)
     const Fmax = Math.min((tqE * 1.356 * DL.power * gearR) / Rw, (hpE * 745.7 * DL.power) / Math.max(2, Math.abs(d.u)));
     d.shiftT = Math.max(0, (d.shiftT || 0) - dt);
     const cut = d.shiftT > 0 ? 0.3 : d.rpm >= DL.redline - 10 && d.u > 0 ? (crawl ? 0 : 0.15) : 1; // torque dips through a shift / on the limiter (4L: a full fuel cut — with crawl gearing even 15 % kept it pulling past redline)
@@ -15898,7 +16780,8 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     const SW = SWAY_BARS[b.sway] || SWAY_BARS.stock, trackW = 2 * Math.max(0.7, P.track || 0.8), ayAbs = Math.abs(d.ayPrev || 0);
     const dN = (m * ayAbs * hcg) / trackW, sens = (dNa, Na) => 1 - 0.32 * Math.min(0.6, (dNa / Math.max(1, Na)) ** 2);
     const kF = sens(dN * SW.front, Nf / 2), kR = sens(dN * (1 - SW.front), Nr / 2);
-    const sF = d.air ? 0 : 1, capF0 = mu * Nf * sF * (brake ? 0.75 : 1) * kF * wkF * (car ? cgF.lat : 1);
+    const sLatF = SK ? SK.latF : 1, sLatR = SK ? SK.latR : 1; // (sand: less side grip — the car slides, the fronts plough)
+    const sF = d.air ? 0 : 1, capF0 = mu * sLatF * Nf * sF * (brake ? 0.75 : 1) * kF * wkF * (car ? cgF.lat : 1);
     // (a car's driven fronts — front-drive or AWD — spend grip pulling: full throttle out of a corner, the nose pushes wide)
     const capF = car && rearShare < 0.999 ? Math.sqrt(Math.max(0, capF0 * capF0 - (Math.abs(Fx) * (1 - rearShare) * 0.85) ** 2)) : capF0;
     // dry pavement: once it's already sideways at low speed the rear lets go a bit more easily (easy slow drifts), fading out by ~45 mph
@@ -15911,10 +16794,10 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     const diffV = atrac && diff !== 'locker' ? 'locker' : diff; // (A-TRAC brakes the light tire: the axle spins up together, like a locker)
     const spinLoss = burn ? 0.12 : !spinning ? 1 : diffV === 'open' ? 1 - 0.5 * (nLight / Math.max(1, Nr)) : diffV === 'lsd' ? 0.6 : 0.5; // (burnout: rears spinning flat out hold almost nothing sideways)
     const biasLoose = car && brake ? 1 - THREE.MathUtils.clamp((0.6 - (b.brakeBias ?? 0.64)) * 5, 0, 0.3) : 1; // (rear-biased brakes: the tail steps out under braking)
-    const capR = Math.sqrt(Math.max(0, (mu * Nr * kR * wkR * (car ? cgR.lat : 1)) ** 2 - ((looseT ? 0.62 : 1) * Fx * rearShare + hb) ** 2)) * (groundedR ? 1 : 0) * (hand ? 0.35 : 1) * spinLoss * lowSlide * stick * biasLoose;
+    const capR = Math.sqrt(Math.max(0, (mu * sLatR * Nr * kR * wkR * (car ? cgR.lat : 1)) ** 2 - ((looseT ? 0.62 : 1) * Fx * rearShare + hb) ** 2)) * (groundedR ? 1 : 0) * (hand ? 0.35 : 1) * spinLoss * lowSlide * stick * biasLoose;
     const CF = car ? 10.5 : 8.6, CR = car ? 15.5 : paved && wth === 'dry' ? 13.5 : 12.5; // softer front cornering stiffness → a gentle push at the limit until the rear is overloaded (a car: crisper both ends)
-    const Fyf = THREE.MathUtils.clamp(-CF * Nf * mu * af, -capF, capF), Fyr = THREE.MathUtils.clamp(-CR * Nr * mu * ar, -capR, capR);
-    const roll = (A.roll + (A.sink ? A.sink(d.x, d.z) * 0.32 : 0)) * m * g * (Math.abs(u) > 0.1 ? Math.sign(u) : 0), drag = (car ? 0.26 : 0.24) * u * Math.abs(u);
+    const Fyf = THREE.MathUtils.clamp(-CF * Nf * mu * sLatF * af, -capF, capF), Fyr = THREE.MathUtils.clamp(-CR * Nr * mu * sLatR * ar, -capR, capR);
+    const roll = (A.roll + (A.sink ? A.sink(d.x, d.z) * 0.32 : 0)) * m * g * (Math.abs(u) > 0.1 ? Math.sign(u) : 0), drag = (car ? 0.26 : rail ? 0.6 : 0.24) * u * Math.abs(u); // (a rail: an open cage & paddles — a brick in the wind)
     const Fb = (brake + hb) * (Math.abs(u) > 0.3 ? Math.sign(u) : 0);
     // countersteering (wheel pointed against the rotation) in a slide: the fronts bite and settle the yaw — catches the
     // slide instead of whipping the rear out further
@@ -15922,7 +16805,10 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     // (+ the ground's own side slope: a berm's bank pushes the truck down it — into the turn, so a bermed corner holds you —
     // and an off-camber slope pulls it down the hill, for the tires to hold)
     const bankF = d.air ? 0 : m * g * Math.sin(rollG) * 0.9;
-    const sumX = Fx + Fyf * Math.sin(st) - drag - roll - Fb - m * g * Math.sin(d.pitch), sumZ = Fyf * Math.cos(st) + Fyr + bankF, torque = -a_ * Fyf * Math.cos(st) + b_ * Fyr - (hand ? 0 : Iz * d.r * (0.45 * Math.min(1, Math.abs(d.u) / 8) + 0.6 * counter + (looseT && Math.abs(st) < 0.05 ? 0.45 : 0))); // tire yaw damping: slides settle so they can be caught
+    // (sand: the bulldozing drag — moving, it pushes back against the motion; stopped, it holds the truck like a chock up to its
+    // size, so sunk in deep it just sits there spinning)
+    const sumX0 = Fx + Fyf * Math.sin(st) - drag - roll - Fb - m * g * Math.sin(rail ? pitchG : d.pitch), sandHold = !!SK && !d.air && Math.abs(u) <= 0.3 && Math.abs(sumX0) <= SK.res;
+    const sumX = sumX0 - (!SK || d.air ? 0 : Math.abs(u) > 0.3 ? SK.res * Math.sign(u) : THREE.MathUtils.clamp(sumX0, -SK.res, SK.res)), sumZ =Fyf * Math.cos(st) + Fyr + bankF, torque = -a_ * Fyf * Math.cos(st) + b_ * Fyr - (hand ? 0 : Iz * d.r * (0.45 * Math.min(1, Math.abs(d.u) / 8) + 0.6 * counter + (looseT && Math.abs(st) < 0.05 ? 0.45 : 0))); // tire yaw damping: slides settle so they can be caught
     if (!d.air) {
       d.u += (sumX / m - d.r * d.vz) * dt; d.vz += (sumZ / m + d.r * d.u) * dt; d.r += (torque / Iz) * dt;
       // low speed: kinematic steering, no sliding. (By total speed: deep in a drift the forward speed can fall under 2.5 m/s
@@ -15931,6 +16817,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
       if (w > 0 && !burn) { d.r = d.r * (1 - w) + ((d.u * Math.tan(st)) / L) * w; d.vz *= 1 - w * 0.9; }
       if (!thr && !rev && Math.abs(d.u) < 0.25 && Math.abs(d.vz) < 0.3) { d.u = 0; d.vz = 0; d.r = 0; }
       if ((brake || hb) && Math.abs(d.u) < 0.3) d.u = 0;
+      if (sandHold) { d.u *= Math.exp(-10 * dt); d.vz *= Math.exp(-6 * dt); } // (sunk in: it stays put until it can climb out)
       if (burn) { // fronts locked: it barely creeps; steering pivots the body on the front axle, the tail swinging out
         d.u *= Math.pow(0.04, dt); d.r += (stIn * 0.75 - d.r) * Math.min(1, dt * 6); d.vz = d.r * a_;
       }
@@ -16029,7 +16916,10 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
         if (crawlNow && Math.sign(x) === cDir) [0.15, 0.3, 0.45].forEach((dx) => { g0 = Math.max(g0, gAt(x + cDir * dx) - dx * 0.85); });
         return { x, y: y + liftAt(x), z, g: g0 }; });
     const pairOf = (isF) => [P.spots.findIndex((sp, i) => fr[i] === isF && sp.s > 0), P.spots.findIndex((sp, i) => fr[i] === isF && sp.s < 0)];
-    const pairs = [pairOf(true), pairOf(false)], nSub = Math.min(12, Math.max(3, Math.ceil(dt / 0.0025))), h = dt / nSub, Ip = ms * 1.3 * 1.3, Ir = ms * 0.72 * 0.72; // (pitch / roll inertia: a full-size pickup's)
+    const pairs = [pairOf(true), pairOf(false)], nSub = Math.min(12, Math.max(3, Math.ceil(dt / 0.0025))), h = dt / nSub, Ip = ms * (rail ? 1.05 * 1.05 : 1.3 * 1.3), Ir = ms * 0.72 * 0.72; // (pitch / roll inertia: a full-size pickup's — a rail's shorter)
+    // (a rail: its trailing arms' anti-squat lifts the nose under power far more than a truck's leaves — it wheelies — easing
+    // off past ~17° so a held throttle holds the wheelie instead of looping it over)
+    const squatK = rail ? (4.3 + 3.9 * THREE.MathUtils.clamp((RS.tq - 165) / 700, 0, 1)) * Math.max(0, 1 - Math.max(0, d.pitch - 0.36) / 0.4) * (1 - 0.5 * THREE.MathUtils.smoothstep(Math.abs(d.u), 9, 22)) : 1; // (the more torque, the harder it lifts: a VW barely, the twin-turbo at will — off the line most, settling as the speed comes)
     // body roll / load transfer from what the tires actually push sideways (≈ −r·u in a steady turn) — not from a yaw kick the
     // tires never made (a whoop shoving the truck, see `lurch`): that read as a corner far harder than any tire could take and
     // rolled trucks over in the whoops
@@ -16041,7 +16931,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     if (!d.flipped && (Math.abs(d.roll) > 1.15 || Math.abs(d.pitch) > 1.2)) startTumble(d, cy, sy);
     if (!d.flipped) for (let k = 0; k < nSub; k++) {
       const t = (k + 1) / nSub, tp = Math.tan(d.pitch), tr = Math.tan(d.roll);
-      let Fy = -ms * AG, Tp = wasAir ? 0 : ms * (d.ax || 0) * hcg * 0.85, Tr = -ms * ayNow * hcg * 0.85 * rollK; // (squat / dive & body roll from the tires' pull)
+      let Fy = -ms * AG, Tp = wasAir ? 0 : ms * (d.ax || 0) * hcg * 0.85 * (d.ax > 0 ? squatK : 1) - ms * AG * cgX, Tr = -ms * ayNow * hcg * 0.85 * rollK; // (squat / dive & body roll from the tires' pull; the weight's own lever when it isn't over mid-wheelbase)
       d.ws.forEach((w, i) => { const C = corner[i];
         const yB = d.y + tp * C.x - tr * C.z, vB = d.vy + d.pitchV * C.x - d.rollV * C.z, gh = hsPrev[i] + (hs[i] - hsPrev[i]) * t, gv = THREE.MathUtils.clamp((hs[i] - hsPrev[i]) / Math.max(dt, 1e-3), -25, 25);
         const def = gh - (yB + w.u) + C.d0, vw = vB + w.du;
@@ -16134,6 +17024,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     const axleTilt = rIx.length === 2 ? Math.atan2(rig.susp[rIx.find((i) => P.spots[i].s > 0)] - rig.susp[rIx.find((i) => P.spots[i].s < 0)], 2 * zr) : 0;
     // (rear: the housing and both tires lean with the axle — the compressed side's tire tucks up into the bed)
     const fIx = P.spots.map((_, i) => i).filter((i) => fr[i]), axleTiltF = sasF && fIx.length === 2 ? Math.atan2(rig.susp[fIx.find((i) => P.spots[i].s > 0)] - rig.susp[fIx.find((i) => P.spots[i].s < 0)], 2 * zr) : 0;
+    d.spinW = P.spots.map((_, i) => extra(i)); // (each wheel's spin over road speed — the sand digs by it)
     wheels.forEach((w, i) => { const sp = P.spots[i]; d.spinA[i] += (wg + extra(i)) * dt; const cam = fr[i] ? (sasF ? -axleTiltF : -sp.s * rig.susp[i] * 0.35) : -axleTilt; w.rotation.set(cam - sp.s * camberRad(b, fr[i]), (sp.s < 0 ? Math.PI : 0) + (fr[i] ? st : 0), sp.s > 0 ? -d.spinA[i] : d.spinA[i]); holdCaliper(w); }); // (+ a car's static camber)
     // drivetrain: 6-speed, rpm follows the (possibly spinning) rear tires. Auto shifts near redline under power,
     // early when cruising, kicks down when the revs fall; manual (E / Q) holds the gear and bounces off the limiter.
@@ -16391,7 +17282,8 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     if (drive.on) { if (replay.on) replayStep(dt); else { driveStep(dt); if (remotes.size) remoteCollide(); if (ctl.mode === 'walk') walkStep(dt); } } else controls.update();
     if (dust.visible) updateDust(dt);
     if (rain.visible) updateRain(dt);
-    stepWindows(dt); updateAntenna(dt); updateFreshener(dt); updateScreens(dt); if (remotes.size) stepRemotes(dt); outdoor.tick(dt, camera.position, drive.on);
+    stepWindows(dt); updateAntenna(dt); updateFreshener(dt); updateScreens(dt); if (railParts) { railParts.lamps(!!build.lightsOn, drive.on && !!drive.brakeLit); railParts.tick(performance.now() / 1000, drive.on ? Math.abs(drive.u) : 0); } // (the rail's own lamps & flags)
+    if (remotes.size) stepRemotes(dt); outdoor.tick(dt, camera.position, drive.on, drive.on ? (ctl.mode === 'walk' ? ctl : truck.position) : null); // (the dunes' fine ground follows the truck — or you, on foot)
     updateSteerWheel(); updateMusic(); peopleStep(dt, t); speedLines(dt);
     { const now = performance.now(); // reflection capture: when scheduled, or after driving ~25 m (at most every 1.5 s)
       if ((envCap.due.length && now > envCap.due[0]) || (drive.on && now - envCap.last > gfx.capMs && truck.position.distanceTo(envCap.at) > gfx.capD)) { envCap.due = envCap.due.filter((t) => t > now); captureEnv(); } }
@@ -16422,6 +17314,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
   return {
     applyBuild, setBase, setHood, setDoors, setTrunk, doorStates, setView, setDamage, loadCustomModel, setEnvironment,
     setIgnition: (on) => { drive.ign = !!on; }, ignition: () => drive.ign !== false,
+    resetTracks: () => { if (outdoor.layoutId() === 'dunes') { outdoor.dunes().dig.reset(); if (drive.sk) drive.sk.forEach((s) => { s.dig = 0; }); } }, // (the dunes: smooth sand again)
     clearCustom: () => clearCustom(false),
     rotateCustom: (d) => { if (!model) return Promise.resolve(null); const o = { ...model.opts, rotY: (model.rotY + d) % (Math.PI * 2) }; return loadCustomModel(model.buffer, o); },
     setCustomPaint: (on) => { if (model) { model.paint = on; applyBuild(build, { xray }, true); } },
@@ -18822,9 +19715,9 @@ function App() {
   const goView = useCallback((v) => { setView(v); stageRef.current && stageRef.current.setView(v); }, []);
   const openCategory = useCallback((id) => {
     if (id === null) { setCategory((cur) => { if (cur === 'engine') setHoodOpen(false); if (cur === 'interior') setDoorsOpen(false); return null; }); setPreview(null); goView('full'); return; }
-    const c = CATEGORIES.find((x) => x.id === id);
+    const c = (isRailV(vehicleNow.current) && RAIL_CAT_DEFS[id]) || CATEGORIES.find((x) => x.id === id) || RAIL_CAT_DEFS[id]; // (a rail's own categories & views)
     setCategory((cur) => { if (cur === 'engine' && id !== 'engine') setHoodOpen(false); if (cur === 'interior' && id !== 'interior') setDoorsOpen(false); return id; });
-    setPreview(null); goView(c.view);
+    setPreview(null); goView(c ? c.view : 'full');
     if (id === 'engine') setHoodOpen(true);
     if (id === 'interior') setDoorsOpen(true); // (the doors swing open so you can see the cabin)
   }, [goView]);
@@ -18928,11 +19821,11 @@ function App() {
     // build, unseen, on any other truck: they come back when you switch back to the Dundra)
     const notDundra = !tundraEra(vehicle) ? { grille: 'stock', bugShield: false, badges: {}, ...(['oem06', 'oem06c'].includes(effective.frontBumper) ? { frontBumper: 'stock' } : {}) } : {};
     const b = isLocked(vehicle) ? { ...DEFAULT_BUILD, tod: effective.tod, weather: effective.weather, head: effective.head, windows: effective.windows, tcs: effective.tcs, plate: 'none' }
-      : isCarV(vehicle) ? carBuild(effective) : { ...effective, ...notDundra, car: false }; // (a car: its own parts, the truck-only ones neutral)
+      : isCarV(vehicle) ? carBuild(effective) : isRailV(vehicle) ? railBuild(effective) : { ...effective, ...notDundra, car: false }; // (a car: its own parts, the truck-only ones neutral; a rail likewise)
     try { stageRef.current && stageRef.current.applyBuild({ ...b, oem: devUnlocked, ...(!devUnlocked && plateReserved(b.plateText) ? { plateText: 'DGC 4124' } : {}) }, { xray: xrayOn }); }
     catch (e) { console.warn('applyBuild', e); } // (see setBase below: never let one part take the app down)
   }, [effective, xrayOn, vehicle, customModel, devUnlocked]);
-  useEffect(() => { if (category && ((isLocked(vehicle) && category !== 'character') || (isCarV(vehicle) && !CAR_CATS.includes(category)))) openCategory(null); }, [vehicle]);
+  useEffect(() => { if (category && ((isLocked(vehicle) && category !== 'character') || (isCarV(vehicle) && !CAR_CATS.includes(category)) || (isRailV(vehicle) && !RAIL_CATS.includes(category)) || (!isRailV(vehicle) && category === 'rail'))) openCategory(null); }, [vehicle]);
   useEffect(() => { stageRef.current && stageRef.current.setDamage(damage, true); }, [damage, vehicle]);
   useEffect(() => { stageRef.current && stageRef.current.setHood(hoodOpen); }, [hoodOpen]);
   useEffect(() => { stageRef.current && stageRef.current.setAutoRotate(autoRotate); }, [autoRotate]);
@@ -19057,9 +19950,9 @@ function App() {
   const loadVehicle = useCallback((v) => {
     // (the trucks share one build — their parts fit them all; each car keeps its own: a Dexus's final drive, kit or wheels
     // don't carry over to a DMW, and every car starts in its own factory colour)
-    const kindOf = (x) => (isCarV(x) ? 'car:' + vehicleKey(x) : 'truck'), ko = kindOf(vehicleNow.current), kn = kindOf(v);
+    const kindOf = (x) => (isCarV(x) ? 'car:' + vehicleKey(x) : isRailV(x) ? 'rail' : 'truck'), ko = kindOf(vehicleNow.current), kn = kindOf(v);
     setVehicle(v);
-    if (ko !== kn) setApplied((a) => { kindBuilds.current[ko] = a; return kindBuilds.current[kn] || (isCarV(v) ? { ...CAR_DEFAULT_BUILD, ...(v.colors && v.colors[0] ? { color: v.colors[0].hex, finish: v.colors[0].metallic ? 'metallic' : 'gloss' } : {}), ...(((stockModelFor(v) || {}).prof || {}).defaults || {}) } : DEFAULT_BUILD); }); // (+ that car's own factory fit, e.g. the LD's moonroof)
+    if (ko !== kn) setApplied((a) => { kindBuilds.current[ko] = a; return kindBuilds.current[kn] || (isRailV(v) ? RAIL_DEFAULT_BUILD : isCarV(v) ? { ...CAR_DEFAULT_BUILD, ...(v.colors && v.colors[0] ? { color: v.colors[0].hex, finish: v.colors[0].metallic ? 'metallic' : 'gloss' } : {}), ...(((stockModelFor(v) || {}).prof || {}).defaults || {}) } : DEFAULT_BUILD); }); // (+ that car's own factory fit, e.g. the LD's moonroof)
     else setApplied((a) => ({ ...a, tire: 'stock' }));
     setPreview(null); setDamage([]);
   }, []);
@@ -19072,9 +19965,9 @@ function App() {
     const b = (p && p.build) || {}, s = p && p.veh, cur = vehicleNow.current; let v = null;
     if (s && CATALOG[s.make] && CATALOG[s.make][s.model] && CATALOG[s.make][s.model][s.genIdx || 0]) { try { v = { ...makeVehicle(s.make, s.model, s.genIdx || 0, s.year, s.trimIdx || 0, s.cfg), ...(s.vin ? { vin: s.vin } : {}) }; } catch (e) { v = null; } }
     if (!v && !!b.car !== isCarV(cur)) return { err: b.car ? 'car' : 'truck' };
-    const target = v || cur, kindOf = (x) => (isCarV(x) ? 'car:' + vehicleKey(x) : 'truck');
+    const target = v || cur, kindOf = (x) => (isCarV(x) ? 'car:' + vehicleKey(x) : isRailV(x) ? 'rail' : 'truck');
     if (v && vehSpecKey(v) !== vehSpecKey(cur)) { kindBuilds.current[kindOf(cur)] = appliedNow.current; setVehicle(v); }
-    setApplied({ ...(isCarV(target) ? CAR_DEFAULT_BUILD : DEFAULT_BUILD), ...b }); setPreview(null); setDamage([]);
+    setApplied({ ...(isRailV(target) ? RAIL_DEFAULT_BUILD : isCarV(target) ? CAR_DEFAULT_BUILD : DEFAULT_BUILD), ...b }); setPreview(null); setDamage([]);
     return { veh: target };
   }, []);
   window.apexApp = { loadVehicle, lineupVehicle, setApplied, applyPatch, openCategory, loadPreset, startDrive: () => startDriveRef.current && startDriveRef.current(), vehicle, applied }; // (console debugging handle)
@@ -19123,7 +20016,8 @@ function App() {
   const fetchDemo = () => demoP.current || (demoP.current = fetch(DEMO_MODEL.url).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null));
   // the lineup's own models (models/*.glb), fetched once each
   const stockP = useRef(new Map()), stockStatus = useRef({}); // (the last HTTP status per model file: 404 = it isn't on the site)
-  const fetchStock = (url) => { if (!stockP.current.has(url)) stockP.current.set(url, fetch(new URL(url, document.baseURI).href).then((r) => { stockStatus.current[url] = r.status; return r.ok ? r.arrayBuffer() : null; }).then((b) => (b && b.byteLength > 1000 ? b : null)).catch(() => { stockStatus.current[url] = 0; return null; })); return stockP.current.get(url); };
+  const fetchStock = (url) => { if (url.startsWith('proc:')) return Promise.resolve({ proc: url.slice(5), byteLength: 1e6 }); // (built in code: nothing to download)
+    if (!stockP.current.has(url)) stockP.current.set(url, fetch(new URL(url, document.baseURI).href).then((r) => { stockStatus.current[url] = r.status; return r.ok ? r.arrayBuffer() : null; }).then((b) => (b && b.byteLength > 1000 ? b : null)).catch(() => { stockStatus.current[url] = 0; return null; })); return stockP.current.get(url); };
   // another player's vehicle (multiplayer), when it isn't yours: the same model files the garage loads, fetched once each
   useEffect(() => {
     const st = stageRef.current; if (!ready || !st || !st.setRemoteLoader) return;
@@ -19281,10 +20175,49 @@ function App() {
 
   // ---------- Menu definitions
   // a car (sedan) has its own menus for the running gear — engine, wheels & tires, suspension, lights — and no truck parts
-  const isCar = isCarV(vehicle), cats = isCar ? CAR_CATS.map((id) => CATEGORIES.find((c) => c.id === id)).filter(Boolean) : CATEGORIES.filter((c) => !c.car);
+  const isRail = isRailV(vehicle), isCar = isCarV(vehicle), cats = isRail ? RAIL_CATS.map((id) => RAIL_CAT_DEFS[id] || CATEGORIES.find((c) => c.id === id)).filter(Boolean) : isCar ? CAR_CATS.map((id) => CATEGORIES.find((c) => c.id === id)).filter(Boolean) : CATEGORIES.filter((c) => !c.car);
   // a moonroof to open: the truck's add-on one, or one the car's model came with
   const hasZone = (z) => !!(customModel && (customModel.zones || []).includes(z));
   const factoryRoof = hasZone('moonroof'), hasMoonroof = (applied.sunroof || 'none') !== 'none' || factoryRoof;
+  // the sand rail's menus: everything its build can change (see buildRailParts) — engine, wheels & paddles, long travel,
+  // livery & colours, cage & body, lights & whips
+  const railMenu = (category) => {
+    const R = { ...RAIL_PARTS_DEFAULT, ...applied }, E = RAIL_ENGINES[R.railEngine] || RAIL_ENGINES.ls3;
+    const pick = (label, list, key, icon) => [{ kind: 'header', label }, ...list.map(([id, l, d, price]) => ({ kind: 'item', icon, label: l, price: price || 0, installed: (R[key] ?? '') === id, patch: { [key]: id }, desc: d }))];
+    const swatches = PAINT_COLORS.map((c) => c.hex).concat(['#f4f4f0', '#111111', '#17307a', '#0f7a3c', '#e8601c', '#6b2fa3']);
+    const colorRow = (label, key) => ({ kind: 'custom', render: () => <CharColorRow label={label} value={R[key]} list={swatches} onPick={(c) => applyPatch({ [key]: c })} onHover={(c) => setPreview(c ? { [key]: c } : null)} /> });
+    if (category === 'engine') return { title: 'Engine', defaultDesc: `${E.label} · rear-mounted · 4-speed sequential · rear-wheel drive`, items: [
+      { kind: 'item', icon: 'Key', label: engineOn ? 'Shut the engine off' : 'Start the engine', right: <span className={`hud font-bold text-[13px] ${engineOn ? 'text-emerald-400' : 'text-white/45'}`}>{engineOn ? `${Math.round(engineRpm)} RPM` : 'OFF'}</span>, action: toggleEngine, desc: E.desc },
+      ...pick('Engine', Object.entries(RAIL_ENGINES).map(([id, e]) => [id, e.label, `${e.desc} ${e.hp} hp / ${e.tq} lb-ft, redline ${e.redline.toLocaleString()}.`, e.price]), 'railEngine', 'Cog'),
+      ...pick('Exhaust', [[true, 'Zoomies — open pipes straight up out of the headers', 'The rail sound: every cylinder straight out the top. (Turbo engines run their pipes through the turbos.)', 0], [false, 'Mufflers & tips at the tail', 'Two mufflers back to tips under the rear bumper.', 0]], 'railZoomies', 'Wind'),
+      ...pick('Rear end', [['locker', 'Spool (locked)', 'Both rears turn together: all the drive, every time — what rails run on the dunes.', 0], ['lsd', 'Limited-slip', 'Lets the rears differ in a turn, still pulls when one goes light.', 0], ['open', 'Open', 'The light tire spins: the worst in sand.', 0]], 'diff', 'Cog'),
+      ...pick('Traction control', [['off', 'Off', 'All yours: spin the paddles, dig, roost, wheelie.', 0], ['tcs', 'On', 'Cuts power when the rears spin — no digging, no wheelies.', 0]], 'tcs', 'Gauge') ] };
+    if (category === 'wheels') return { title: 'Wheels & Paddles', defaultDesc: `${R.railTireF} fronts · ${R.railTireR} rears · ${(TIRE_BRANDS[R.tireBrand] || TIRE_BRANDS.paddle).label}`, items: [
+      { kind: 'header', label: 'Tires' },
+      ...Object.entries(TIRE_BRANDS).filter(([id, tb]) => !tb.car && id !== 'oem').map(([id, tb]) => ({ kind: 'item', icon: 'CircleDot', label: tb.brand ? `${tb.brand} ${tb.label}` : tb.label, price: tb.price, installed: R.tireBrand === id, patch: { tireBrand: id }, desc: tb.desc })),
+      ...pick('Front tire size', RAIL_TIRES_F.map(([id, l]) => [id, l, `${l}: ${parseTire(id).dia}" tall, ${parseTire(id).width}" wide.`, 0]), 'railTireF', 'Ruler'),
+      ...pick('Rear tire size', RAIL_TIRES_R.map(([id, l]) => [id, l, `${l}: ${parseTire(id).dia}" tall, ${parseTire(id).width}" wide — wider floats on the sand.`, 0]), 'railTireR', 'Ruler'),
+      { kind: 'header', label: 'Wheels' },
+      ...Object.entries(WHEEL_STYLES).filter(([id, w]) => !w.car && !w.factory).map(([id, w]) => ({ kind: 'item', icon: 'Disc', label: `${w.brand} ${w.label}`, price: w.price, installed: R.wheelStyle === id, patch: { wheelStyle: id }, desc: w.desc })),
+      { kind: 'header', label: 'Finish' },
+      ...Object.entries(RIM_FINISHES).map(([id, f]) => ({ kind: 'item', icon: 'Palette', label: f.label, price: f.price, installed: R.rimFinish === id, patch: { rimFinish: id }, desc: 'Wheel finish.' })) ] };
+    if (category === 'suspension') return { title: 'Long Travel', defaultDesc: `${(RAIL_SHOCKS[R.railShock] || RAIL_SHOCKS.bypass).label}`, items: pick('Shocks & travel (front / rear)', Object.entries(RAIL_SHOCKS).map(([id, s]) => [id, s.label, s.desc, s.price]), 'railShock', 'ArrowUpDown') };
+    if (category === 'paint') return { title: 'Livery & Paint', defaultDesc: `${(RAIL_LIVERIES[R.railLivery] || RAIL_LIVERIES.solid).label} · ${(RAIL_FRAMES[R.railFrame] || RAIL_FRAMES.black)[0]} frame`, items: [
+      ...pick('Livery', Object.entries(RAIL_LIVERIES).map(([id, l]) => [id, l.label, l.desc, 0]), 'railLivery', 'Paintbrush'),
+      { kind: 'header', label: 'Colours' }, colorRow('Panel colour', 'color'), colorRow('Accent colour', 'railAccent'),
+      ...pick('Frame powder coat', Object.entries(RAIL_FRAMES).map(([id, f]) => [id, f[0], `The whole cage & arms in ${f[0].toLowerCase()}.`, 0]), 'railFrame', 'Palette') ] };
+    if (category === 'rail') return { title: 'Cage & Body', defaultDesc: 'The chromoly cage: what bolts to it.', items: [
+      ...pick('Roof', [['panel', 'Roof panel in the livery', 'A formed aluminium roof over the cage, painted.', 0], ['bare', 'Bare aluminium roof', 'The roof panel unpainted.', 0], ['none', 'Open cage', 'No roof: just the tubes.', 0]], 'railRoof', 'Square'),
+      ...pick('Front bumper', [['prerunner', 'Pre-runner tube bumper + skid', 'A tube hoop round the nose with an aluminium skid plate under it.', 450], ['nerf', 'Nerf bar', 'A single bent tube across the nose.', 120], ['none', 'None', 'Just the nose.', 0]], 'railBumper', 'Shield'),
+      ...pick('Seats', [['red', 'Red race buckets', '', 0], ['black', 'Black race buckets', '', 0], ['blue', 'Blue race buckets', '', 0], ['tan', 'Tan race buckets', '', 0], ['gray', 'Gray race buckets', '', 0]], 'railSeats', 'Armchair'),
+      ...pick('Spare tire', [[true, 'Spare on the rear cage', 'A spare paddle up on the back of the cage.', 380], [false, 'No spare', '', 0]], 'railSpare', 'Disc') ] };
+    if (category === 'lights') return { title: 'Lights & Whips', defaultDesc: 'Light bar, nose pods and the LED whips.', items: [
+      { kind: 'item', icon: 'Lightbulb', label: applied.lightsOn ? 'Lights off' : 'Lights on', action: () => applyPatch({ lightsOn: !applied.lightsOn }), desc: 'The roof lights and the nose pods.' },
+      ...pick('Roof lights', [['pods', 'Six round LED pods', 'A row of round pods across the front of the roof.', 1200], ['bar', '40" LED bar', 'One straight LED bar.', 900], ['both', 'Pods + bar', 'Both — the bar above the pods.', 2000], ['none', 'None', '', 0]], 'railBar', 'Lightbulb'),
+      ...pick('Whips', [['us', 'LED whips · US flags', 'Two LED whips on the back corners with flags.', 520], ['orange', 'LED whips · safety orange flags', '', 520], ['checker', 'LED whips · checkered flags', '', 520], ['black', 'LED whips · black flags', '', 520], ['plain', 'LED whips · no flags', '', 480], ['none', 'No whips', '', 0]], 'railWhips', 'Flag'),
+      ...pick('Whip colour', [['red', 'Red', '', 0], ['blue', 'Blue', '', 0], ['green', 'Green', '', 0], ['amber', 'Amber', '', 0], ['white', 'White', '', 0], ['rgb', 'Colour-cycling RGB', '', 120]], 'railWhipColor', 'Palette') ] };
+    return null;
+  };
   const carMenu = (category) => {
     const btnRow = (vals, cur, fmt, onPick, onHover) => (
       <div className="flex gap-1 mt-1.5" onMouseLeave={() => setPreview(null)}>
@@ -19558,7 +20491,7 @@ function App() {
         <div className="text-[10.5px] text-white/40 mt-1">Off-centre and tow-hook mounts keep the plate off the grille — the way M-car owners run them.</div>
       </div>) }] : []),
   ];
-  const cm = isCar && category ? carMenu(category) : null;
+  const cm = isRail && category && category !== 'character' ? railMenu(category) : isCar && category ? carMenu(category) : null;
   if (cm) ({ title, items, defaultDesc } = cm);
   else if (!category) {
     const locked = isLocked(vehicle);
@@ -20442,6 +21375,10 @@ function App() {
                         <span className="min-w-0">{e.label}</span>{envId === e.id && <Icon name="Check" size={15} />}
                       </button>
                     ))}
+                    {envId === 'dunes' && (<div className="mt-1 border-t border-white/10 px-1 py-2 flex items-center justify-between gap-2">
+                      <span className="text-[11.5px] text-white/55 leading-snug">Every rut, track and hole you make stays in the sand while you're here.</span>
+                      <button onClick={() => { UISound.select(); if (stageRef.current) stageRef.current.resetTracks(); }} className="shrink-0 rounded-full bg-amber-400 hover:bg-amber-300 text-black px-3 py-1.5 hud text-[12px] font-bold tracking-wide uppercase flex items-center gap-1.5"><Icon name="RotateCcw" size={13} />Reset tracks</button>
+                    </div>)}
                     <div className="mt-1 border-t border-white/10 px-1 py-2"><TimeOfDayControl value={applied.tod} onChange={(h) => applyPatch({ tod: h })} /></div>
                     <div className="border-t border-white/10 pt-1">
                       <label className="flex items-center gap-2 px-1 py-1.5 text-[12.5px] text-white/75 cursor-pointer"><input type="checkbox" checked={wet} onChange={(e) => setWet(e.target.checked)} className="accent-amber-400" />Wet road (puddles & damp patches)</label>

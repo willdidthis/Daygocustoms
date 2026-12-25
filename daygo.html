@@ -778,6 +778,7 @@ function isdZone(name, mat, t) {
   if (/^FRONTBUMPER_mm_ext/.test(n)) return 'frontBumper';
   if (/^FRONTBUMPER_mm_badges/.test(n)) return t.az < 0.5 ? 'grille' : null;
   if (/^FRONTBUMPER_mm_windows/.test(n)) return 'fogLens';
+  if (/^FRONTBUMPER_mm_misc/.test(n) && t.comp && t.comp.sz < 0.25 && t.az < 0.12 && t.cy > P.hoodY - 0.45) return 'emblemMount'; // (the oval the maker's emblem sits on: gone with it — clean mesh)
   if (/^FRONTBUMPER_mm_misc/.test(n)) return t.cy > P.hoodY - 0.45 ? (t.az < 0.42 ? 'grille' : null) : t.az > 0.5 ? 'fogs' : 'fbLower';
   if (/^REARBUMPER_mm_ext/.test(n)) return 'rearBumper';
   if (/^REARBUMPER_mm_misc/.test(n)) return t.cy < P.rearBumperY + 0.05 ? 'diffuser' : t.az > 0.35 ? 'rearReflector' : null; // (the red reflector strips under the rear lettering)
@@ -1612,6 +1613,7 @@ const WHEEL_STYLES = {
   'weds-tc105x':     { car: true, label: 'Weds Sport TC105X — split 5', brand: 'Weds', price: 1700, desc: 'Split five-spoke drift-car classic.' },
   'konig-hypergram': { car: true, label: 'Hypergram — 5 Y-spoke', brand: 'Konig', price: 900, desc: 'Budget flow-formed Y five-spoke.' },
 };
+const beadOf = (b) => b.beadColor || (b.rimFinish === 'machblk' ? '#0e0e10' : undefined); // (the "Machined – Black Ring" finish: its beadlock / outer ring really is black)
 const RIM_FINISHES = {
   matte:    { label: 'Matte Black',     price: 0, swatch: '#151517' },
   satin:    { label: 'Satin Black',     price: 0, swatch: '#1c1d20' },
@@ -1666,6 +1668,16 @@ const ARMOR = [ // (the old bolt-on flares are retired: the FiberwerX-style wide
 ];
 // Front bumpers. factory: keeps the stock bumper shell (2003–06 style); steel ones cut the factory bumper off
 // (and the bumper-mounted fogs / add-on grille guard with it). dx / dy: change of the lowest corner vs. stock (in).
+// Drop crossmembers (a lifted IFS truck): the lower arms, front diff and steering rack come down with the lift, so the arms and
+// half-shafts run near level again instead of pointing at the ground
+const XM_LIFT = 3;
+const CROSSMEMBERS = {
+  none:  { label: 'Factory crossmembers', price: 0, lbs: 0, desc: 'The arms stay in the factory frame pockets and swing down to reach the wheels.' },
+  drop:  { label: 'Drop crossmember kit', price: 790, lbs: 58, desc: 'Two welded steel crossmembers bolt into the factory pockets and lower the control arms, front diff and steering rack with the lift. The arms and CV axles sit close to level, so it rides better and is easier on the CVs.' },
+  hd:    { label: 'HD drop crossmembers + skid plate & compression struts', price: 1290, lbs: 96, skid: true, desc: 'The same drop with boxed, gusseted crossmembers, a steel skid plate across them, and two compression struts running back to the frame rails so hard hits can\'t twist them.' },
+};
+const xmOf = (b) => (b.xmember && CROSSMEMBERS[b.xmember] && (b.lift || 0) >= XM_LIFT && !(FRONT_SUSP[b.frontSusp || 'ifs'] || {}).sas && !b.car && !b.rail ? b.xmember : 'none');
+const xmDropOf = (b) => (xmOf(b) === 'none' ? 0 : Math.round(Math.min(4.2, b.lift * 0.68) * 4) / 4); // (in)
 const FRONT_BUMPERS = {
   stock:   { label: 'As modeled (bumper + add-on grille guard)', price: 0, lbs: 0, dx: 0, dy: 0, factory: true, desc: 'The model as built: color-keyed bumper with an aftermarket chrome grille guard.' },
   oem06:   { label: '2005–06 factory bumper, color-keyed', price: 0, lbs: -25, dx: 0, dy: 0, factory: true, noGuard: true, desc: 'Stock 2003–06 Dundra front bumper (Limited-style, painted) with fog pockets — grille guard removed.' },
@@ -2187,6 +2199,8 @@ const TRIM_SILL = { value: 1e6 }, TRIM_LOW = { value: new THREE.Color('#aaa397')
 const TRIM_REAR = { value: -1e6 };
 // the side glass line in rest space (|z| = x + y · height; z = its lower edge): anything painted that sits inboard of it is
 // inside the cab. And the interior's surface texture (cloth weave / leather grain…) so trim reads as the same material.
+// (the windshield's surface, x = c0 + c1·y + c2·y² + (c3 + c4·y)·z²: the shell's lip round it, seen from outside, is body colour)
+const TRIM_WS = { value: new THREE.Vector4(1e6, 0, 0, 0) }, TRIM_WS2 = { value: 0 };
 const TRIM_GLASS = { value: new THREE.Vector3(0, 0, 1e6) }, TRIM_TEX = { value: null }, TRIM_TEXF = { value: 4.5 }, TRIM_TEXK = { value: 0 };
 // Starlight headliner: fiber-optic "stars" through the headliner (they twinkle). cols = the mix of star colors.
 const STARLIGHTS = {
@@ -2609,7 +2623,7 @@ const DEFAULT_BUILD = {
 const CAR_DEFAULT_BUILD = { ...DEFAULT_BUILD, car: true, color: '#1f3f8f', finish: 'metallic', plate: 'texas', plateFront: false, plateRear: true, plateFrontMount: 'center', tire: 'stock', tireBrand: 'oem', wheelStyle: 'model', rimFinish: 'silver', offsetF: 'c45', offsetR: 'c45', spacerF: 0, spacerR: 0,
   diff: 'lsd', carSusp: 'stock', lower: 0, camberF: 0, camberR: 0, sway: 'stock', xfer: '2h', exhaust: 'stock', intake: 'stock', supercharger: 'none', intTrim: 'leather', intColor: 'stock' };
 // the parts a car can't wear (truck lift, armor, bed & roof gear, off-road lights, cutting): neutral on a car build
-const CAR_NEUTRAL = { liftR: null, shock: 'stock', uca: 'stock', lca: 'stock', rearSpring: 'stock', bypassF: 'none', bypassR: 'none', rearLink: 'leaf', frontSusp: 'ifs', bumpStop: 'rubber', hydroBump: false, straps: false,
+const CAR_NEUTRAL = { liftR: null, shock: 'stock', uca: 'stock', lca: 'stock', rearSpring: 'stock', bypassF: 'none', bypassR: 'none', rearLink: 'leaf', frontSusp: 'ifs', bumpStop: 'rubber', hydroBump: false, straps: false, xmember: 'none',
   steps: 'stock', grille: 'stock', fiberF: 'none', fiberR: 'none', trimF: 'none', trimR: 'none', cuts: [], frontBumper: 'stock', rearBumper: 'stock', skid: false, sliders: false, flares: false, bedCut: false, bmc: false,
   cage: 'none', bedStyle: 'stock', bedSpare: 'none', bedCover: 'model', topper: 'none', bedRack: 'none', bedTent: 'none', roofRack: 'none', roofTent: 'none', tentOpen: false, ditch: 'none', roofBar: 'none', bumperBar: 'none',
   fog: 'none', hoop: 'none', rackSide: 'none', rackRear: 'none', raptorLights: 0, exhaustExit: 'stock', roofAntenna: 'none', brake3: 'oem', bugShield: false, badges: {}, xfer: '2h', gearF: null, gearR: null,
@@ -2690,7 +2704,7 @@ function computePrice(b, v, dmg = []) {
     + (CAR_ECU[b.ecu] || CAR_ECU.stock).price + ((b.finalCar || 2.937) !== 2.937 ? 1450 : 0) + (b.lsdLock !== undefined && b.lsdLock !== 0.6 ? 380 : 0) + (b.brakeBias !== undefined && b.brakeBias !== 0.64 ? 260 : 0)
     + (CAR_WEIGHT[b.carWeight] || CAR_WEIGHT.stock).price + (CAR_BRAKES[b.carBrakes] || CAR_BRAKES.stock).price; // (tuning: tune, gears, LSD rebuild, bias valve)
   p += (WHEEL_STYLES[b.wheelStyle] || WHEEL_STYLES.model).price + ((RIM_FINISHES[b.rimFinish] || {}).price || 0) * 4 + liftPrice(b.lift) + SHOCKS[b.shock].price + ENGINE_ACCENTS[b.engineAccent].price;
-  p += (UCA_KITS[b.uca] || UCA_KITS.stock).price + (LCA_KITS[b.lca] || LCA_KITS.stock).price + REAR_SPRINGS[b.rearSpring].price + (BYPASSES[b.bypassF] || BYPASSES.none).price + (BYPASSES[b.bypassR] || BYPASSES.none).price * 0.9 + (REAR_LINKS[b.rearLink] || REAR_LINKS.leaf).price + (b.spacerF ? 180 : 0) + (b.spacerR ? 180 : 0) + (b.straps ? 260 : 0) + BUMP_STOPS[bumpStopOf(b)].price + (RES_MOUNTS[b.resMount] || RES_MOUNTS.tower).price * ((SHOCKS[b.shock] || SHOCKS.stock).res === 'remote' ? 1 : 0);
+  p += (UCA_KITS[b.uca] || UCA_KITS.stock).price + (LCA_KITS[b.lca] || LCA_KITS.stock).price + REAR_SPRINGS[b.rearSpring].price + (BYPASSES[b.bypassF] || BYPASSES.none).price + (BYPASSES[b.bypassR] || BYPASSES.none).price * 0.9 + (REAR_LINKS[b.rearLink] || REAR_LINKS.leaf).price + (b.spacerF ? 180 : 0) + (b.spacerR ? 180 : 0) + (b.straps ? 260 : 0) + CROSSMEMBERS[xmOf(b)].price + BUMP_STOPS[bumpStopOf(b)].price + (RES_MOUNTS[b.resMount] || RES_MOUNTS.tower).price * ((SHOCKS[b.shock] || SHOCKS.stock).res === 'remote' ? 1 : 0);
   p += (GRILLES[b.grille] || GRILLES.stock).price + (FIBERGLASS[b.fiberF] || FIBERGLASS.none).price + (FIBERGLASS[b.fiberR] || FIBERGLASS.none).price + (b.car ? 0 : (DIFFS[b.diff] || DIFFS.open).price);
   ['topper', 'bedRack', 'bedTent', 'roofRack', 'roofTent'].forEach((k) => { p += ((CARGO[k] || {})[b[k]] || { price: 0 }).price; });
   p += tireBrandOf(b).price + (EXHAUSTS[b.exhaust] || EXHAUSTS.stock).price + ((b.cuts || []).length ? 150 + 10 * b.cuts.length : 0);
@@ -2759,7 +2773,9 @@ function vehicleGeometry(v) {
   };
 }
 // Rear lift (in): rear springs when fitted; kits of 3"+ include partial rear blocks / add-a-leaf; a 2" leveling kit is front-only.
-const rearLiftOf = (b) => (b.liftR !== null && b.liftR !== undefined ? b.liftR : b.rearSpring && b.rearSpring !== 'stock' ? REAR_SPRINGS[b.rearSpring].lift : b.lift <= 2 ? 0 : b.lift * 0.5);
+// (the leaves lift on top of the kit's blocks: they used to replace them, so an add-a-leaf on a 4.5" kit let the back DOWN)
+const leafLiftOf = (b) => ((b.rearLink || 'leaf') === 'leaf' ? (REAR_SPRINGS[b.rearSpring] || REAR_SPRINGS.stock).lift : 0);
+const rearLiftOf = (b) => (b.liftR !== null && b.liftR !== undefined ? b.liftR : (b.lift <= 2 ? 0 : b.lift * 0.5) + leafLiftOf(b));
 const assemblyLbs = (d, w, rim) => 0.005 * d * d * w + 1.5 * rim; // tire + wheel, per corner
 const zeroTo60 = (lbs, hp, gearFactor, awd) => clamp(0.53 * (lbs / hp) * Math.pow(gearFactor, 0.8) - 1.1 + (awd ? 0.15 : 0), 2.8, 25);
 
@@ -2790,6 +2806,7 @@ function computeTelemetry(b, v, g) {
   let MH = ms0 * (hs0 + dR + (L + Lr) / 2) + (mu0 + 4 * (newAsm - stockAsm)) * R;
   const add = (m, h) => { M += m; MH += m * h; };
   if (L > 0) add(25 + L * 7, R + 8);
+  if (xmOf(b) !== 'none') add(CROSSMEMBERS[xmOf(b)].lbs, R - 2);
   if (b.shock !== 'stock') add(8 + sh.dia * 6 + (sh.res !== 'none' ? 8 : 0), R + 10);
   if (hasUca) add(6, R + 14);
   if (lca !== LCA_KITS.stock) add(lca.track ? 45 : 14, R);
@@ -2886,7 +2903,7 @@ function computeTelemetry(b, v, g) {
     0.05 * (v.fs === 'solid' ? 1 : 0.5) + (hasUca ? 0.02 : 0) + lca.travel * 0.025));
   const baseComfort = { crossover: 90, suv: 84, suv2: 80, pickup: 80, sedan: 92, coupe: 86, wagon: 90, hatchback: 90 }[v.body] || 84;
   const onroad = clamp(baseComfort - (cg - g.cg0) * 2.4 - Math.max(0, newAsm - stockAsm) * 0.14 - Math.max(0, t.dia - v.stockDia) * 1.6 -
-    L * 1.8 - Math.max(0, gearLoss - 5) * 0.8 - Math.max(0, 1.15 - ssf) * 60 + sh.comfort + (sidewall - 6) * 0.6 + (b.rearSpring === 'pack' ? 2 : 0), 5, 100);
+    L * 1.8 - Math.max(0, gearLoss - 5) * 0.8 - Math.max(0, 1.15 - ssf) * 60 + sh.comfort + (sidewall - 6) * 0.6 + (b.rearSpring === 'pack' ? 2 : 0) + (xmOf(b) !== 'none' ? 3 : 0), 5, 100);
 
   return {
     tire: t, axleClr, frameClr, minClr, approach, departure, breakover, cg, ssf, tipAngle, track,
@@ -4059,6 +4076,11 @@ function buildOutdoor(renderer) {
   };
   const roadLat = (x, z) => { const k = Math.round((z - TZ0) / TC) * (TNX + 1) + Math.round((x - TX0) / TC); return k >= 0 && k < tN ? tD[k] : 1e9; };
   const trailPaved = (x, z) => lotDist(x, z) < 0.5 || roadLat(x, z) < RW2 + 0.6;
+  // what you drive on: the road, its shoulders and the dirt run are draped a few cm over that ground (the tires used to sit 8 cm into the asphalt)
+  const trailDrive = (x, z) => {
+    const fx = THREE.MathUtils.clamp((x - TX0) / TC, 0, TNX - 0.001), fz = THREE.MathUtils.clamp((z - TZ0) / TC, 0, TNZ - 0.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * (TNX + 1) + i, L = (q) => Math.min(40, tD[q]);
+    const l = (L(k) * (1 - u) + L(k + 1) * u) * (1 - v) + (L(k + TNX + 1) * (1 - u) + L(k + TNX + 2) * u) * v;
+    return trailHeight(x, z) + (0.03 * (1 - smt(18, 19, l)) + 0.03 * (1 - smt(RW2 + 0.8, RW2 + 1.2, l)) + 0.02 * (1 - smt(RW2 - 0.1, RW2 + 0.2, l))) * smt(1.4, 2.4, lotDist(x, z)); };
   {
     // forest-floor terrain
     const geo = new THREE.PlaneGeometry(TX1 - TX0, TZ1 - TZ0, TNX, TNZ); geo.rotateX(-Math.PI / 2); geo.translate((TX0 + TX1) / 2, 0, (TZ0 + TZ1) / 2); meterUV(geo, TX1 - TX0, TZ1 - TZ0);
@@ -4551,9 +4573,10 @@ function buildOutdoor(renderer) {
         // (the first row again at the end, its texture coordinate a whole lap on: joined back onto row 0 the closing quad ran the
         // texture from the lap's length back to 0 in a metre — a smeared band across the track at the start)
         const pos = [], uv = [], idx = []; const rows = Math.floor(S.length / step);
-        for (let r = 0; r <= rows; r++) { const q = S[(r % rows) * step], su = r === rows ? LEN : q.s; for (let c = 0; c <= cols; c++) { const l = l0 + ((l1 - l0) * c) / cols, x = q.x - q.tz * l, z = q.z + q.tx * l; pos.push(x, section(q.e, Math.abs(l), hills(x, z)) + lift + profAt(q.s, Math.abs(l), l), z); uv.push(su, l); } }
+        for (let r = 0; r <= rows; r++) { const q = S[(r % rows) * step], su = r === rows ? LEN : q.s; for (let c = 0; c <= cols; c++) { const l = l0 + ((l1 - l0) * c) / cols, x = q.x - q.tz * l, z = q.z + q.tx * l; pos.push(x, section(q.e, Math.abs(l), hills(x, z)) + (C.loose && lift > LIFT.verge && (c === 0 || c === cols) ? LIFT.verge - 0.006 : lift) + profAt(q.s, Math.abs(l), l), z); uv.push(su, l); } } // (a dirt track's edges taper into the ground beside it: over the jumps the few cm of lift showed as a crack with the sky through it)
         for (let r = 0; r < rows; r++) { if (filter && !filter(S[r * step])) continue; const r2 = r + 1; for (let c = 0; c < cols; c++) { const a = r * (cols + 1) + c, b2 = r2 * (cols + 1) + c; idx.push(a, a + 1, b2, a + 1, b2 + 1, b2); } }
         const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals();
+
         const m = mk(gg, mat); m.castShadow = false; m.receiveShadow = true; G.add(m); return m;
       };
       // the exact ground either side of the road (flush with the shoulders — no step, nothing hovering)
@@ -5253,9 +5276,9 @@ function buildOutdoor(renderer) {
       const put = (m, x, z, dy = 0, ry = 0) => { m.position.set(x, surfH(x, z) + dy, z); m.rotation.y = ry; G.add(m); return m; };
       // the big sign: on two posts by the road's end, facing back down it
       { const [x, z] = at(-6, -9), tex = canvasTex(512, 220, (c2, w, h) => { c2.fillStyle = '#4a321d'; c2.fillRect(0, 0, w, h); c2.fillStyle = '#f2e6c8'; c2.fillRect(10, 10, w - 20, h - 20); c2.textAlign = 'center'; c2.textBaseline = 'middle';
-          c2.fillStyle = '#1d3f7a'; c2.font = '900 70px Arial Black, Arial'; c2.fillText('YOU MADE IT', w / 2, 82); c2.fillStyle = '#5a3d22'; c2.font = '700 34px Arial'; c2.fillText(`SUMMIT · ${Math.round(summitH)} m · ${Math.round(summitH * 3.281)} ft`, w / 2, 150); c2.font = '600 22px Arial'; c2.fillText('the peak behind you is 40 ft more — if you dare', w / 2, 188); });
+          c2.fillStyle = '#1d3f7a'; c2.font = '900 60px Arial Black, Arial'; c2.fillText('YOU MADE IT', w / 2, 82); c2.fillStyle = '#5a3d22'; c2.font = '700 34px Arial'; c2.fillText(`SUMMIT · ${Math.round(summitH)} m · ${Math.round(summitH * 3.281)} ft`, w / 2, 150); c2.font = '600 20px Arial'; c2.fillText('the peak behind you is 40 ft more — if you dare', w / 2, 188); });
         [-1.5, 1.5].forEach((o2) => { put(mk(new THREE.BoxGeometry(0.16, 3.2, 0.16), wood), x + side[0] * o2, z + side[1] * o2, 1.6, yaw); col0.push([x + side[0] * o2, z + side[1] * o2, 0.2]); });
-        put(mk(new THREE.BoxGeometry(3.6, 1.5, 0.08), [wood, wood, wood, wood, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })]), x, z, 2.5, Math.atan2(PK.dx, PK.dz)); } // (its faces toward & away from the road coming up)
+        put(mk(new THREE.BoxGeometry(3.6, 1.5, 0.2), [wood, wood, wood, wood, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })]), x, z, 2.5, Math.atan2(PK.dx, PK.dz)); } // (its faces toward & away from the road coming up)
       // a tall flagpole
       const flagM = new THREE.MeshStandardMaterial({ map: canvasTex(128, 80, (c2, w, h) => { c2.fillStyle = '#e8601c'; c2.fillRect(0, 0, w, h); c2.fillStyle = '#fff'; c2.font = '900 26px Arial Black'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText('DGC', w / 2, h / 2); }), side: THREE.DoubleSide, roughness: 0.8 });
       const pole = (x, z, hgt, fw) => { const p = put(mk(new THREE.CylinderGeometry(0.05, 0.07, hgt, 10), new THREE.MeshStandardMaterial({ color: 0xc9ccd1, metalness: 0.7, roughness: 0.4 })), x, z, hgt / 2); col0.push([x, z, 0.2]);
@@ -5851,7 +5874,7 @@ function buildOutdoor(renderer) {
       return opts.reduce((a, o) => (Math.hypot(...o) < Math.hypot(...a) ? o : a));
     },
     whoopLane: (x, z) => { x -= WSX; const ln = laneOf(z); if (!ln || !ln.dirt) return false; const [a, b] = xs(ln); return x > a - 1 && x < b + 1; }, // (the concrete lanes count as pavement)
-    group: g, leaves, tufts, roadside, park, forest, desert, desertHeight, trailHeight: (x, z) => trailHeight(x, z) + curbAt(x, z), trailPaved, trailBounds: { x0: TX0 + 8, x1: TX1 - 8, z0: TZ0 + 8, z1: TZ1 - 8 }, layoutId: () => layoutNow,
+    group: g, leaves, tufts, roadside, park, forest, desert, desertHeight, trailHeight: (x, z) => trailHeight(x, z) + curbAt(x, z), trailDrive: (x, z) => trailDrive(x, z) + curbAt(x, z), trailPaved, trailBounds: { x0: TX0 + 8, x1: TX1 - 8, z0: TZ0 + 8, z1: TZ1 - 8 }, layoutId: () => layoutNow,
     setLayout: (layout) => {
       layoutNow = layout; const dz = ['desert', 'lot', 'trail', 'jumps', 'mud', 'rocks', 'straight', 'whoops', 'mountain', 'dunes'].includes(layout) || !!LOOPS[layout];
       if (layout === 'mountain' && !MT) MT = makeMountainMap(); if (MT) MT.group.visible = layout === 'mountain';
@@ -7538,7 +7561,7 @@ function installPaintShader(m) {
     uRough: { value: 0.3 }, uMetal: { value: 0 }, uCoat: { value: 1 }, uCoatRough: { value: 0.05 },
     uOrigCoat: { value: m.clearcoat || 0 }, uOrigCoatRough: { value: m.clearcoatRoughness || 0 },
     uTrim: TRIM_COL, uTrimMat: TRIM_MAT, uTrimMin: TRIM_MIN, uTrimMax: TRIM_MAX, uTrimSill: TRIM_SILL, uTrimLow: TRIM_LOW, uTrimRear: TRIM_REAR,
-    uTrimGlass: TRIM_GLASS, uTrimTex: TRIM_TEX, uTrimTexF: TRIM_TEXF, uTrimTexK: TRIM_TEXK,
+    uTrimGlass: TRIM_GLASS, uTrimWs: TRIM_WS, uTrimWs2: TRIM_WS2, uTrimTex: TRIM_TEX, uTrimTexF: TRIM_TEXF, uTrimTexK: TRIM_TEXK,
   };
   m.clearcoat = Math.max(m.clearcoat || 0, 1e-3); // keep USE_CLEARCOAT compiled; the shader mixes the real value per pixel
   m.onBeforeCompile = (sh) => {
@@ -7549,7 +7572,7 @@ function installPaintShader(m) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float uPaintOn, uKeyLum, uTol, uWrapOn, uRough, uMetal, uCoat, uCoatRough, uOrigCoat, uOrigCoatRough;
-        uniform vec3 uKey, uTarget, uTrim, uTrimMin, uTrimMax, uTrimLow, uTrimGlass; uniform float uTrimSill, uTrimRear, uTrimTexF, uTrimTexK; uniform mat4 uTrimMat; uniform sampler2D uWrap, uWrap2, uTrimTex; uniform vec4 uLiv; varying vec3 vPW; varying vec3 vPN;
+        uniform vec3 uKey, uTarget, uTrim, uTrimMin, uTrimMax, uTrimLow, uTrimGlass; uniform float uTrimSill, uTrimRear, uTrimTexF, uTrimTexK, uTrimWs2; uniform vec4 uTrimWs; uniform mat4 uTrimMat; uniform sampler2D uWrap, uWrap2, uTrimTex; uniform vec4 uLiv; varying vec3 vPW; varying vec3 vPN;
         vec2 apexChroma(vec3 c, float l) { return vec2(c.r - c.g, (c.r + c.g) * 0.5 - c.b) / max(l, 0.03); }
         // a livery: laid along the body's sides in its rest space (it rides with the truck), passenger side on uWrap, driver
         // side on uWrap2; premultiplied, so its edges stay clean over the paint. uLiv: centre x, 1 / length, band bottom, 1 / band
@@ -7593,7 +7616,8 @@ function installPaintShader(m) {
         // (the roof's own skin, ribbed on some trucks: its ribs' side faces point in toward the middle — they were taken for cab trim)
         // (uTrimMax.y is 20 cm over the roof's top; and any face well above the sills that looks up at all is the roof's outside)
         bool roofSkin = gl_FrontFacing && ((tr.y > uTrimMax.y - 0.29 && tn.y > -0.3) || (tr.y > uTrimSill + 0.22 && tn.y > 0.12));
-        float trimMask = (inCab && !seam && !roofSkin && (!gl_FrontFacing || ((facesIn || inboard || backWall) && tr.x > uTrimRear))) ? 1.0 : 0.0;
+        bool wsLip = !camIn && tr.y > uTrimSill && tr.x > uTrimWs.x + uTrimWs.y * tr.y + uTrimWs.z * tr.y * tr.y + (uTrimWs.w + uTrimWs2 * tr.y) * tr.z * tr.z - 0.035; // (the roof's front edge & the pillars' lips round the windshield)
+        float trimMask = (inCab && !seam && !roofSkin && !wsLip && (!gl_FrontFacing || ((facesIn || inboard || backWall) && tr.x > uTrimRear))) ? 1.0 : 0.0;
         diffuseColor.rgb = mix(diffuseColor.rgb, tr.y > uTrimSill ? uTrim : uTrimLow, trimMask);
         if (trimMask > 0.5 && uTrimTexK > 0.0) { // the interior's own surface texture, projected along the face's axis
           vec3 tw = pow(abs(tn), vec3(4.0)); tw /= (tw.x + tw.y + tw.z + 1e-5); vec3 tq = tr * uTrimTexF;
@@ -8543,7 +8567,7 @@ function buildLights(M, P, b, anchors = {}, ex = {}) {
     const rg = ex.info && roofRackGeom(ex.info, P, b);
     if (roof.model === 'podRack') { // a row of big pods over the windshield: on a cut-steel bracket to the roof edges (or the rack), or in a tube hoop
       const pk = roof.pod, W = pk.w * INCH, gap = roof.style === 'hoop' ? 0.03 : 0.012, n = roof.n, span = n * W + (n - 1) * gap;
-      const onRack = !!(rg && rg.on), base = onRack ? rg.ry + 0.03 : P.roofTop + 0.035, lx = onRack ? rg.rx0 + 0.05 : P.roofFrontX + 0.03;
+      const sag = ex.roofSag || (() => 0), onRack = !!(rg && rg.on), base = onRack ? rg.ry + 0.03 : P.roofTop + sag(-0.08, 0) + 0.042, lx = onRack ? rg.rx0 + 0.05 : P.roofFrontX + 0.03;
       const rw = ex.info && ex.info.roofRw ? ex.info.roofRw : P.halfW - 0.2, steel = M.podBody;
       const coverM = roof.covers ? new THREE.MeshStandardMaterial({ color: roof.covers, roughness: 0.45, metalness: 0.05 }) : null;
       let topY = base;
@@ -8561,7 +8585,10 @@ function buildLights(M, P, b, anchors = {}, ex = {}) {
       } else { // laser-cut plate bracket under the pods, side plates sweeping back to the roof edges (or the rack's front)
         put(rbox(lx - (pk.d * INCH) - 0.02, lx + 0.01, base - 0.006, base + 0.006, -span / 2 - 0.03, span / 2 + 0.03, steel, 0.004));
         for (let i = 0; i < n; i++) { const z = -span / 2 + W / 2 + i * (W + gap); const h2 = cylAxis(0.012, 0.014, new THREE.MeshStandardMaterial({ color: 0x050505 }), 'y', 10); h2.position.set(lx - (pk.d * INCH) / 2 - 0.035, base, z); put(h2); } // (lightening holes)
-        [-1, 1].forEach((s) => { const zE = s * (span / 2 + 0.02), zR = s * Math.min(rw + 0.02, span / 2); put(beam([lx - (pk.d * INCH) - 0.01, base, zE], [lx - 0.36, onRack ? rg.ry : P.roofTop + 0.005, zR], 0.006, 0.07, steel)); });
+        [-1, 1].forEach((s) => { const zE = s * (span / 2 + 0.02), zR = s * Math.min(rw + 0.02, span / 2); put(beam([lx - (pk.d * INCH) - 0.01, base, zE], [lx - 0.36, onRack ? rg.ry : P.roofTop + sag(-0.33, zR) + 0.005, zR], 0.006, 0.07, steel)); });
+        if (!onRack) [-1, 1].forEach((s) => { [span / 2 - 0.05, span / 6].forEach((z0) => { const z = s * Math.min(z0, rw - 0.02), xb = lx - pk.d * INCH - 0.012, yR = P.roofTop + sag(xb - P.roofFrontX, z); // (feet down to the roof skin, on rubber pads: the bracket used to hang in the air over the roof's curve)
+          put(rbox(xb - 0.014, xb + 0.014, yR - 0.004, base, z - 0.022, z + 0.022, steel, 0.003)); put(rbox(xb - 0.045, xb + 0.03, yR - 0.006, yR + 0.007, z - 0.03, z + 0.03, M.boot, 0.003)); });
+          const zR = s * Math.min(rw + 0.02, span / 2), xR = lx - 0.36; put(rbox(xR - 0.04, xR + 0.03, P.roofTop + sag(-0.33, zR) - 0.006, P.roofTop + sag(-0.33, zR) + 0.008, zR - 0.045, zR + 0.045, steel, 0.003)); });
       }
       addSpot(lx + 0.06, base + 0.05, 0, 0.7, 60, 60, lm.light);
     } else if (rg && rg.on) { // on the rack: bar bolted to the front of the platform on two L-brackets, sitting on the front crossbar / fairing
@@ -10817,6 +10844,25 @@ function buildChassis(M, P, opts) {
     [1, -1].forEach((s) => { const g = softGeo(new THREE.ExtrudeGeometry(sh, { depth: 0.036, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3, curveSegments: 10 })); g.translate(0, 0, s * RZ - 0.018); addF(mk(g, M.frame)); }); }
   const railY = (x) => { for (let i = 0; i < rail.length - 1; i++) { const [x0, y0] = rail[i], [x1, y1] = rail[i + 1]; if (x <= x0 && x >= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0); } return ry; };
   [P.xF + 0.32, P.xF - 0.5, 0.1, P.xR + 0.85, P.xR - 0.6, P.rear + 0.3].forEach((x) => addF(beam([x, railY(x), -RZ], [x, railY(x), RZ], 0.05, 0.08, M.frame)));
+  // drop crossmembers (CROSSMEMBERS): d metres under the factory pockets. Rebuilt with the shocks; `xmD` moves the arms' pivots
+  const dropped = []; let xmG = null, xmD = 0;
+  const buildDrop = (d, hd, mat) => { const g = new THREE.Group(), y0 = fy - 0.11, yP = y0 - d, xs = [P.xF + 0.2, P.xF - 0.22], bolts = [];
+    xs.forEach((x, k) => { const up = Math.min(railY(x) - 0.03, y0 + 0.12);
+      g.add(rbox(x - 0.052, x + 0.052, yP - 0.055, yP + 0.04, -0.3, 0.3, mat, 0.02)); if (hd) g.add(rbox(x - 0.03, x + 0.03, yP - 0.075, yP - 0.05, -0.27, 0.27, mat, 0.01)); // the member itself (doubled underneath on the HD kit)
+      [1, -1].forEach((s) => { const z = (a, b) => (s > 0 ? [a, b] : [-b, -a]);
+        // the drop pocket: two side plates (wide at the top where they bolt to the frame, round the arm's bushing at the bottom) & its back wall
+        const sh = (() => { const p = [[0.292, yP - 0.06], [0.392, yP - 0.06], [0.412, yP - 0.02], [0.408, yP + 0.045], [0.452, up - 0.05], [0.452, up], [0.3, up], [0.28, y0 - 0.02], [0.28, yP + 0.03]]; return roundPoly(p.map(([a, b]) => [s * a, b, 0.014])); })();
+        [-0.056, 0.056].forEach((dx) => g.add(mk(softGeo(new THREE.ExtrudeGeometry(sh, { depth: 0.0066, bevelEnabled: true, bevelSize: 0.0012, bevelThickness: 0.0012, bevelSegments: 2, curveSegments: 10 })).rotateY(-Math.PI / 2).translate(x + dx + 0.0045, 0, 0), mat)));
+        g.add(rbox(x - 0.054, x + 0.054, yP + 0.03, up - 0.01, ...z(0.292, 0.303), mat, 0.004));
+        bolts.push([x, yP, s * 0.35], [x, up - 0.03, s * 0.43], [x, up - 0.03, s * 0.33]);
+        if (hd) g.add(beam([x, yP + 0.02, s * 0.12], [x, y0 - 0.02, s * 0.3], 0.03, 0.03, mat)); }); });
+    bolts.forEach(([x, y, z]) => [1, -1].forEach((e) => g.add(mk(geoAt(hexGeo(0.026, 0.014), x + e * 0.068, y, z, 0, 0, Math.PI / 2), HEIM_ZINC))));
+    // the spreader between the two: a rail each side, or the skid plate with its rolled front edge
+    if (hd) { const t = 0.006, xa = xs[0] + 0.055, xb = xs[1] - 0.055, yS = yP - 0.078; g.add(rbox(xb, xa, yS - t, yS, -0.24, 0.24, mat, 0.002)); g.add(beam([xa, yS - t / 2, 0], [xa + 0.17, yS + 0.09, 0], 0.48, t, mat));
+      [-0.12, 0, 0.12].forEach((z) => g.add(rbox(xb + 0.05, xa - 0.05, yS - t - 0.004, yS - t + 0.002, z - 0.014, z + 0.014, mat, 0.002))); // (pressed ribs)
+      [1, -1].forEach((s) => { const xE = P.xF - 0.95; g.add(tubeMesh([[xs[1] - 0.05, yP - 0.01, s * 0.27], [xE, railY(xE) - 0.075, s * 0.4]], 0.02, mat, 6)); g.add(rbox(xE - 0.05, xE + 0.05, railY(xE) - 0.09, railY(xE) - 0.05, ...(s > 0 ? [0.375, 0.445] : [-0.445, -0.375]), mat, 0.01)); }); }
+    else [1, -1].forEach((s) => g.add(rbox(xs[1] + 0.045, xs[0] - 0.045, yP - 0.045, yP - 0.005, ...(s > 0 ? [0.2, 0.25] : [-0.25, -0.2]), mat, 0.012)));
+    g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); mergeStatic(g); tag(g, 'suspension'); return g; };
   const ifsOnly = [], leafOnly = []; // frame-mounted IFS bits (front diff) that come out with a solid axle swap; the leaf hangers, cut off for a link rear
   [P.xF + 0.2, P.xF - 0.22].forEach((x) => ifsOnly.push(addF(beam([x, fy - 0.11, -0.31], [x, fy - 0.11, 0.31], 0.07, 0.07, M.frame)))); // front crossmember between the LCA brackets
   // drivetrain under the cab
@@ -10827,8 +10873,8 @@ function buildChassis(M, P, opts) {
     const fd = new THREE.Group(), L2 = (pts, seg = 30) => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg); { const c = new THREE.SphereGeometry(0.108, 28, 18); c.scale(1, 0.92, 0.86); fd.add(mk(c, M.axle)); [-0.045, 0, 0.045].forEach((z) => fd.add(mk(new THREE.TorusGeometry(Math.sqrt(0.108 ** 2 - (z / 0.86) ** 2) * 0.99, 0.0045, 6, 36).translate(0, 0, z), M.axle)));
       fd.add(mk(geoAt(L2([[0, 0.05], [0.05, 0.046], [0.078, 0.022], [0.09, 0.008], [0.098, 0.006], [0.098, -0.004], [0, -0.004]]), 0, 0, 0, 0, 0, -Math.PI / 2).translate(0.084, 0, 0), M.engineDark)); fd.add(mk(mergeGeos(Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * Math.PI * 2; return geoAt(hexGeo(0.012, 0.008), 0.094, Math.cos(a) * 0.089, Math.sin(a) * 0.089, 0, 0, Math.PI / 2); })), HEIM_ZINC));
       [1, -1].forEach((s) => fd.add(mk(geoAt(L2([[0.075, 0], [0.06, 0.04], [0.05, 0.05], [0.05, 0.085], [0.034, 0.09]]), 0, 0, s * 0.07, (s * Math.PI) / 2), M.axle))); fd.add(mk(geoAt(L2([[0.07, 0], [0.05, 0.05], [0.04, 0.08], [0.046, 0.088], [0.046, 0.1], [0.02, 0.102]]), -0.075, 0, 0, 0, 0, Math.PI / 2), M.axle)); }
-    fd.position.set(P.xF + 0.02, fy - 0.01, 0); addF(fd); ifsOnly.push(fd); }
-  const rack = cylAxis(0.025, 0.66, M.axle, 'z', 12); rack.position.set(P.xF - 0.17, fy - 0.04, 0); addF(rack);
+    fd.position.set(P.xF + 0.02, fy - 0.01, 0); addF(fd); ifsOnly.push(fd); dropped.push([fd, fy - 0.01]); }
+  const rack = cylAxis(0.025, 0.66, M.axle, 'z', 12); rack.position.set(P.xF - 0.17, fy - 0.04, 0); addF(rack); dropped.push([rack, fy - 0.04]);
   // (the underbody — pipes, muffler, tank — hangs just under the frame rails: a truck whose body sits high on its wheels carries them up with it instead of leaving them down at axle height, well below the floor)
   const exY = Math.max(fy, ry - 0.1), exX = (P.xF + P.xR) / 2;
   const exPipes = [addF(tubeMesh([[P.xF - 0.7, exY + 0.0, -0.22], [P.xF - 1.6, exY - 0.02, -0.26], [exX + 0.1, exY - 0.02, -0.3]], 0.028, M.exhaust, 20)),
@@ -10931,7 +10977,7 @@ function buildChassis(M, P, opts) {
   // ex: { bed: bed info (floor / rail heights), exColor: EXHAUST_COLORS key, exit: { x, y, z: [driver, passenger] bedside surface } }
   function setShock(sh, ucaId = 'stock', lcaId = 'stock', tipStyle = 'stock', exit = 'stock', bpF = 'none', bpR = 'none', link = 'leaf', ex = {}) {
     const bedI = ex.bed || {}, EX = ex.exit;
-    const fx = ex.fin || {}, key = [fx.suspArms, fx.suspLinks, fx.suspAxle, fx.suspJoints, sh, ucaId, lcaId, tipStyle, exit, bpF, bpR, link, ex.frontSusp, ex.exColor, bedI.floorY, bedI.railY, ex.trophy, ex.resMount, ex.bumpStop, (ex.bpF || 0).toFixed(3), (ex.bpR || 0).toFixed(3), EX && [EX.x, EX.y, ...EX.z].map((v) => v.toFixed(3)), ex.exitQ && [ex.exitQ.x, ex.exitQ.y, ...ex.exitQ.z].map((v) => v.toFixed(3))].join('|');
+    const fx = ex.fin || {}, key = [fx.suspArms, fx.suspLinks, fx.suspAxle, fx.suspJoints, sh, ucaId, lcaId, tipStyle, exit, bpF, bpR, link, ex.frontSusp, ex.xm, ex.xmDrop, fx.suspXm, ex.exColor, bedI.floorY, bedI.railY, ex.trophy, ex.resMount, ex.bumpStop, (ex.bpF || 0).toFixed(3), (ex.bpR || 0).toFixed(3), EX && [EX.x, EX.y, ...EX.z].map((v) => v.toFixed(3)), ex.exitQ && [ex.exitQ.x, ex.exitQ.y, ...ex.exitQ.z].map((v) => v.toFixed(3))].join('|');
     if (key === shockKey) return; shockKey = key;
     rearMode = link; tank.position.x = tankX + (link !== 'leaf' ? 0.72 : 0);
     // the colours: control arms · links & trailing arms · axles & knuckles · joints ('stock' = as each kit comes)
@@ -10943,6 +10989,9 @@ function buildChassis(M, P, opts) {
     leafOnly.forEach((o) => { o.visible = link === 'leaf'; }); rack.visible = !FSU.sas; ifsOnly.forEach((o) => { o.visible = !FSU.sas; }); sasParts.forEach((o) => { o.visible = !!FSU.sas; }); rockerParts.forEach((o) => { o.visible = link === 'cant'; });
     if (!(FSU.links === '4link' || FSU.links === 'radius')) sas.uppers[1].visible = false; // (3-link: a single upper)
     if (FSU.links !== 'radius') sas.arms.forEach((o) => { o.visible = false; });
+    if (xmG) { frame.remove(xmG); xmG.traverse((o) => o.geometry && o.geometry.dispose()); xmG = null; } xmD = 0;
+    if (ex.xm && ex.xm !== 'none' && !FSU.sas) { xmD = ex.xmDrop * INCH; xmG = buildDrop(xmD, !!CROSSMEMBERS[ex.xm].skid, suspMat(fx.suspXm, new THREE.MeshStandardMaterial({ color: 0x131416, roughness: 0.42, metalness: 0.35 }))); frame.add(xmG); }
+    dropped.forEach(([o, y]) => { o.position.y = y - xmD; });
     // bypass shocks ride next to the coilovers (front: ahead of the coilover on the LCA; rear: beside the shock on the axle)
     [...bypF, ...bypR].forEach((c) => { links.remove(c); c.traverse((o) => o.geometry && o.geometry.dispose()); });
     const BF = BYPASSES[bpF] || BYPASSES.none, BR = BYPASSES[bpR] || BYPASSES.none;
@@ -11201,14 +11250,14 @@ function buildChassis(M, P, opts) {
     if (frontMode === 'ifs') fr.forEach((sp) => {
       const s = sp.s, f = front[s > 0 ? 0 : 1], zk = sp.z - 0.17 + (st.ltF || 0), wy = st.wyOf(sp);
       const lbj = V3(sp.x + 0.01, wy - 0.14, s * (zk + 0.02)), ubj = V3(sp.x - 0.03, wy + 0.24, s * (zk - 0.03));
-      const lcaA = B(sp.x + 0.2, fy - 0.11, s * 0.35), lcaB = B(sp.x - 0.22, fy - 0.11, s * 0.35);
+      const lcaA = B(sp.x + 0.2, fy - 0.11 - xmD, s * 0.35), lcaB = B(sp.x - 0.22, fy - 0.11 - xmD, s * 0.35);
       const ucaA = B(sp.x + 0.1, fy + 0.3, s * 0.45), ucaB = B(sp.x - 0.14, fy + 0.32, s * 0.45);
       if (f.lcaO) placeArm(f.lcaArm, lcaA, lcaB, lbj, s, f.lcaO); if (f.ucaO) placeArm(f.ucaArm, ucaA, ucaB, ubj, s, f.ucaO); placeUpright(f.knuckle, lbj, ubj, s, axleM); if (st.steer) f.knuckle.rotateY(st.steer);
       const hubIn = V3(sp.x, wy, s * (zk + 0.01)), hubOut = V3(sp.x, wy, s * (sp.z - 0.06 + (st.zOffF || 0)));
       placeLink(f.hub, hubIn, hubOut);
       f.boot.visible = false; const cp = cvParts[s > 0 ? 0 : 1];
       if (opts.fourWD) {
-        placeCV(cp, f.cv, B(sp.x + 0.02, fy - 0.01, s * 0.17), hubIn, st.spinOf ? st.spinOf(sp) * (s > 0 ? -1 : 1) : 0);
+        placeCV(cp, f.cv, B(sp.x + 0.02, fy - 0.01 - xmD, s * 0.17), hubIn, st.spinOf ? st.spinOf(sp) * (s > 0 ? -1 : 1) : 0);
       } else [f.cv, cp.cupIn, cp.bootIn, cp.bootOut, cp.bell].forEach((o) => { o.visible = false; });
       // limit strap: frame tab → the lower arm's rear tube, its length = that gap at full droop
       const strap = straps[s > 0 ? 0 : 1], strapOn = !!st.straps;
@@ -11218,7 +11267,7 @@ function buildChassis(M, P, opts) {
         const wyD = wy - (st.suspOf ? st.suspOf(sp) : 0) - (st.droopF || 0.12), lbjD = V3(sp.x + 0.01, wyD - 0.14, s * (zk + 0.02));
         placeStrap(strap, tabF, onArm(lbj), tabF.distanceTo(onArm(lbjD)) * 0.995);
       }
-      placeLink(f.tie, B(sp.x - 0.17, fy - 0.04, s * 0.32), V3(-0.17, 0, 0).applyAxisAngle(UP, st.steer || 0).add(V3(sp.x, wy - 0.03, s * (zk - 0.01))));
+      placeLink(f.tie, B(sp.x - 0.17, fy - 0.04 - xmD, s * 0.32), V3(-0.17, 0, 0).applyAxisAngle(UP, st.steer || 0).add(V3(sp.x, wy - 0.03, s * (zk - 0.01))));
       { const bo = bumpP.find((o) => o.front && o.side === s); // bump stop off the frame, over a pad on the lower arm's rear tube (clear of the coilover & UCA)
         if (bo) { const rT = 0.45, pad = lcaB.clone().lerp(lbj, rT); pad.y += 0.045; const wyR = wy - (st.suspOf ? st.suspOf(sp) : 0), padRest = lcaB.y + (wyR - 0.14 - lcaB.y) * rT + 0.045; placeBump(bo, pad, padRest + rT * bumpTr.f, rT * bo.stroke, s * 0.43); } }
       // shocks bolt into clevises welded on the lower arm: the coilover mid-arm, the bypass on the arm's front tube
@@ -11935,6 +11984,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     if (bi && P) { TRIM_MIN.value.set(Math.min(bi.cabRear - 0.06, wallX, bi.wallIn != null ? bi.wallIn - 0.025 : 1e9), P.rockerY + 0.12, -P.halfW - 0.2); TRIM_MAX.value.set(P.cowlX + 0.05, bi.roofTop + 0.2, P.halfW + 0.2); TRIM_SILL.value = sill; TRIM_REAR.value = model.prof && model.prof.suv ? bi.cabRear + 0.12 : -1e6; }
     if (model.prof && model.prof.detailed) { TRIM_MIN.value.set(1e6, 1e6, 1e6); TRIM_MAX.value.set(-1e6, -1e6, -1e6); } // (a model with a real interior: its body shell's inside is already trimmed)
     if (model.glassFit) TRIM_GLASS.value.set(model.glassFit.gm, model.glassFit.gk, model.glassFit.bot);
+    { const w = P && model.wsFit; if (w) { TRIM_WS.value.set(w.dx0 + P.cowlX, w.k[0], w.k[1], w.k[2]); TRIM_WS2.value = w.k[3]; } else { TRIM_WS.value.set(1e6, 0, 0, 0); TRIM_WS2.value = 0; } }
   }
   function setCuts(cuts = []) {
     const n = Math.min(MAX_CUTS, cuts.length); cutU.uCutN.value = n;
@@ -12284,7 +12334,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     // model's own measured wheels, so it sits exactly on the ground)
     const mR = model && model.wheelFit && !model.wheelFit.synthetic && !model.reference ? model.wheelFit.R : null;
     const axR = (front) => (!carT ? R : mR && !carT.rail ? (mR * (front ? t : tR).dia) / (front ? carT.f0 : carT.r0).dia : (((front ? t : tR).dia / 2) * INCH));
-    const specOf = (ts, Rx, front) => ({ R: Rx, w: ts.width * INCH, rimR: (ts.rim / 2) * INCH + 0.012, style, tireBrand: tireBrandId(b), pad: b.padStyle, beadColor: b.beadColor, brakes: b.car ? b.carBrakes || 'stock' : null, front });
+    const specOf = (ts, Rx, front) => ({ R: Rx, w: ts.width * INCH, rimR: (ts.rim / 2) * INCH + 0.012, style, tireBrand: tireBrandId(b), pad: b.padStyle, beadColor: beadOf(b), brakes: b.car ? b.carBrakes || 'stock' : null, front });
     base.P.spots.forEach((sp) => {
       const { x, s, z } = sp, off = offOf(sp), front = isFrontSpot(sp), ts = front ? t : tR, Rx = axR(front); // offset & spacers just push the wheel outboard (no visible spacer disc)
       const cal = b.caliperColor && b.caliperColor !== 'factory' && CALIPER_COLORS[b.caliperColor] ? CALIPER_COLORS[b.caliperColor][1] : null;
@@ -12350,6 +12400,9 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
       const x0 = xc - 1.2 * R, dx = (2.4 * R) / 15;
       for (let i = 0; i < 16; i++) { let y = 9; // (from low under the lip straight up, a little in from the skin — both sides, the lowest)
         [1, -1].forEach((s) => [0.03, 0.07, 0.11].forEach((dz) => { const hh = probe(V(x0 + dx * i, P.wheelY0 - 0.2, s * (P.halfW - dz)), V(0, 1, 0), 1.2); if (hh) { lp.copy(hh.point); h.worldToLocal(lp); y = Math.min(y, lp.y - 0.004); } }));
+        // (never below the tire's own outline at the factory height, where it fits: a ray that caught a liner or a brake duct inside
+        // the well took a wedge out of the D3's wheels)
+        const ux = dx * i - 1.2 * R; if (Math.abs(ux) < R) { lp.set(xc + ux, P.wheelY0 + Math.sqrt(R * R - ux * ux) - 0.006, 0); h.worldToLocal(lp); y = Math.max(y, lp.y); }
         arr[i] = y; }
       lp.set(x0, 0, 0); h.worldToLocal(lp); archU.uArchX.value[k0] = lp.x; archU.uArchX.value[k1] = dx;
     });
@@ -12540,6 +12593,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
       const p = me.geometry.attributes.position, st = Math.max(1, Math.floor(p.count / 3000));
       for (let i = 0; i < p.count; i += st) { a.fromBufferAttribute(p, i).applyMatrix4(me.matrixWorld); if (Math.abs(a.z) > 0.55 && a.y > P.cowlY - 0.1 && a.x > cabRear + 0.15 && a.x < prof.roofFront - 0.05) gls.push([a.y, Math.abs(a.z)]); }
     });
+    const glassBot = gls.length > 20 ? gls.reduce((m, q) => Math.min(m, q[0]), 1e9) : P.cowlY; // the side windows' lower edge (the sill)
     let gk = 0, gm = P.halfW - 0.15;
     if (gls.length > 20) {
       const my = gls.reduce((s, q) => s + q[0], 0) / gls.length, mz = gls.reduce((s, q) => s + q[1], 0) / gls.length;
@@ -12547,7 +12601,21 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
       gk = sxx > 1e-6 ? sxy / sxx : 0; gm = mz - gk * my;
     }
     const glassZ = (y) => gm + gk * y;
-    const glassBot = gls.length > 20 ? gls.reduce((m, q) => Math.min(m, q[0]), 1e9) : P.cowlY; // the side windows' lower edge (the sill)
+    // the glass itself, bends and all — the windshield as x over (y, z), the side windows as |z| over (y, x): the black seals and
+    // cowl plastic just outside it share the dash's material, and went the interior's colour all along the glass
+    const lsq = (rows, n) => { const A = Array.from({ length: n }, () => new Float64Array(n + 1)); rows.forEach(([f, y]) => { for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) A[i][j] += f[i] * f[j]; A[i][n] += f[i] * y; } });
+      for (let i = 0; i < n; i++) { let q = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[q][i])) q = r; [A[i], A[q]] = [A[q], A[i]]; if (Math.abs(A[i][i]) < 1e-9) return null; for (let r = 0; r < n; r++) if (r !== i) { const k = A[r][i] / A[i][i]; for (let j = i; j <= n; j++) A[r][j] -= k * A[i][j]; } }
+      return A.map((r, i) => r[n] / r[i]); };
+    const wsR = [], sgR = []; let wsB = 1e9, sgX0 = 1e9, sgX1 = -1e9;
+    if (!ownZones) model.parts.meshes.forEach((me) => { if (!me.visible || !meshMats(me).some((m) => glassSet.has(m))) return; const p = me.geometry.attributes.position, ix = me.geometry.index, cnt = ix ? ix.count : p.count, I = (q) => (ix ? ix.getX(q) : q);
+      for (let q = 0; q + 2 < cnt; q += 3) { [a, b, c].forEach((v, j) => v.fromBufferAttribute(p, I(q + j)).applyMatrix4(me.matrixWorld)); const n = e1.subVectors(b, a).cross(e2.subVectors(c, a)).normalize(), cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3, az = Math.abs(a.z + b.z + c.z) / 3; if (cy < P.cowlY - 0.2) continue;
+        if (Math.abs(n.x) > 0.3 && cx > prof.roofFront - 0.35 && cx < P.cowlX + 0.3 && az < P.halfW - 0.05) [a, b, c].forEach((v) => { wsR.push([[1, v.y, v.y * v.y, v.z * v.z, v.z * v.z * v.y], v.x]); wsB = Math.min(wsB, v.y); });
+        else if (Math.abs(n.z) > 0.55 && cx > cabRear + 0.05 && az > 0.55) [a, b, c].forEach((v) => { sgR.push([[1, v.y, v.x, v.x * v.x], Math.abs(v.z)]); sgX0 = Math.min(sgX0, v.x); sgX1 = Math.max(sgX1, v.x); }); } });
+    const wsF = wsR.length > 30 ? lsq(wsR, 5) : null, sgF = sgR.length > 30 ? lsq(sgR, 4) : null;
+    const outWs = (x, y, z) => !!wsF && y > wsB - 0.1 && x > wsF[0] + wsF[1] * y + wsF[2] * y * y + (wsF[3] + wsF[4] * y) * z * z - 0.004;
+    const outSide = (x, y, z) => !!sgF && x > sgX0 && x < sgX1 + 0.12 && y > glassBot - 0.09 && Math.abs(z) > sgF[0] + sgF[1] * y + sgF[2] * Math.min(x, sgX1) + sgF[3] * Math.min(x, sgX1) ** 2 - 0.004;
+    model.wsFit = wsF ? { dx0: wsF[0] - P.cowlX, k: wsF.slice(1) } : null; // (relative to the cowl line: the paint shader's roof-lip rule)
+
     model.glassFit = { gm, gk, bot: glassBot }; // (the paint shader's cab-trim rule uses the same glass line)
     // hood skin height along the truck (probed before the split): the hood's inner frame is what sits just under it
     // the cowl filler: between the cowl panel's front lip and the hood's back edge there's a slot you could see straight down
@@ -12556,6 +12624,10 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     { const dx0 = 0.09, dx1 = 0.25, topAt = (x) => { let lo = Infinity; [-0.6, -0.3, 0, 0.3, 0.6].forEach((z) => { raycaster.set(V(x, prof.roofTop + 1, z), V(0, -1, 0)); raycaster.far = 4; const h = raycaster.intersectObjects(model.probeTargets, false).find((q) => q.point.y < P.cowlY + 0.03 && !meshMats(q.object).some((m) => glassSet.has(m))); if (h && h.point.y > P.hoodY - 0.2) lo = Math.min(lo, h.point.y); }); return lo; };
       const y0 = topAt(P.cowlX + dx0), y1 = topAt(P.cowlX + dx1);
       model.cowlFill = Number.isFinite(y0) && Number.isFinite(y1) ? { dx0, dx1, y0: y0 - 0.012, y1: y1 - 0.012, zw: Math.min(0.64, P.halfW - 0.3) } : null; }
+    // how far the roof falls away from its highest point, out toward its front edge & sides: what's bolted on up there stands on it
+    { const dxs = [0.02, -0.08, -0.18, -0.32, -0.48], zs = [0, 0.25, 0.42, 0.56, 0.68], g = dxs.map((dx) => zs.map((z) => { const q = [z, -z].map((s) => probe(V(prof.roofFront + dx, prof.roofTop + 1, s), V(0, -1, 0))).filter(Boolean).map((h) => h.point.y - prof.roofTop); return q.length ? Math.max(-0.16, Math.min(0, Math.max(...q))) : 0; }));
+      const at = (L, v) => { const s = L[1] > L[0] ? 1 : -1; let i = 0; while (i < L.length - 2 && (v - L[i + 1]) * s > 0) i++; return [i, Math.min(1, Math.max(0, (v - L[i]) / (L[i + 1] - L[i])))]; };
+      model.roofSag = (dx, z) => { const [i, u] = at(dxs, dx), [j, v] = at(zs, Math.abs(z)); return (g[i][j] * (1 - v) + g[i][j + 1] * v) * (1 - u) + (g[i + 1][j] * (1 - v) + g[i + 1][j + 1] * v) * u; }; }
     const hoodTops = []; for (let i = 0; i <= 16; i++) { const x = P.cowlX - 0.1 + ((P.front - P.cowlX) * i) / 16, h = probe(V(x, prof.roofTop + 1, 0.3), V(0, -1, 0)); hoodTops.push([x, h && h.point.y > P.hoodY - 0.25 ? h.point.y : null]); }
     // steering wheel: the dominant non-paint material around where a 1st-gen Tundra's wheel hub sits (driver side is −z)
     const steerC0 = V(P.cowlX - 0.5, P.cowlY - 0.18, -0.41 * P.halfW), steerCount = new Map(), sv = V(0, 0, 0);
@@ -12640,7 +12712,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
       // (the door panels' tops run right out under the glass at the sill, so below the sill they may reach the glass line)
       // (a lineup truck's seats & door cards can share the body's colour-keyed atlas: still the cabin, well inboard of the glass)
       if ((!isP || (model.prof && !model.prof.car && az < Math.min(glassZ(cy) - 0.1, P.halfW - 0.2) && cy < prof.roofTop - 0.12)) && !isG && cx > cabRear + 0.03 && cx < P.cowlX - 0.02 && cy > P.rockerY + 0.1 && cy < prof.roofTop - 0.02 && az < Math.min(cy < glassBot + 0.02 ? glassZ(cy) + 0.008 : glassZ(cy) - 0.06, P.halfW - 0.04)
-        && !arches.some((w) => Math.hypot(cx - w.x, cy - P.wheelY0) < P.R0 + 0.4 && az > 0.38)) return cx > steerC0.x - 0.07 && cy > P.rockerY + 0.35 ? 'dash' : 'interior';
+        && !arches.some((w) => Math.hypot(cx - w.x, cy - P.wheelY0) < P.R0 + 0.4 && az > 0.38)) return !isP && outWs(cx, cy, cz) ? 'cowl' : !isP && outSide(cx, cy, cz) ? 'winTrim' : cx > steerC0.x - 0.07 && cy > P.rockerY + 0.35 ? 'dash' : 'interior';
       // the cowl panel under the windshield (black plastic on the real truck)
       if (!isP && !isG && !isChrome(mt) && cx > P.cowlX - 0.2 && cx < P.cowlX + 0.16 && cy > P.hoodY - 0.12 && cy < P.cowlY + 0.08 && az < P.halfW - 0.12) return 'cowl';
       if (!isP && !isG && behindCornerLens(cx, cy, cz)) return 'headlights'; // (the corner lamp's housing, seen through its lens)
@@ -13223,7 +13295,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     }
     model.fbBits.forEach((m) => { m.visible = !!FB.factory; });
     show('rearBumper', ['stock', 'oemBlack'].includes(b.rearBumper || 'stock'));
-    show('steps', b.steps !== 'removed'); show('oemStrut', false); show('antenna', b.antenna !== 'removed');
+    show('emblemMount', !!b.oem); show('steps', b.steps !== 'removed'); show('oemStrut', false); show('antenna', b.antenna !== 'removed');
     show('bedCover', !bedOpenFor(b));
     if (model.windows && model.windows.rear) model.windows.rear.pieces.forEach((p) => { p.visible = true; }); // (the full cage leaves through the back wall: the window stays, and takes tint)
     show('grille', (b.grille || 'stock') === 'stock');
@@ -13355,6 +13427,11 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     }));
     const ft = FOG_TINTS[b.fogTint] || FOG_TINTS.clear; // factory fog lamps: selective-yellow or smoked lens
     (Z.fogs || []).forEach((m) => setMat(m, (bm) => {
+      // the Dundra's fog lens came as an opaque metal disc with a line pattern baked on (it shimmered like a fingerprint, hid the
+      // reflector behind it and never took a tint): clear glass now, tinted by the film
+      if (!own.zoneOf && bm.map && bm.metalness > 0.7) { const key = `${bm.uuid}|fogLens|${b.fogTint || 'clear'}`; if (zoneMatCache.has(key)) return zoneMatCache.get(key);
+        const fm = new THREE.MeshPhysicalMaterial({ name: bm.name, color: ft.color || 0xf2f6fa, metalness: 0, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: b.fogTint === 'smoke' ? 0.72 : ft.color ? 0.5 : 0.2, depthWrite: false, side: THREE.DoubleSide, emissive: 0xfff3dc, emissiveIntensity: 0 });
+        ensureCut(fm); zoneMatCache.set(key, fm); return fm; }
       if (!ft.color || bm.metalness > 0.7 || own.zoneOf) return bm; // (a car with its own part map tints its fog lenses, not the surrounds)
       const key = `${bm.uuid}|fog|${b.fogTint}`; if (zoneMatCache.has(key)) return zoneMatCache.get(key);
       const fm = bm.clone(); fm.color.setHex(ft.color); if (fm.map) fm.map = null; if ('emissive' in fm && b.fogTint === 'yellow') { fm.emissive.setHex(0x553800); }
@@ -13986,14 +14063,14 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     // (a lineup model on its own wheels drives on them too — copies on the rolling hubs, not a stand-in factory design; a car's
     // factory wheels stay its own through a new size or colour: resized & recoloured copies)
     const ownRoll = !!(modelR && model.prof && (ownWheels(b) || (carT && b.wheelStyle === 'model')) && model.wheelFit.meshes.length);
-    const key = `${ownRoll ? 'own|' : ''}${t.size}|${tR.size}|${t.dia}|${t.width}|${t.rim}|${style}|${b.tireBrand}|${b.padStyle || ''}|${b.beadColor || ''}|${JSON.stringify(b.ownRim || null)}|${b.caliperColor || ''}|${b.car ? b.carBrakes || 'stock' : ''}|${rig.wy.toFixed(4)}|${rig.offF.toFixed(4)}|${rig.offR.toFixed(4)}|${b.spacerF}|${b.spacerR}|${P.spots.map((s) => s.x.toFixed(3) + s.z.toFixed(3)).join()}`;
+    const key = `${ownRoll ? 'own|' : ''}${t.size}|${tR.size}|${t.dia}|${t.width}|${t.rim}|${style}|${b.tireBrand}|${b.padStyle || ''}|${beadOf(b) || ''}|${JSON.stringify(b.ownRim || null)}|${b.caliperColor || ''}|${b.car ? b.carBrakes || 'stock' : ''}|${rig.wy.toFixed(4)}|${rig.offF.toFixed(4)}|${rig.offR.toFixed(4)}|${b.spacerF}|${b.spacerR}|${P.spots.map((s) => s.x.toFixed(3) + s.z.toFixed(3)).join()}`;
     if (key !== wheelKey) { wheelKey = key; rebuildWheels(t, style, rig.wy, b, ownRoll, tR, carT); }
-    P.spareSpec = { R: rig.wy, w: t.width * INCH, rimR: (t.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, pad: b.padStyle, beadColor: b.beadColor }; // (spares match the truck's wheels)
+    P.spareSpec = { R: rig.wy, w: t.width * INCH, rimR: (t.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, pad: b.padStyle, beadColor: beadOf(b) }; // (spares match the truck's wheels)
     if (railV) { // the rail's own parts (panels in the livery, engine, cockpit, lights, whips, bumper, roof, spare), and its frame's finish
       const rk = JSON.stringify([b.railEngine, b.railLivery, b.color, b.railAccent, b.railFrame, b.railRoof, b.railBar, b.railWhips, b.railWhipColor, b.railBumper, b.railSeats, b.railSpare, b.railZoomies, b.railBody, b.railScreen, wheelKey]);
       if (rk !== railKey || !railParts) { railKey = rk;
         if (railParts) { model.holder.remove(railParts.group); railParts.group.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); }
-        try { railParts = buildRailParts(M, P, b, { spare: { R: (tR.dia / 2) * INCH, w: tR.width * INCH, rimR: (tR.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, pad: b.padStyle, beadColor: b.beadColor, front: false } }); } catch (e) { console.warn('rail parts', e); railParts = null; }
+        try { railParts = buildRailParts(M, P, b, { spare: { R: (tR.dia / 2) * INCH, w: tR.width * INCH, rimR: (tR.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, pad: b.padStyle, beadColor: beadOf(b), front: false } }); } catch (e) { console.warn('rail parts', e); railParts = null; }
         if (railParts) { railParts.group.position.set(-model.holder.position.x, -model.baseY, -model.holder.position.z); model.holder.add(railParts.group);
           // (its steering wheel is the one that turns, and the one your hands hold)
           if (railParts.steer) model.steerRig = { pivot: railParts.steer, axis: railParts.steerAxis.clone().normalize(), pos0: railParts.steer.position.clone() }; } }
@@ -14012,7 +14089,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     if (chassis) { // bedside exit flange sits on the (possibly widened) bedside skin
       const bi = model && model.bedInfo, exitZ = bi && bi.exitZ ? bi.exitZ.map((z, i) => z + (model.bulgeAt ? Math.abs((model.bulgeAt(bi.exX, bi.exY, (i ? -1 : 1) * z) || [0, 0, 0])[2]) : 0)) : null;
       chassis.setShock(b.shock, b.uca || 'stock', b.lca || 'stock', (EXHAUSTS[b.exhaust] || EXHAUSTS.stock).tip, b.exhaustExit || 'stock', b.bypassF || 'none', b.bypassR || 'none', b.rearLink || 'leaf',
-        { frontSusp: b.frontSusp || 'ifs', bed: bi, fin: { suspArms: b.suspArms, suspLinks: b.suspLinks, suspAxle: b.suspAxle, suspJoints: b.suspJoints }, exColor: b.exhaustColor || 'stock', exit: exitZ ? { x: bi.exX, y: bi.exY, z: exitZ } : null, trophy: trophyRear(b), resMount: b.resMount || 'tower', bumpStop: bumpStopOf(b), bpF: travelOf(b).front * bumpShare(travelOf(b).front) * INCH, bpR: travelOf(b).rear * bumpShare(travelOf(b).rear) * INCH,
+        { frontSusp: b.frontSusp || 'ifs', xm: xmOf(b), xmDrop: xmDropOf(b), bed: bi, fin: { suspArms: b.suspArms, suspLinks: b.suspLinks, suspAxle: b.suspAxle, suspJoints: b.suspJoints, suspXm: b.suspXm }, exColor: b.exhaustColor || 'stock', exit: exitZ ? { x: bi.exX, y: bi.exY, z: exitZ } : null, trophy: trophyRear(b), resMount: b.resMount || 'tower', bumpStop: bumpStopOf(b), bpF: travelOf(b).front * bumpShare(travelOf(b).front) * INCH, bpR: travelOf(b).rear * bumpShare(travelOf(b).rear) * INCH,
           exitQ: bi && bi.qZ ? { x: bi.qX, y: bi.qY, z: bi.qZ.map((z, i) => z + (model.bulgeAt ? Math.abs((model.bulgeAt(bi.qX, bi.qY, (i ? -1 : 1) * z) || [0, 0, 0])[2]) : 0)) } : null });
     }
     if (model && acc) {
@@ -14065,7 +14142,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
         lightsKey = lk;
         if (lights) { model.holder.remove(lights.group); truck.remove(lights.ground); [lights.group, lights.ground].forEach((gr) => gr.traverse((o) => { if (o.geometry) o.geometry.dispose(); })); }
         const fogSpots = (model.fogSpots || []).map(([x, y, z, r]) => { const o = model.bulgeAt ? model.bulgeAt(x, y, z) : null; return o ? [x + o[0], y + o[1], z + o[2], r] : [x, y, z, r]; }); // (out with a bulged bumper)
-        lights = buildLights(M, base.P, b, bumpers.anchors, { info: model.bedInfo, gBox: model.grilleBox, fogSpots, ownB3: !!((model.zones || {}).brake3 || []).length });
+        lights = buildLights(M, base.P, b, bumpers.anchors, { info: model.bedInfo, roofSag: model.roofSag, gBox: model.grilleBox, fogSpots, ownB3: !!((model.zones || {}).brake3 || []).length });
         lights.group.position.set(-model.holder.position.x, -model.baseY, -model.holder.position.z);
         model.holder.add(lights.group); padLights();
       }
@@ -14775,6 +14852,13 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
       wheelFit = { synthetic: true, R, meshes: [], pts: [['FP', xF, 1], ['FD', xF, -1], ['BP', xR, 1], ['BD', xR, -1]].map(([k, x, s]) => ({ k, x, y: R, z: s * tz, R })) };
     }
     model.wheelFit = wheelFit;
+    // (a tire modelled inside out — the Dacoma's: its volume comes out negative — showed its far sidewall through the near one: turned right way round)
+    if (wheelFit) wheelFit.meshes.forEach((m) => { const mt = Array.isArray(m.material) ? m.material[0] : m.material, g = m.geometry, ix = g.index, p = g.attributes.position, nr = g.attributes.normal; if (!ix || !/tire|tyre|rubber/i.test((mt && mt.name) || '')) return;
+      g.computeBoundingBox(); const o = g.boundingBox.getCenter(new THREE.Vector3()), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(); let vol = 0, agree = 0;
+      for (let i = 0; i < ix.count; i += 3) { A.fromBufferAttribute(p, ix.getX(i)).sub(o); B.fromBufferAttribute(p, ix.getX(i + 1)).sub(o); C.fromBufferAttribute(p, ix.getX(i + 2)).sub(o); N.crossVectors(B, C); vol += A.dot(N); if (nr) { N.crossVectors(B.sub(A), C.sub(A)); agree += N.dot(A.fromBufferAttribute(nr, ix.getX(i))); } }
+      if (vol >= 0) return;
+      for (let i = 0; i < ix.count; i += 3) { const q = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, q); } ix.needsUpdate = true;
+      if (nr && agree > 0) { for (let i = 0; i < nr.count; i++) nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i)); nr.needsUpdate = true; } });
     const xF = wheelFit ? wheelFit.pts.filter((p) => p.k[0] === 'F').reduce((a, p) => a + p.x, 0) / 2 : front - 0.2 * len;
     const xR = wheelFit ? wheelFit.pts.filter((p) => p.k[0] === 'B').reduce((a, p) => a + p.x, 0) / 2 : rear + 0.22 * len;
     const R0 = wheelFit ? wheelFit.R : P0.R0;
@@ -15808,7 +15892,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     const lay = outdoor.layoutId();
     if (lay === 'desert') return { desert: true, H: outdoor.desertHeight, mu: () => 0.72, roll: 0.06, dust: [0.72, 0.6, 0.46], clamp: (d) => { const r = Math.hypot(d.x, d.z); if (r <= 122) return false; d.x *= 122 / r; d.z *= 122 / r; return true; } };
     if (lay === 'lot') return { H: () => 0, mu: (x, z) => (Math.abs(x) < 45 && z > -10 && z < 40 ? 1.0 : 0.78), roll: 0.03, dust: [0.66, 0.56, 0.44], clamp: (d) => { const r = Math.hypot(d.x, d.z); if (r <= 135) return false; d.x *= 135 / r; d.z *= 135 / r; return true; } };
-    if (lay === 'trail') { const B = outdoor.trailBounds; return { H: outdoor.trailHeight, mu: (x, z) => (outdoor.trailPaved(x, z) ? 1.0 : 0.74), loose: (x, z) => !outdoor.trailPaved(x, z), roll: 0.03, dust: [0.6, 0.48, 0.36], clamp: (d) => {
+    if (lay === 'trail') { const B = outdoor.trailBounds; return { H: outdoor.trailDrive, mu: (x, z) => (outdoor.trailPaved(x, z) ? 1.0 : 0.74), loose: (x, z) => !outdoor.trailPaved(x, z), roll: 0.03, dust: [0.6, 0.48, 0.36], clamp: (d) => {
       let hit = false; const lim = (k, lo, hi) => { if (d[k] < lo) { d[k] = lo; hit = true; } if (d[k] > hi) { d[k] = hi; hit = true; } };
       lim('x', B.x0, B.x1); lim('z', B.z0, B.z1); return hit;
     } }; }
@@ -21586,13 +21670,16 @@ function App() {
             <span className="hud text-[15px] font-semibold">Rear Ride Height</span>
             <span className="hud text-[20px] font-bold text-amber-300">+{rearLiftOf(effective).toFixed(2)}"</span>
           </div>
-          <input type="range" min="0" max="6" step="0.25" value={rearLiftOf(applied)} onChange={(e) => applyPatch({ liftR: +e.target.value })} className="hud-range mt-2" />
+          <input type="range" min="0" max="8" step="0.25" value={rearLiftOf(applied)} onChange={(e) => applyPatch({ liftR: +e.target.value })} className="hud-range mt-2" />
           <label className="flex items-center gap-2 mt-1.5 text-[11.5px] text-white/60 cursor-pointer">
             <input type="checkbox" checked={rearAuto} onChange={(e) => applyPatch({ liftR: e.target.checked ? null : rearLiftOf(applied) })} className="accent-amber-400" />Auto (follows the kit & rear springs)
           </label>
           <div className="text-[11px] text-white/45 mt-1">Rake {(rearLiftOf(effective) - effective.lift >= 0 ? 'rear-high' : 'nose-high')} by {Math.abs(rearLiftOf(effective) - effective.lift).toFixed(2)}" vs. the factory stance (front blocks / coilover preload · rear blocks / leaves).</div>
         </div>
       ) },
+      ...(isSAS(applied) ? [] : [{ kind: 'header', label: 'Drop Crossmembers · for lifted trucks' }]),
+      ...(isSAS(applied) ? [] : applied.lift < XM_LIFT ? [{ kind: 'custom', render: () => <div className="text-[11.5px] text-white/55 leading-snug">For trucks lifted {XM_LIFT}" or more in front. Pick a taller lift above and they show up here.</div> }]
+        : Object.entries(CROSSMEMBERS).map(([id, k]) => ({ kind: 'item', icon: 'Wrench', label: k.label, price: k.price, installed: (applied.xmember || 'none') === id, patch: { xmember: id }, desc: k.desc }))),
       { kind: 'header', label: 'Shocks & Coilovers · by body diameter' },
       ...Object.entries(SHOCKS).map(([id, s]) => ({ kind: 'item', icon: 'Gauge', label: `${s.brand} ${s.label}`, price: s.price, installed: applied.shock === id, patch: { shock: id },
         desc: `${s.desc} Body ⌀ ${s.dia.toFixed(2)}" (${Math.round(s.dia * 25.4)} mm) · ${s.res === 'none' ? 'no reservoir' : `${s.res} reservoir`}. Price: front pair (est.).` })),
@@ -21638,11 +21725,12 @@ function App() {
       { kind: 'header', label: 'Rear Suspension' },
       ...Object.entries(REAR_LINKS).map(([id, k]) => ({ kind: 'item', icon: 'Link', label: k.label, price: k.price, installed: (applied.rearLink || 'leaf') === id, patch: { rearLink: id }, desc: `${k.desc} → ${travelOf({ ...applied, rearLink: id }).rear.toFixed(1)}" rear travel.` })),
       ...((applied.rearLink || 'leaf') === 'leaf' ? [{ kind: 'header', label: 'Rear Springs' },
-        ...Object.entries(REAR_SPRINGS).map(([id, r]) => ({ kind: 'item', icon: 'ArrowUpDown', label: r.label, price: r.price, installed: applied.rearSpring === id, patch: { rearSpring: id }, desc: r.desc }))] : []),
+        ...Object.entries(REAR_SPRINGS).map(([id, r]) => ({ kind: 'item', icon: 'ArrowUpDown', label: r.label, price: r.price, installed: applied.rearSpring === id, patch: { rearSpring: id, ...(rearAuto ? {} : { liftR: Math.max(0, Math.min(8, applied.liftR + r.lift - leafLiftOf(applied))) }) },
+          desc: `${r.desc}${r.lift ? ` Lifts the back ${r.lift}" on top of whatever the kit gives it → rear ${(rearAuto ? rearLiftOf({ ...applied, rearSpring: id }) : Math.min(8, applied.liftR + r.lift - leafLiftOf(applied))).toFixed(2)}".` : ''}` }))] : []),
       { kind: 'header', label: 'Rear Bypass Shocks' },
       ...Object.entries(BYPASSES).map(([id, k]) => ({ kind: 'item', icon: 'Gauge', label: k.brand ? `${k.brand} ${k.label}` : k.label, price: Math.round(k.price * 0.9), installed: (applied.bypassR || 'none') === id, patch: { bypassR: id }, desc: k.desc ? `${k.desc} Mounted beside the rear shocks.` : 'Rear shocks only.' })),
       { kind: 'header', label: 'Suspension Colors' },
-      { kind: 'custom', render: () => <SuspFinishRows applied={applied} applyPatch={applyPatch} setPreview={setPreview} /> },
+      { kind: 'custom', render: () => <SuspFinishRows applied={applied} applyPatch={applyPatch} setPreview={setPreview} parts={xmOf(applied) !== 'none' ? [...SUSP_PARTS, ['suspXm', 'Drop crossmembers', 'The crossmembers, their brackets & skid plate.']] : SUSP_PARTS} /> },
       { kind: 'header', label: 'Rear Differential' },
       ...Object.entries(DIFFS).map(([id, df]) => ({ kind: 'item', icon: 'Cog', label: df.label, price: df.price, installed: (applied.diff || 'open') === id, patch: { diff: id }, desc: `${df.desc} (Felt in Drive: watch the inside rear tire when one wheel unloads.)` })),
       { kind: 'header', label: 'Axle Gearing & Transfer Case' },

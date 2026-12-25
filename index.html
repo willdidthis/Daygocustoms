@@ -27,7 +27,9 @@
 <!-- Support the creator: fill in whichever ones you use, leave the rest empty — only filled ones show.
      venmo: your Venmo username, without the @        cashapp: your $cashtag, without the $
      paypal: your PayPal.me name (paypal.me/NAME)      kofi / buymeacoffee: your page name on Ko-fi / Buy Me a Coffee
-     zelle: the email or US phone number you use with Zelle (Zelle has no pay links: it's shown with a copy button) -->
+     zelle: the email or US phone number you use with Zelle (Zelle has no pay links: it's shown with a copy button)
+     READ FIRST: the Dexus model's license (Ddiaz Design, CC BY-NC-SA) is for non-commercial use only. Before you turn on tips, ads
+     or anything paid, get a written OK from Ddiaz Design, or take the Dexus out of the game and off this page (the Backroads picture) -->
 <script>window.SITE_SUPPORT = { venmo: '', cashapp: '', paypal: '', kofi: '', buymeacoffee: '', zelle: '' };</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -104,7 +106,10 @@
   /* the maps, one long drive. The pictures have no sky of their own: the page is their sky, whatever the hour, and their ground fades out into it */
   .drive { margin-top: clamp(56px, 8vw, 110px); overflow-x: auto; overflow-y: hidden; display: flex; padding-inline: 4vw; cursor: grab; scrollbar-width: none; overscroll-behavior-x: contain; } .drive::-webkit-scrollbar { display: none; } .drive.held { cursor: grabbing; user-select: none; }
   .drive figure { flex: 0 0 min(980px, 84vw); } .drive figure + figure { margin-left: calc(min(980px, 84vw) * -.23); }
-  .drive img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; filter: var(--photo); transition: filter .9s; -webkit-user-drag: none;
+  .drive img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; filter: var(--photo); transition: filter .9s; -webkit-user-drag: none; }
+  /* (after dark every truck puts its lights on, one after the other down the strip) */
+  .drive .lit { position: absolute; inset: 0; height: 100%; filter: none; opacity: 0; transition: opacity .35s; pointer-events: none; } :root[data-light="night"] .drive .lit { opacity: 1; transition: opacity .7s calc(.25s + var(--n, 0) * .16s); }
+  .shot { position: relative; --n: 0;
     --side: linear-gradient(90deg, transparent, rgb(0 0 0 / .1) 5%, rgb(0 0 0 / .5) 13%, rgb(0 0 0 / .9) 21%, #000 26%, #000 74%, rgb(0 0 0 / .9) 79%, rgb(0 0 0 / .5) 87%, rgb(0 0 0 / .1) 95%, transparent 99%); --down: linear-gradient(transparent, #000 16%, #000 76%, rgb(0 0 0 / .86) 81%, rgb(0 0 0 / .5) 88%, rgb(0 0 0 / .14) 95%, transparent 99%); clip-path: inset(0 2px);
     -webkit-mask: var(--side), var(--down); -webkit-mask-composite: source-in; mask: var(--side) intersect, var(--down); }
   .drive figcaption { margin: -14px 0 0 27%; font-weight: 500; }
@@ -195,19 +200,19 @@
       <h2 id="daygo-h">Daygo Customs</h2>
       <div class="say">
         <p class="lead">Pick a truck, build it the way you'd build the real one, then go beat on it. Lifts, long travel, wheels, lights, paint and interior all change how it looks and how it drives.</p>
-        <p class="soft">There are sand dunes, backroads, a drift park, pre-runner tracks and a mountain with a sign at the top if you make it. Bring friends if you want company.</p>
+        <p class="soft">There are sand dunes, backroads, a drift park, a snowed-in lot to slide around, pre-runner tracks and a mountain with a sign at the top if you make it. Bring friends if you want company.</p>
         <p><a class="go" id="play" href="daygo.html">Play Daygo Customs <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg></a></p>
         <p class="soft">Free, and it runs in your browser. Keyboard, controller or phone.</p>
       </div>
     </div>
   </div>
   <div class="drive" id="drive" tabindex="0" role="group" aria-label="Places to drive, scrolls sideways">
-    <figure><img src="site/drive-backroads.webp" alt="A blue sports sedan at speed through a bend in a forest road, the trees a blur" loading="lazy" draggable="false" /><figcaption>Backroads</figcaption></figure>
-    <figure><img src="site/drive-forest.webp" alt="A green pre-runner truck leaning into a banked dirt turn between pines" loading="lazy" draggable="false" /><figcaption>Forest pre-runner track</figcaption></figure>
-    <figure><img src="site/drive-desert.webp" alt="A white pre-runner truck in the air over a desert tabletop jump, wheels hanging" loading="lazy" draggable="false" /><figcaption>Desert pre-runner track</figcaption></figure>
-    <figure><img src="site/drive-dunes.webp" alt="A sand rail leaping off a rippled dune" loading="lazy" draggable="false" /><figcaption>Sand dunes</figcaption></figure>
-    <figure><img src="site/drive-snow.webp" alt="A lifted black truck throwing snow on a trail between fir trees" loading="lazy" draggable="false" /><figcaption>Snow and ice</figcaption></figure>
-    <figure><img src="site/drive-summit.webp" alt="The white pre-runner parked at a mountain summit beside a sign that says You made it" loading="lazy" draggable="false" /><figcaption>The summit</figcaption></figure>
+    <figure><div class="shot"><img src="site/drive-backroads.webp" alt="A blue sports sedan at speed through a bend in a forest road, the trees a blur" loading="lazy" draggable="false" /><img class="lit" src="site/lights-backroads.webp" alt="" loading="lazy" draggable="false" /></div><figcaption>Backroads</figcaption></figure>
+    <figure><div class="shot" style="--n:1"><img src="site/drive-forest.webp" alt="A green pre-runner truck leaning into a banked dirt turn between pines" loading="lazy" draggable="false" /><img class="lit" src="site/lights-forest.webp" alt="" loading="lazy" draggable="false" /></div><figcaption>Forest</figcaption></figure>
+    <figure><div class="shot" style="--n:2"><img src="site/drive-desert.webp" alt="A white pre-runner truck in the air over a desert jump, nose tipped down toward the landing" loading="lazy" draggable="false" /><img class="lit" src="site/lights-desert.webp" alt="" loading="lazy" draggable="false" /></div><figcaption>Desert</figcaption></figure>
+    <figure><div class="shot" style="--n:3"><img src="site/drive-dunes.webp" alt="A driver in a race helmet jumping a low red sand rail off a rippled dune" loading="lazy" draggable="false" /><img class="lit" src="site/lights-dunes.webp" alt="" loading="lazy" draggable="false" /></div><figcaption>Sand dunes</figcaption></figure>
+    <figure><div class="shot" style="--n:4"><img src="site/drive-snow.webp" alt="A lifted black truck drifting across a snowy lot, front wheels turned into the slide, snow blasting off the back and deep ruts behind it" loading="lazy" draggable="false" /><img class="lit" src="site/lights-snow.webp" alt="" loading="lazy" draggable="false" /></div><figcaption>Snow and ice</figcaption></figure>
+    <figure><div class="shot" style="--n:5"><img src="site/drive-summit.webp" alt="A lifted black truck with a closed black topper, one front tire up on a boulder and its suspension flexed out, beside a summit sign that says You made it" loading="lazy" draggable="false" /><img class="lit" src="site/lights-summit.webp" alt="" loading="lazy" draggable="false" /></div><figcaption>The summit</figcaption></figure>
   </div>
 </section>
 
@@ -216,9 +221,9 @@
   <div class="wrap cols">
     <div class="say">
       <h2 id="made-h">How it's made</h2>
-      <p class="lead">This website and Daygo Customs were built using Claude, with a person checking every inch of it.</p>
+      <p class="lead">I believe in being honest about how things are made, so here it is: this website and Daygo Customs are built with Claude, and a whole lot of human input.</p>
       <p>Claude writes most of the code. I decide what gets made, drive every version, and send it back until it feels right. That last part is most of the work.</p>
-      <p>So far that adds up to about 22,000 lines of code, 17 maps and 15 vehicles. None of it went in on the first try.</p>
+      <p>So far that adds up to more than 23,000 lines of code, 18 maps and 15 vehicles. None of it went in on the first try.</p>
     </div>
     <div class="notes">
       <div><h3>Maps take patience</h3><p>There's always another bug to fix and another idea to work in. Every map gets shaped over and over until it flows together, without giving up any of the quality or the graphics.</p></div>
@@ -263,7 +268,7 @@
 
 <footer>
   <div class="wrap">
-    <p>Mountain photos by <a href="https://unsplash.com/photos/dR_q93lfaTw">Jeremy Bishop</a>, <a href="https://unsplash.com/photos/vddccTqwal8">Sam Sommer</a> and <a href="https://unsplash.com/photos/g30P1zcOzXo">Daniel Leone</a> on Unsplash. The trucks are pictures from the game. Dundra adapted from a <a href="https://sketchfab.com/3d-models/toyota-tundra-fd042a7c50cc4efb8a83f44a09f08ca6">model by Jean-llace cars</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Dexus ISD adapted from a <a href="https://sketchfab.com/3d-models/2013-lexus-is-f-9da178e523944b37bf70e2594e430c6d">model by Ddiaz Design</a>, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</p>
+    <p>Mountain photos by <a href="https://unsplash.com/photos/dR_q93lfaTw">Jeremy Bishop</a>, <a href="https://unsplash.com/photos/vddccTqwal8">Sam Sommer</a> and <a href="https://unsplash.com/photos/g30P1zcOzXo">Daniel Leone</a>, clouds by <a href="https://unsplash.com/photos/NxvEswaIKJc">Andreas Felske</a>, all on Unsplash. The trucks are pictures from the game. Dundra adapted from a <a href="https://sketchfab.com/3d-models/toyota-tundra-fd042a7c50cc4efb8a83f44a09f08ca6">model by Jean-llace cars</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Dexus ISD adapted from a <a href="https://sketchfab.com/3d-models/2013-lexus-is-f-9da178e523944b37bf70e2594e430c6d">model by Ddiaz Design</a>, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>: badges removed, wheels, tires, lights and interior changed. Pictures of it here are shared under that same license.</p>
     <p>willdidthis.com</p>
   </div>
 </footer>
@@ -322,15 +327,16 @@
   var scene = $('top'), cv = $('view'), gl = null, U = {}, tex = {}, ready = false, G = {}, mouse = [0, 0], drift = [0, 0], build = 'lifted', hop = 0, lampHint = 0, lamp = 0, mistDirty = 1;
   var HERO = 'https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?q=78&auto=format&w=';
   // how each truck's picture is cut: where the ground is and how tall a metre is (both as a share of its height), its shape, and how bright it's drawn
-  var OLD = { ground: .8111, perM: .3175, ar: 1400 / 680, lit: 1.02 }, CUT = { stock: OLD, rail: OLD, lifted: { ground: .793, perM: .217, ar: 1.7323, lit: 1.04 }, prerunner: { ground: .793, perM: .217, ar: 1.7323, lit: .97 } };
-  // the pre-runner's drop: the game's own suspension, recorded. FALL is the body's height over where it comes to rest (m), 60 a second; AT is the height in each of the 23 pictures on the sheet (6 across, 4 down), BOX where they sit in the truck's picture
+  var OLD = { ground: .8111, perM: .3175, ar: 1400 / 680, lit: 1.02 }, CUT = { stock: OLD, rail: { ground: .793, perM: .217, ar: 1.7323, lit: 1.04 }, lifted: { ground: .793, perM: .217, ar: 1.7323, lit: 1.04 }, prerunner: { ground: .793, perM: .217, ar: 1.7323, lit: .97 } };
+  // the pre-runner's drop: the game's own suspension, recorded. FALL is the body's height over where it comes to rest (m), 60 a second; AT is the height in each of the 12 pictures on the sheet (4 across, 3 down), BOX where they sit in the truck's picture.
+  // Between two of them the body slides from one height to the next while the tires stay put, and on the way back up the sheet melts into the big still picture, which does the last of the settling itself: there's no moment where one is swapped for the other
   var FALL = [.7779,.7758,.77,.7606,.7475,.7308,.7104,.6863,.6586,.6272,.5921,.5534,.511,.465,.4153,.362,.305,.2444,.1816,.1185,.0585,.0042,-.0445,-.0878,-.1259,-.1588,-.1871,-.2114,-.2323,-.2474,-.2559,-.2587,-.2568,-.2512,-.2429,-.2326,-.2211,-.2085,-.1946,-.1795,-.1637,-.1478,-.132,-.1168,-.1023,-.0885,-.0756,-.0635,-.0523,-.042,-.0326,-.0241,-.0165,-.0097,-.0038,.0014,.0058,.0094,.0124,.0148,.0166,.018,.0189,.0195,.0198,.0199,.0197,.0194,.0189,.0183,.0176,.0168,.016,.0151,.0141,.0132,.0122,.0113,.0103,.0094,.0085,.0077,.0068,.006,.0053,.0046,.0039,.0033,.0027,.0022,.0017,.0012,.0008,.0005,.0002,0];
-  var AT = [.1816,.1185,.0585,.0042,-.0038,-.0241,-.042,-.0523,-.0635,-.0756,-.0885,-.1023,-.1168,-.132,-.1478,-.1637,-.1795,-.1946,-.2085,-.2211,-.2326,-.2429,-.2559], BOX = [.1936, .0898, .6145, .7638];
+  var AT = [.1816,.1185,.0585,.0042,-.0445,-.0878,-.1259,-.1588,-.1871,-.2114,-.2323,-.2559], BOX = [.19394, .09034, .61455, .76471], LOW = 31, SETTLED = 80;
   var VS = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }';
   var FS = [
     'precision highp float;',
-    'uniform vec2 R; uniform float D, night, glow, line, moon, sr, ray, lamp, time, wide; uniform sampler2D tP, tM, tN, tT, tL, tC;',
-    'uniform vec2 X, S, lod; uniform vec3 Y, OX, cT, cM, cH, cS, mul, hz, cN, Fs, tr3; uniform vec4 N, K, J, Q, F; uniform float dust, lifted;',
+    'uniform vec2 R; uniform float D, night, glow, line, moon, sr, ray, lamp, time, wide; uniform sampler2D tP, tM, tN, tT, tL, tC, tS, tR, tF;',
+    'uniform vec2 X, S; uniform vec3 air; uniform vec3 Y, OX, cT, cM, cH, cS, mul, hz, cN, Fs, tr3, lod, bob; uniform vec4 N, K, J, Q, F; uniform float dust, lifted, film, lift;',
     'float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
     'float lum(vec3 c){ return dot(c, vec3(.3, .59, .11)); }',
     'float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }',
@@ -340,33 +346,51 @@
     'float edge(float m){ return smoothstep(.3, .7, m); }',
     'vec3 scr(vec3 a, vec3 b){ return 1. - (1. - min(a, 1.)) * (1. - clamp(b, 0., 1.)); }',
     'float name(vec2 p){ vec2 q = (p - N.xy) / N.zw; return q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1. ? 0. : texture2D(tN, q).a; }',
-    'float ridge(vec2 p){ return edge(texture2D(tM, uvOf(p, OX.x, Y.x)).r); }',
+    'float ridge(vec2 p){ return edge(LOD(tM, uvOf(p, OX.x, Y.x), 0.).r); }',
+    // a cloud's colour: its own light and shade, in this sky's colours, bright along the edge that faces the sun
+    'vec3 cloud(float l, float rim, float r){ vec3 lo = mix(mix(cT, cM, .6), cH, .35) * .86, hi = mix(mix(cS, vec3(1.), .45 * (1. - glow)), cH * 1.6, night * .85); return mix(lo, hi, smoothstep(.42, 1.02, l)) * .985 + cS * (rim * .5 * (.2 + glow) + exp(-r * 4.5) * (.06 + .24 * glow) * ray) * (1. - night * .75); }',
+    // the shadows of the clouds, going over the land
+    'float shade(vec2 p){ return 1. - .3 * air.y * (1. - night) * smoothstep(.3, .85, LOD(tC, vec2(fract(p.x / (X.y * 1.15) - time * .0042 + .1), .1 + .5 * clamp((p.y - Y.x) / (X.y * .62), 0., 1.)), 4.6).g); }',
     'void main(){',
     '  vec2 p = vec2(gl_FragCoord.x, R.y * D - gl_FragCoord.y) / D; float hy = R.y * .62, t = p.y / hy;',
+    // (what's behind the ground, or behind the mountain, isn't worked out at all)
+    '  float lnd = max(edge(LOD(tM, uvOf(p, OX.z, Y.z), 0.).b), edge(LOD(tM, uvOf(p, OX.y, Y.y), 0.).g)); vec2 u = uvOf(p, OX.x, Y.x); float mk = lnd < .999 ? edge(LOD(tM, u, 0.).r) : 0.; bool sky = max(lnd, mk) < .999;',
     '  vec3 sk = mix(cT, cM, smoothstep(0., .62, t)); sk = mix(sk, cH, smoothstep(.38, 1.02, t));',
     '  vec2 d = p - S; float r = length(d) / R.y; vec3 c = scr(sk, cS * (exp(-r * r * 30.) * .34 + exp(-r * 5.) * .26) * mix(1., .35, moon) * ray) + cS * (exp(-r * 4.6) * .3 + exp(-r * r * 90.) * .5) * glow * ray;',
-    '  if (night > .01) { vec2 g = p / 3.2, id = floor(g); float h = hash(id); if (h > .9925) { float tw = .65 + .35 * sin(time * (1. + h * 3.) + h * 400.); vec2 q = fract(g) - .5; c += vec3(.85, .9, 1.) * smoothstep(.42, .0, length(q)) * tw * night * (h - .9925) * 133. * smoothstep(1., .35, t) * .85; } }',
-    // the photo's own clouds, lit by this sun
-    '  vec2 m = uvOf(p, OX.x * .8, Y.x); float cl = 0.; if (m.y > .0 && m.y < .5) { vec3 q = texture2D(tC, vec2(m.x, m.y * 2.)).rgb; cl = (1. - smoothstep(.03, .165, q.b - q.r)) * smoothstep(.01, .1, m.y); vec3 cc = mix(cM, cH, .55) * .62 + cS * .42; c = mix(c, cc * (lum(q) * 1.12), cl * mix(.8, .3, night)); }',
+    '  if (sky && night > .01) { vec2 g = p / 3.2, id = floor(g); float h = hash(id); if (h > .9925) { float tw = .65 + .35 * sin(time * (1. + h * 3.) + h * 400.); vec2 q = fract(g) - .5; c += vec3(.85, .9, 1.) * smoothstep(.42, .0, length(q)) * tw * night * (h - .9925) * 133. * smoothstep(1., .35, t) * .85; } }',
+    '  if (sky && night > .5) { float sn = floor(time / 13.), sf = fract(time / 13.) * 13.; vec2 s0 = vec2(R.x * (.15 + .7 * hash(vec2(sn, 2.))), R.y * (.05 + .14 * hash(vec2(sn, 5.)))), sd = normalize(vec2(hash(vec2(sn, 9.)) > .5 ? 1. : -1., .34)), q = p - s0; float al = dot(q, sd), ac = abs(q.x * sd.y - q.y * sd.x), hd = sf * R.y * .95; if (sf < .75) c += vec3(.9, .95, 1.) * smoothstep(1.5, .3, ac) * smoothstep(hd - R.y * .2, hd, al) * step(al, hd) * sin(sf / .75 * 3.14) * .8; }',
+    // the clouds, cut out of a photo of their own: a few up high, and rows of them going away to the horizon
+    '  float cl = 0.; vec2 sdn = -d / max(1., length(d)); if (sky && air.y > 0.) {',
+    '    vec2 q = vec2((p.x - X.x - OX.x * .4) / (X.y * .8) + time * .0011, 1. - (Y.x + X.y * .335 - p.y) / (X.y * .686)); if (q.y > .625 && q.y < 1.) { vec2 k = LOD(tC, vec2(fract(q.x), q.y), 0.).rg; float a = k.y * smoothstep(.625, .66, q.y) * smoothstep(1., .95, q.y); vec2 q2 = q + sdn * .006; float rim = clamp(k.y - LOD(tC, vec2(fract(q2.x), min(q2.y, .995)), 1.).g, 0., 1.); cl = a * air.y; c = mix(c, mix(cloud(k.x / max(k.y, .04), rim, r), mix(cM, cH, .8), .12 + .5 * smoothstep(.78, 1., q.y)), cl * mix(.96, .7, night)); }',
+    '    q = vec2((p.x - X.x - OX.x * .25) / (X.y * .36) + time * .0034 + .3, (p.y - Y.x + X.y * .135) / (X.y * .3085)); float ci = floor(q.x), ch = hash(vec2(ci + 11., 3.7)); q = vec2(fract(q.x), q.y + (ch - .72) * .62); if (ch > .42 && q.y > .06 && q.y < .655) { float fl = fract(ch * 17.) > .5 ? -1. : 1.; q.x = .1 + .99 * (fl < 0. ? 1. - q.x : q.x); vec2 k = LOD(tC, vec2(fract(q.x), q.y), 0.).rg; float a = k.y * smoothstep(.1, .14, q.x) * smoothstep(1.09, 1.03, q.x) * smoothstep(.655, .63, q.y); q += sdn * vec2(fl, 1.) * .012; float rim = clamp(k.y - LOD(tC, vec2(fract(q.x), q.y), 1.5).g, 0., 1.); c = mix(c, cloud(k.x / max(k.y, .04), rim, r), a * air.y * mix(.9, .6, night)); cl = max(cl, a * .6 * air.y); } }',
     // sun, or the moon
-    '  float disc = smoothstep(sr + 1., sr - 1., length(d)); vec3 body = moon > .5 ? vec3(.95, .95, .92) * (1. - .2 * exp(-dot(d / sr - vec2(-.3, -.25), d / sr - vec2(-.3, -.25)) * 7.) - .16 * exp(-dot(d / sr - vec2(.28, .1), d / sr - vec2(.28, .1)) * 12.) - .13 * exp(-dot(d / sr - vec2(-.1, .45), d / sr - vec2(-.1, .45)) * 14.)) : mix(cS * vec3(1.15, 1.2, 1.1), vec3(1.), .6); c = mix(c, moon > .5 ? body : max(body, c), disc * (1. - cl * .2));',
+    '  float disc = smoothstep(sr + 1., sr - 1., length(d)); vec3 body = moon > .5 ? vec3(.95, .95, .92) * (1. - .2 * exp(-dot(d / sr - vec2(-.3, -.25), d / sr - vec2(-.3, -.25)) * 7.) - .16 * exp(-dot(d / sr - vec2(.28, .1), d / sr - vec2(.28, .1)) * 12.) - .13 * exp(-dot(d / sr - vec2(-.1, .45), d / sr - vec2(-.1, .45)) * 14.)) : mix(cS * vec3(1.15, 1.2, 1.1), vec3(1.), .6); c = mix(c, moon > .5 ? body : max(body, c), disc * (1. - cl * .55));',
+    // a far snowy range behind it all, a long way off
+    '  vec2 fu = vec2((p.x - X.x - OX.x * .55) / (X.y * 1.04) + .02, (p.y - Y.x - X.y * .155) / (X.y * .234)); if (sky && air.x > 0. && fu.x > 0. && fu.x < 1. && fu.y > 0. && fu.y < 1.) { vec4 q = texture2D(tR, fu) * air.x; vec3 fc = q.rgb * mul * (1. + glow * cS * .5 * smoothstep(.7, .1, fu.y)); c = c * (1. - q.a) + mix(fc, mix(hz, cH, .45) * q.a, .3 + .5 * smoothstep(.3, .95, fu.y)); }',
     // the name, far off: hazier toward its foot, clouds drifting across it
-    '  float n = name(p); if (n > .002) { float dn = clamp((p.y - N.y) / N.w, 0., 1.); vec3 nc = mix(cN, mix(sk, hz, .5), smoothstep(.35, 1.02, dn) * .72 + .06); nc += cS * exp(-r * 6.5) * .5 * (1. - moon * .7); nc = mix(nc, c, cl * .55 * smoothstep(.3, .9, dn)); c = mix(c, nc, n); }',
+    '  float n = sky ? name(p) : 0.; if (n > .002) { float dn = clamp((p.y - N.y) / N.w, 0., 1.); vec3 nc = mix(cN, mix(sk, hz, .5), smoothstep(.35, 1.02, dn) * .72 + .06); nc += cS * exp(-r * 6.5) * .5 * (1. - moon * .7); nc = mix(nc, c, cl * .55 * smoothstep(.3, .9, dn)); c = mix(c, nc, n); }',
     // light coming past the letters and the ridge
-    '  float acc = 0.; const int ST = @STEPS@; float jt = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec2 st = -d / float(ST) * .92; for (int i = 0; i < ST; i++) { vec2 q = p + st * (float(i) + jt); acc += (1. - name(q)) * (1. - ridge(q)); } acc /= float(ST);',
+    '  float acc = 0.; const int ST = @STEPS@; float jt = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec2 st = -d / float(ST) * .92; if (lnd < .999 && ray > .001) for (int i = 0; i < ST; i++) { vec2 q = p + st * (float(i) + jt); acc += (1. - name(q)) * (1. - ridge(q)); } acc /= float(ST);',
     '  float sh = pow(acc, 1.6) * exp(-r * 2.6) * ray;',
     '  c = scr(c, cS * sh * .42 * mix(1., .35, moon));',
     // the mountain: the last (or first) light catches the snow from the top down
-    '  vec2 u = uvOf(p, OX.x, Y.x); float mk = edge(texture2D(tM, u).r); if (mk > .001) { vec3 q = photo(u, .85); float l = lum(q); vec3 g = q * mul; g = mix(g, scr(g, smoothstep(.12, .75, l) * cS * .62), glow * smoothstep(line + .06, line - .08, u.y));',
-    '    vec2 dir = -d / max(1., length(d)); float rim = 1. - ridge(p + dir * 3.5); g += cS * rim * exp(-r * 4.5) * .75 * ray; g = mix(g, hz, .1 + .16 * smoothstep(.3, .62, u.y)); g += cS * sh * .16; c = mix(c, g, mk); }',
-    '  vec2 v = uvOf(p, OX.y, Y.y); float hk = edge(texture2D(tM, v).g); if (hk > .001) { vec3 g = photo(v, 1.) * mul; g = mix(g, hz, .05); c = mix(c, g, hk); }',
+    // (snow blowing off the top)
+    '  float cs = shade(p); if (sky && u.y > .1 && u.y < .33 && u.x > .3 && u.x < .84) { float sp = 0.; for (int i = 1; i < 7; i++) sp += LOD(tM, uvOf(p + vec2(-.0074, .0031) * X.y * float(i), OX.x, Y.x), 3.2 + float(i) * .3).r * (1. - float(i) * .14) * .9; vec2 w0 = vec2(p.x - time * 46., p.y + p.x * .36) / X.y; sp *= vn(w0 * vec2(26., 120.)) * .65 + vn(w0 * vec2(70., 260.)) * .35; c = mix(c, mix(vec3(1.), cS, .4) * min(vec3(1.05), mul + .08), clamp((sp - .55) * .62, 0., .6) * smoothstep(.33, .2, u.y) * smoothstep(.3, .4, u.x) * smoothstep(.84, .7, u.x)); }',
+    // (the side facing the sun is lit, the other falls into shade: which way each bit of rock faces is read off the photo and off which side of the top it's on)
+    '  if (mk > .001) { vec3 q = photo(u, .72); float l = lum(q); vec2 rd = sdn * vec2(.0016, .0024); float rel = lum(LOD(tP, u - rd, max(0., lod.x + 1.6)).rgb) - lum(LOD(tP, u + rd, max(0., lod.x + 1.6)).rgb), side = clamp((u.x - .515 - (u.y - .16) * .12) * 5. + (l - .45) * .5, -1., 1.) * clamp((S.x - X.x - .515 * X.y) / (X.y * .3), -1., 1.); float day = 1. - night * .6; vec3 g = q * mul * (1.16 + clamp(rel * 1.3, -.2, .2) * day) * mix(vec3(1.), side > 0. ? 1. + .26 * cS : vec3(.62, .68, .8), abs(side) * .8 * day * (1. - .4 * smoothstep(.5, 1., ray))) * cs; g = mix(g, scr(g, smoothstep(.1, .68, l) * cS * vec3(.8, .66, .56) * (1. + .25 * side)), glow * smoothstep(line + .06, line - .08, u.y));',
+    '    vec2 dir = -d / max(1., length(d)); float rim = 1. - ridge(p + dir * 3.5); g += cS * rim * exp(-r * 4.5) * .75 * ray; g = mix(g, hz, .06 + .16 * smoothstep(.3, .62, u.y)); g += cS * sh * .16; c = mix(c, g, mk); }',
+    // mist lying along its foot
+    '  if (mk > .001 && u.y > .5) { float mi = exp(-pow((u.y - .605) / .05, 2.)) * smoothstep(.22, .8, vn(vec2(p.x / X.y * 7. - time * .012, p.y / X.y * 34. + time * .02)) * .6 + vn(vec2(p.x / X.y * 19. - time * .03, p.y / X.y * 80.)) * .4) * smoothstep(.0, .3, mk); c = mix(c, mix(hz, cH, .35), mi * (.34 + .3 * glow)); }',
+    '  vec2 v = uvOf(p, OX.y, Y.y); float hk = edge(LOD(tM, v, 0.).g); if (hk > .001) { vec3 g = photo(v, 1.1) * mul * mix(1., cs, .8); g = mix(g, hz, .05); c = mix(c, g, hk); }',
     // the field, the truck in it, and the brush in front of the truck
-    '  vec2 w = uvOf(p, OX.z, Y.z); float fk = edge(texture2D(tM, w).b); float a = 1.; if (fk > .001) { vec3 q = photo(w, 1.15), g = q * mul * vec3(1.03, 1., .96);',
+    // (the wind goes over the brush in gusts)
+    '  vec2 w = uvOf(p, OX.z, Y.z); float fk = edge(LOD(tM, w, 0.).b), nr = clamp((w.y - .7) / .2, 0., 1.), gu = vn(vec2(p.x / X.y * 6. - time * .5, p.y / X.y * 22. + time * .06)); gu *= gu; w.x += (sin(time * 3.3 + p.x * .05 + p.y * .11) + .6 * sin(time * 5.1 + p.x * .13)) * gu * nr * 1.5 / X.y; float a = 1.; vec2 wf = vec2(w.x, (w.y - .69) / .295); vec3 fq = vec3(0.); if (fk > .001) { vec3 q = air.z < 1. ? photo(w, 1.05) : vec3(0.); if (air.z > 0. && wf.y < 1.) { fq = LOD(tF, wf, max(0., lod.x + lift - .55)).rgb; fq = max(fq + (fq - LOD(tF, wf, lod.x + lift + 1.3).rgb) * .45, 0.); fq = mix(vec3(lum(fq)), fq, .86); q = mix(q, fq, air.z); } vec3 g = q * mul * vec3(1.03, 1., .96) * cs * (.95 + .16 * gu); g += q * cS * glow * .22 * smoothstep(.3, .75, lum(q));',
     // (J: where the truck stands, how many pixels a metre is there, and how high it is off the ground)
     '    vec2 e = (p - J.xy - vec2(0., .107) * J.z) / (vec2(2.594, .315) * J.z * (1. + J.w * .3)); g *= 1. - .62 * (1. - .6 * min(1., J.w * 1.6)) * exp(-dot(e, e) * 1.3);',
-    '    vec2 e2 = (p - J.xy - vec2(-2.983, .374) * J.z) / (vec2(2.205, .504) * J.z); g += q * vec3(1., .93, .78) * lamp * 1.5 * exp(-dot(e2, e2)); c = mix(c, g, fk); }',
-    '  vec2 k = (p - K.xy) / K.zw, kq = (k - Q.xy) / Q.zw; if (kq.x > 0. && kq.x < 1. && kq.y > 0. && kq.y < 1.) { vec4 tr = mix(LOD(tT, F.xy + kq * Fs.xy, lod.y), LOD(tT, F.zw + kq * Fs.xy, lod.y), Fs.z) * tr3.y; vec3 tc = tr.rgb * mix(mul, vec3(lum(mul)), .35) * tr3.x; float br = 0., h = (J.y - p.y) / J.z + lifted * .4 * smoothstep(1.05, .75, abs((p.x - J.x) / J.z + .38)); float dk = lum(tr.rgb), sa = max(tr.r, max(tr.g, tr.b)) - min(tr.r, min(tr.g, tr.b)); tc *= 1. - lifted * .5 * smoothstep(.45, 1., lum(mul)) * (1. - smoothstep(.3, .66, dk)) * (1. - smoothstep(.07, .2, sa)); if (h < .35) { vec3 q = LOD(tP, w, lod.x).rgb; br = smoothstep(.2, .42, q.r - q.b + q.r * .25) * smoothstep(.24, .035, h); } c = mix(c, c * (1. - tr.a) + tc, 1. - br * fk); }',
-    '  if (k.x > 0. && k.x < 1. && k.y > 0. && k.y < 1.) c += texture2D(tL, k).rgb * lamp * tr3.z * .8;',
+    '    vec2 e2 = (p - J.xy - vec2(-2.983, .374) * J.z) / (vec2(2.205, .504) * J.z); g += q * vec3(1., .93, .78) * lamp * tr3.z * 1.5 * exp(-dot(e2, e2)); c = mix(c, g, fk); }',
+    // (bob: how far the body is above where each picture has it, for the two off the sheet and the still one · film: how much of the sheet is left)
+    '  vec2 k = (p - K.xy) / K.zw, kb = k + vec2(0., bob.z * .217 * smoothstep(.1, .6, (.793 - k.y) / .217)); if (k.x > 0. && k.x < 1. && k.y > 0. && k.y < 1.) { vec4 tr = film < 1. ? LOD(tT, kb, lod.y) : vec4(0.); if (film > 0.) { float bw = .217 * smoothstep(.1, .6, (.793 - k.y) / .217); vec4 fr = vec4(0.); vec2 q0 = (k + vec2(0., bob.x * bw) - Q.xy) / Q.zw, q1 = (k + vec2(0., bob.y * bw) - Q.xy) / Q.zw; vec2 lo = vec2(.002), hi = vec2(.998); if (q0 == clamp(q0, lo, hi)) fr += LOD(tS, F.xy + q0 * Fs.xy, lod.z) * (1. - Fs.z); if (q1 == clamp(q1, lo, hi)) fr += LOD(tS, F.zw + q1 * Fs.xy, lod.z) * Fs.z; tr = mix(tr, fr, film); } tr *= tr3.y; vec3 tc = tr.rgb * mix(mul, vec3(lum(mul)), .35) * tr3.x; float br = 0., h = (J.y - p.y) / J.z + lifted * .4 * smoothstep(1.05, .75, abs((p.x - J.x) / J.z + .38)); float dk = lum(tr.rgb), sa = max(tr.r, max(tr.g, tr.b)) - min(tr.r, min(tr.g, tr.b)); tc *= 1. - lifted * .5 * smoothstep(.45, 1., lum(mul)) * (1. - smoothstep(.3, .66, dk)) * (1. - smoothstep(.07, .2, sa)); if (h < .35) { vec3 q = air.z > .5 ? fq : LOD(tP, w, lod.x).rgb; br = smoothstep(.2, .42, q.r - q.b + q.r * .25) * smoothstep(.24, .035, h); } c = mix(c, c * (1. - tr.a) + tc, 1. - br * fk); }',
+    '  if (k.x > 0. && k.x < 1. && k.y > 0. && k.y < 1.) c += texture2D(tL, kb).rgb * lamp * tr3.z * .8;',
     // the dust it kicks up when it lands: low, and gone in a moment
     '  if (dust > 0.) { vec2 q = (p - J.xy) / J.z; float R1 = .35 + 1.5 * sqrt(dust), n1 = vn(q * vec2(2.2, 4.) + vec2(0., dust * 2.4)) * .65 + vn(q * vec2(5., 8.) + vec2(7., dust * 4.)) * .35, up = q.y - .1 + .22 * R1, y1 = up / (.3 * R1); float d1 = (exp(-pow((q.x + 1.5 + .5 * dust) / R1, 2.)) + exp(-pow((q.x - 1.35 - .5 * dust) / R1, 2.))) * exp(-y1 * y1); c = mix(c, vec3(.8, .71, .58) * mul, clamp(d1 * smoothstep(.2, .8, n1) * .8 * pow(1. - dust, 1.4) * smoothstep(0., .06, dust), 0., 1.) * step(.001, fk + a)); }',
     '  a = 1. - smoothstep(.914, .96, w.y + (texture2D(tP, w).g - .5) * .05);',
@@ -388,15 +412,29 @@
     G.name = [0, G.tall ? G.peak + fs * .16 - hgt : G.peak + cap * .36 - hgt, G.w, hgt]; put('tN', c);
   }
   function put(k, src, premult, mip) { var t = tex[k] || (tex[k] = gl.createTexture()); gl.activeTexture(gl.TEXTURE0 + SLOT[k]); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premult === false ? 0 : 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); ['MIN_FILTER', 'MAG_FILTER'].forEach(function (f) { gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + f], gl.LINEAR); }); if (mip && two) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); } wide[k] = src.naturalWidth || src.width; ['WRAP_S', 'WRAP_T'].forEach(function (f) { gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_' + f], gl.CLAMP_TO_EDGE); }); dirty = 1; }
-  var SLOT = { tP: 0, tM: 1, tN: 2, tT: 3, tL: 4, tC: 5, tS: 6 }, wide = {}, two = false, dirty = 1;
+  var SLOT = { tP: 0, tM: 1, tN: 2, tT: 3, tL: 4, tC: 5, tS: 6, tR: 7, tF: 8 }, SKY = [-1, -1, -1], wide = {}, two = false, dirty = 1;
   var image = function (src, cors) { return new Promise(function (ok, no) { var i = new Image(); if (cors) i.crossOrigin = 'anonymous'; i.onload = function () { ok(i); }; i.onerror = no; i.src = src; }); };
   function masks() { var c = document.createElement('canvas'), x = c.getContext('2d'), k = 2048 / 2000; c.width = 2048; c.height = 1365; x.fillStyle = '#000'; x.fillRect(0, 0, 2048, 1365); x.globalCompositeOperation = 'lighter';
     [['ridge', '#f00', 2, 0], ['hills', '#0f0', 3, 3], ['field', '#00f', 0, 0]].forEach(function (m) { var L = LINES[m[0]], n = L.length - 1; x.filter = m[3] ? 'blur(' + m[3] + 'px)' : 'none'; x.fillStyle = m[1]; x.beginPath(); x.moveTo(-9, 1400); x.lineTo(-9, (L[0] + m[2]) * k); L.forEach(function (y, i) { x.lineTo(i / n * 2048, (y + m[2]) * k); }); x.lineTo(2060, (L[n] + m[2]) * k); x.lineTo(2060, 1400); x.fill(); }); return c; }
-  // the sky half of the photo, small & soft (its clouds without the JPEG blocks); the mountain is painted out with the sky just above it
+  // the clouds, cut out of their blue sky: red = how bright, green = how thick. The right edge is melted into the left so they can go round and round
   function clouds(im) {
-    var W = 640, H = 213, a = document.createElement('canvas'), x = a.getContext('2d'), b = document.createElement('canvas'), q = b.getContext('2d'); a.width = b.width = W; a.height = b.height = H; x.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight / 2, 0, 0, W, H);
-    for (var i = 0; i < W; i++) { var y = Math.floor(lineAt(LINES.ridge, i / (W - 1)) * .32) - 4; x.drawImage(a, i, y, 1, 1, i, y, 1, H - y); }
-    q.filter = 'blur(2px)'; q.drawImage(a, -4, -4, W + 8, H + 8); return b;
+    var W = im.naturalWidth, H = im.naturalHeight, O = W >> 3, a = document.createElement('canvas'), x = a.getContext('2d', { willReadFrequently: true }); a.width = W; a.height = H; x.drawImage(im, 0, 0); var s = x.getImageData(0, 0, W, H), d = s.data, o = x.createImageData(W - O, H), e = o.data, i, j, k, r = new Float32Array(W * 2);
+    for (j = 0; j < H; j++) { var lo = .24 + .24 * j / H; for (i = 0, k = j * W * 4; i < W; i++, k += 4) { var t = clamp((d[k] / (d[k + 2] + 1) - lo) / (.8 - lo), 0, 1), l = d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11; t = t * t * (3 - 2 * t); r[i * 2] = l * t; r[i * 2 + 1] = 255 * t; }
+      for (i = 0, k = j * (W - O) * 4; i < W - O; i++, k += 4) { var m = i < O ? i / O : 1, z = (i + W - O) * 2; e[k] = m < 1 ? r[i * 2] * m + r[z] * (1 - m) : r[i * 2]; e[k + 1] = m < 1 ? r[i * 2 + 1] * m + r[z + 1] * (1 - m) : r[i * 2 + 1]; e[k + 3] = 255; } }
+    a.width = W - O; x.putImageData(o, 0, 0); return a;
+  }
+  // the far range: the snowy half of the photo further down the page, cut along its ridge, its foot fading out
+  function range(im) {
+    var k = im.naturalWidth / 2000, W = im.naturalWidth, H = Math.round(450 * k), c = document.createElement('canvas'), x = c.getContext('2d'), L = LINES.fog, n = L.length - 1; c.width = W; c.height = H;
+    x.beginPath(); x.moveTo(0, H); L.forEach(function (y, i) { x.lineTo(i / n * W, (y + 1.5 - 225) * k); }); x.lineTo(W, H); x.closePath(); x.fill(); x.globalCompositeOperation = 'source-in'; x.drawImage(im, 0, -225 * k);
+    x.globalCompositeOperation = 'destination-out'; var g = x.createLinearGradient(0, H * .62, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, W, H); return c;
+  }
+  function far(small) {
+    var U1 = 'https://images.unsplash.com/', w = small ? 1100 : 1600;
+    image(U1 + 'photo-1458668383970-8ddd3927deed?q=76&auto=format&w=' + (small ? 1200 : 2000), true).then(function (i) { put('tR', range(i), true); SKY[0] = performance.now(); }).catch(function () {});
+    image(U1 + 'photo-1762195406528-0af44ad2000f?q=74&auto=format&w=' + w, true).then(function (i) { put('tC', clouds(i), false, true); SKY[1] = performance.now(); }).catch(function () {});
+    // the brush up close, stem by stem (the photo is soft there)
+    image('site/field' + (small ? '-s' : '') + '.webp').then(function (i) { put('tF', i, false, true); SKY[2] = performance.now(); }).catch(function () {});
   }
   var trucks = {}; function truck(b) { return trucks[b] || (trucks[b] = Promise.all([image('site/truck-' + b + '.webp'), image('site/lamps-' + b + '.webp')])); }
   var sheet = null, want = 'lifted', drop = null, shown = -1e4, landed = -1e4;
@@ -412,11 +450,11 @@
     try { gl.attachShader(P, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(P, sh(gl.FRAGMENT_SHADER, FS.replace('@STEPS@', small ? '14' : '26'))); gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(P)); } catch (e) { console.warn(e); return still(); }
     gl.useProgram(P); for (var i = 0, n = gl.getProgramParameter(P, gl.ACTIVE_UNIFORMS); i < n; i++) { var q = gl.getActiveUniform(P, i).name; U[q] = gl.getUniformLocation(P, q); }
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); var loc = gl.getAttribLocation(P, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    Object.keys(SLOT).forEach(function (k) { gl.uniform1i(U[k], SLOT[k]); });
+    Object.keys(SLOT).forEach(function (k) { gl.uniform1i(U[k], SLOT[k]); }); (function () { var c = document.createElement('canvas'); c.width = c.height = 1; put('tS', c); put('tR', c); put('tC', c); put('tF', c); wide.tS = 0; })();
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ready = false; still(); });
     var font = document.fonts && document.fonts.load ? Promise.race([document.fonts.load('700 100px "Barlow Condensed"'), new Promise(function (r) { setTimeout(r, 2500); })]) : Promise.resolve();
     Promise.all([image(HERO + (small ? 1600 : 2400), true), truck(build), font]).then(function (r) {
-      put('tP', r[0], false, true); put('tM', masks(), false); put('tC', clouds(r[0]), false); put('tT', r[1][0], true, true); put('tL', r[1][1]); size(); ready = true; scene.classList.add('live');
+      put('tP', r[0], false, true); put('tM', masks(), false, true); far(small); put('tT', r[1][0], true, true); put('tL', r[1][1]); size(); ready = true; scene.classList.add('live');
       if (!calm) { var end = T; T = end - 420; target = { from: T, to: end, t0: performance.now(), ms: 3200 }; } // the day runs up to now
       requestAnimationFrame(tick); setTimeout(function () { ['stock', 'prerunner', 'rail'].forEach(truck); }, 2500);
       // once it's up and running, the same photo again at its best for this screen (and the pre-runner's drop, ready for the click)
@@ -425,7 +463,7 @@
   }
   var DP = 1; function size() { layout(); DP = Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt((Math.min(G.w, G.h) < 600 ? 2.6e6 : 5.6e6) / (G.w * G.H)))); cv.width = Math.round(G.w * DP); cv.height = Math.round(G.h * DP); gl.viewport(0, 0, cv.width, cv.height); drawName(); dirty = 1; }
 
-  var last = '', slow = 0, was = 0, hit = -1e4, hold = 0;
+  var last = '', slow = 0, amb = 0, was = 0, hit = -1e4, hold = 0;
   function tick(now) {
     requestAnimationFrame(tick); if (!ready) return; if (hold) now = hold; var y = scrollY; if (y > G.H + 40) return;
     var dt = Math.min(60, now - was); was = now;
@@ -434,10 +472,10 @@
     var L = lightAt(T), s = L.s; setMode(s.e); var hopY = 0, hs = (now - hop) / 1000; if (hs < .9 && !calm) hopY = -Math.exp(-hs * 6) * Math.cos(hs * 16) * 16 * (G.Wp / 1700);
     lamp += ((Math.max(lampHint, ease((-s.e + .1) / .22)) - lamp)) * .14;
     // the drop: held a moment, falls, lands on its suspension, comes up and settles
-    var up = 0, fa = 0, fb = 0, fw = 0, dst = 0;
-    if (drop) { var ft = Math.max(0, now - drop.t0) * .06, fi = Math.floor(ft); if (fi >= FALL.length - 1) { drop = null; landed = now; } else { var bh = mix(FALL[fi], FALL[fi + 1], ft - fi); up = Math.max(0, bh - AT[0]); while (fa < AT.length - 2 && AT[fa + 1] >= bh) fa++; fb = fa + 1; fw = clamp((AT[fa] - bh) / (AT[fa] - AT[fb]), 0, 1); if (ft > 18 && !drop.hit) { drop.hit = 1; hit = now; } } }
-    dst = (now - hit) / 1150; if (dst < 0 || dst > 1) dst = 0; if (drop || dst || now - shown < 400 || now - landed < 500) dirty = 1;
-    var key = [T.toFixed(1), y | 0, drift[0].toFixed(3), drift[1].toFixed(3), lamp.toFixed(2), hopY.toFixed(1), mode === 'night' ? (now / 66 | 0) : 0].join(); if (key === last && !dirty) return; last = key; dirty = 0;
+    var up = 0, fa = 0, fb = 0, fw = 0, dst = 0, film = 0, ba = 0, bb = 0, bs = 0;
+    if (drop) { var ft = Math.max(0, now - drop.t0) * .06, fi = Math.floor(ft); if (ft > SETTLED && landed > now) landed = now; if (fi >= FALL.length - 1) drop = null; else { var bh = mix(FALL[fi], FALL[fi + 1], ft - fi), bq = Math.min(bh, AT[0]); up = bh - bq; while (fa < AT.length - 2 && AT[fa + 1] >= bh) fa++; fb = fa + 1; fw = clamp((AT[fa] - bh) / (AT[fa] - AT[fb]), 0, 1); ba = bq - AT[fa]; bb = bq - AT[fb]; film = ft < LOW ? 1 : 1 - ease((bh + .1) / .085); bs = film < 1 ? bh : 0; if (ft > 18 && !drop.hit) { drop.hit = 1; hit = now; } } }
+    dst = (now - hit) / 1150; if (dst < 0 || dst > 1) dst = 0; if (drop || dst || now - shown < 400 || now - landed < 900) dirty = 1;
+    var key = [T.toFixed(1), y | 0, drift[0].toFixed(3), drift[1].toFixed(3), lamp.toFixed(2), hopY.toFixed(1), calm ? 0 : (now / (amb || (G.tall ? 50 : 33)) | 0)].join(); if (key === last && !dirty) return; last = key; dirty = 0;
     // scrolling: the far things move less, so the name goes down behind the mountain and the field comes up to meet you
     var stuck = clamp(y, 0, G.H - G.h);
     var at = function (rate) { return -y * rate + (y - stuck); };
@@ -446,16 +484,17 @@
     gl.uniform2f(U.R, W, H); gl.uniform1f(U.D, DP); gl.uniform2f(U.X, G.x0, G.Wp); gl.uniform3f(U.Y, G.top + at(.72) - my * 3, G.top - G.up * .4 + at(.88) - my * 5, G.top - G.up + at(1)); gl.uniform3f(U.OX, -mx * 7, -mx * 13, -mx * 20);
     gl.uniform2f(U.S, sx, sy); gl.uniform1f(U.sr, Math.min(W, H) * (s.moon ? .022 : .03)); gl.uniform1f(U.moon, s.moon ? 1 : 0); gl.uniform1f(U.night, L.stars); gl.uniform1f(U.glow, L.glow); gl.uniform1f(U.line, clamp(mix(.17, .5, (s.e + .04) / .2), .17, .6)); gl.uniform1f(U.time, now / 1000);
     gl.uniform1f(U.ray, s.moon ? ease((.35 - s.e * 1.2)) * .7 * ease(-s.e / .12) : mix(1, .62, ease(s.e)));
-    tone('cT', L.top); tone('cM', L.mid); tone('cH', L.hor); tone('cS', L.sun); tone('hz', L.haze); gl.uniform3fv(U.mul, L.mul);
+    var inn = function (i, ms) { if (SKY[i] < 0) return 0; if (now - SKY[i] < ms + 100) dirty = 1; return calm ? 1 : ease((now - SKY[i]) / ms); }; gl.uniform3f(U.air, inn(0, 1400), inn(1, 1800), inn(2, 900)); gl.uniform1f(U.lift, two ? Math.log(wide.tF / wide.tP) / Math.LN2 : 0); tone('cT', L.top); tone('cM', L.mid); tone('cH', L.hor); tone('cS', L.sun); tone('hz', L.haze); gl.uniform3fv(U.mul, L.mul);
     var nk = ease((-s.e + .02) / .25); tone('cN', [mix(38, 176, nk), mix(47, 190, nk), mix(62, 222, nk)]);
     gl.uniform4f(U.N, N[0] - mx * 2.5, N[1] + at(.42), N[2], N[3]); gl.uniform4f(U.K, K[0] - mx * 20, K[1] + at(1) + hopY - up * G.perM, K[2], K[3]); gl.uniform1f(U.lamp, lamp); gl.uniform4f(U.J, G.cx - mx * 20, G.gy + at(1), G.perM, up);
-    if (drop) { gl.uniform1i(U.tT, SLOT.tS); gl.uniform4f(U.Q, BOX[0], BOX[1], BOX[2], BOX[3]); gl.uniform4f(U.F, fa % 6 / 6, Math.floor(fa / 6) / 4, fb % 6 / 6, Math.floor(fb / 6) / 4); gl.uniform3f(U.Fs, 1 / 6, .25, fw); } else { gl.uniform1i(U.tT, SLOT.tT); gl.uniform4f(U.Q, 0, 0, 1, 1); gl.uniform4f(U.F, 0, 0, 0, 0); gl.uniform3f(U.Fs, 1, 1, 0); }
-    gl.uniform2f(U.lod, two ? Math.log(wide.tP / (G.Wp * DP)) / Math.LN2 : 0, Math.max(0, Math.log((drop ? wide.tS / 6 / BOX[2] : wide.tT) / (K[2] * DP)) / Math.LN2 - .25)); gl.uniform3f(U.tr3, CUT[build].lit, hop === shown ? 1 : ease((now - shown) / 170), ease((now - landed) / 450)); gl.uniform1f(U.dust, dst); gl.uniform1f(U.lifted, build === 'lifted' ? 1 : 0); // (the boulder stands in front of the brush, and black paint in full sun stays black)
+    gl.uniform1f(U.film, film); gl.uniform3f(U.bob, ba, bb, bs); gl.uniform4f(U.Q, BOX[0], BOX[1], BOX[2], BOX[3]); gl.uniform4f(U.F, fa % 4 / 4, Math.floor(fa / 4) / 3, fb % 4 / 4, Math.floor(fb / 4) / 3); gl.uniform3f(U.Fs, 1 / 4, 1 / 3, fw);
+    var lodOf = function (px) { return Math.max(0, Math.log(px / (K[2] * DP)) / Math.LN2 - .25); };
+    gl.uniform3f(U.lod, two ? Math.log(wide.tP / (G.Wp * DP)) / Math.LN2 : 0, lodOf(wide.tT), lodOf((wide.tS || 4056) / 4 / BOX[2])); gl.uniform3f(U.tr3, CUT[build].lit, hop === shown ? 1 : ease((now - shown) / 170), ease((now - landed) / 650)); gl.uniform1f(U.dust, dst); gl.uniform1f(U.lifted, build === 'lifted' ? 1 : 0); // (the boulder stands in front of the brush, and black paint in full sun stays black)
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
     // the clock rides beside the sun
     var c = $('clock'), txt = clockText(T); if ($('time').textContent !== txt) { $('time').textContent = txt; $('tod').setAttribute('aria-valuetext', txt); } var cw = c.offsetWidth, r = Math.min(W, H) * .03 + 16, cx = sx + r; if (cx + cw > W - 16) cx = Math.max(8, sx - r - cw); var cy = clamp(sy - 16, G.tall ? 148 : 78, H * .64); c.style.transform = 'translate(' + cx.toFixed(1) + 'px,' + (cy + stuck).toFixed(1) + 'px)'; c.style.opacity = ease(1.6 - y / H * 9).toFixed(2); c.style.visibility = y > H * .2 ? 'hidden' : 'visible'; if (document.activeElement !== $('tod')) $('tod').value = ((T % 1440) + 1440) % 1440;
-    // (a slow machine: fewer pixels)
-    if (dt > 34 && dt < 60) { if (++slow > 40 && DP > .7) { slow = 0; DP *= .8; cv.width = Math.round(G.w * DP); cv.height = Math.round(G.h * DP); gl.viewport(0, 0, cv.width, cv.height); dirty = 1; } } else slow = Math.max(0, slow - 1);
+    // (a slow machine: the clouds move in bigger steps, and if that's not enough, fewer pixels)
+    if (dt > 34 && dt < 60) { if (++slow > 40 && !amb) { slow = 0; amb = 90; } else if (slow > 40 && DP > .7) { slow = 0; DP *= .8; cv.width = Math.round(G.w * DP); cv.height = Math.round(G.h * DP); gl.viewport(0, 0, cv.width, cv.height); dirty = 1; } } else slow = Math.max(0, slow - 1);
   }
   function clockText(t) { t = Math.floor(((t % 1440) + 1440) % 1440); var h = Math.floor(t / 60), m = t % 60; return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' AM' : ' PM') + (held || target || yours ? '' : ' in the Sierra'); }
 

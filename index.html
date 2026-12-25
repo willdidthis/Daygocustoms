@@ -340,7 +340,7 @@
   var FS = [
     'precision highp float;',
     'uniform vec2 R; uniform float D, night, glow, line, moon, sr, ray, lamp, time, wide; uniform sampler2D tP, tM, tN, tT, tL, tC, tS, tR, tF;',
-    'uniform vec2 X, S; uniform vec4 camp; uniform float fl; uniform vec3 air; uniform vec3 Y, OX, cT, cM, cH, cS, mul, hz, cN, Fs, tr3, lod, bob; uniform vec4 N, K, J, Q, F; uniform float dust, lifted, film, lift;',
+    'uniform vec2 X, S; uniform vec4 camp; uniform float fl; uniform vec3 air; uniform vec3 Y, OX, cT, cM, cH, cS, mul, hz, cN, Fs, tr3, lod, bob; uniform vec4 N, K, J, Q, F; uniform float dust, lifted, film, lift, rear;',
     'float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
     'float lum(vec3 c){ return dot(c, vec3(.3, .59, .11)); }',
     'float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }',
@@ -393,6 +393,8 @@
     '    vec2 e = (p - J.xy - vec2(0., .107) * J.z) / (vec2(2.594, .315) * J.z * (1. + J.w * .3)); g *= 1. - .62 * (1. - .6 * min(1., J.w * 1.6)) * exp(-dot(e, e) * 1.3);',
     // (camp: is there one, how far the tent is open, the rock lights, are we in the middle of opening it · fl: the fire's flicker. Shade under the awning, firelight on the grass, and a little light from under the truck)
     '    if (camp.x > 0.) { vec2 e4 = (p - J.xy - vec2(2.75, .13) * J.z) / (vec2(1.7, .26) * J.z), e5 = (p - J.xy - vec2(4.03, .2) * J.z) / (vec2(1.75, .42) * J.z); g *= 1. - .42 * camp.x * exp(-dot(e4, e4) * 1.3); g += q * vec3(1., .5, .18) * (.14 + .8 * lamp) * fl * camp.x * exp(-dot(e5, e5)); }',
+    // (rear: the pre-runner's third-brake pods on the ground behind it, and its whips' purple around the bed)
+    '    if (rear > 0.) { vec2 e6 = (p - J.xy - vec2(3.35, -.12) * J.z) / (vec2(1.6, .34) * J.z), e7 = (p - J.xy - vec2(2.05, .02) * J.z) / (vec2(1.7, .4) * J.z); g += lamp * tr3.z * rear * (q * vec3(1., .8, .46) * .85 * exp(-dot(e6, e6)) + lum(q) * vec3(.42, .14, 1.) * .62 * exp(-dot(e7, e7))); }',
     '    if (camp.z > 0.) { vec2 e3 = (p - J.xy - vec2(0., .1) * J.z) / (vec2(2.15, .3) * J.z); g += q * vec3(.9, .95, 1.) * lamp * camp.z * exp(-dot(e3, e3) * 1.2); }',
     '    vec2 e2 = (p - J.xy - vec2(-2.983, .374) * J.z) / (vec2(2.205, .504) * J.z); g += q * vec3(1., .93, .78) * lamp * tr3.z * 1.5 * exp(-dot(e2, e2)); c = mix(c, g, fk); }',
     // (bob: how far the body is above where each picture has it, for the two off the sheet and the still one · film: how much of the sheet is left)
@@ -503,7 +505,7 @@
     gl.uniform1f(U.film, film); gl.uniform3f(U.bob, ba, bb, bs); var SH = SHEET[build] || SHEET.prerunner, BX = SH.box, nx = SH.n[0], ny = SH.n[1], ts = now / 1000; gl.uniform4f(U.Q, BX[0], BX[1], BX[2], BX[3]); gl.uniform4f(U.F, fa % nx / nx, Math.floor(fa / nx) / ny, fb % nx / nx, Math.floor(fb / nx) / ny); gl.uniform3f(U.Fs, 1 / nx, 1 / ny, fw);
     gl.uniform4f(U.camp, build === 'overland' ? ease((now - shown) / 170) : 0, tent * tent, build === 'overland' || build === 'lifted' ? .5 : 0, part); gl.uniform1f(U.fl, calm ? 1 : .94 + .1 * Math.sin(ts * 9.1) * Math.sin(ts * 5.3 + 1) + .05 * Math.sin(ts * 21.7));
     var lodOf = function (px) { return Math.max(0, Math.log(px / (K[2] * DP)) / Math.LN2 - .25); };
-    gl.uniform3f(U.lod, two ? Math.log(wide.tP / (G.Wp * DP)) / Math.LN2 : 0, lodOf(wide.tT), lodOf((wide.tS || 4056) / nx / BX[2])); gl.uniform3f(U.tr3, CUT[build].lit, hop === shown ? 1 : ease((now - shown) / 170), ease((now - landed) / 650)); gl.uniform1f(U.dust, dst); gl.uniform1f(U.lifted, build === 'lifted' ? 1 : 0); // (the boulder stands in front of the brush, and black paint in full sun stays black)
+    gl.uniform3f(U.lod, two ? Math.log(wide.tP / (G.Wp * DP)) / Math.LN2 : 0, lodOf(wide.tT), lodOf((wide.tS || 4056) / nx / BX[2])); gl.uniform3f(U.tr3, CUT[build].lit, hop === shown ? 1 : ease((now - shown) / 170), ease((now - landed) / 650)); gl.uniform1f(U.dust, dst); gl.uniform1f(U.lifted, build === 'lifted' ? 1 : 0); gl.uniform1f(U.rear, build === 'prerunner' ? 1 : 0); // (the boulder stands in front of the brush, and black paint in full sun stays black)
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
     // the clock rides beside the sun
     var c = $('clock'), txt = clockText(T); if ($('time').textContent !== txt) { $('time').textContent = txt; $('tod').setAttribute('aria-valuetext', txt); } var cw = c.offsetWidth, r = Math.min(W, H) * .03 + 16, cx = sx + r; if (cx + cw > W - 16) cx = Math.max(8, sx - r - cw); var cy = clamp(sy - 16, G.tall ? 148 : 78, H * .64); c.style.transform = 'translate(' + cx.toFixed(1) + 'px,' + (cy + stuck).toFixed(1) + 'px)'; c.style.opacity = ease(1.6 - y / H * 9).toFixed(2); c.style.visibility = y > H * .2 ? 'hidden' : 'visible'; if (document.activeElement !== $('tod')) $('tod').value = ((T % 1440) + 1440) % 1440;

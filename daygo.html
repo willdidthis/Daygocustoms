@@ -14416,7 +14416,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
   function applyZones(b) {
     const Z = model.zones || {}, FB = FRONT_BUMPERS[b.frontBumper] || FRONT_BUMPERS.stock, own = model.prof || {};
     const show = (id, on) => (Z[id] || []).forEach((m) => { m.visible = on; });
-    show('guard', FB === FRONT_BUMPERS.stock); show('guardMount', FB === FRONT_BUMPERS.stock); show('bumperCap', !!FB.factory); show('frontBumper', !!FB.factory); show('fbLower', !!FB.factory && !FB.lowCut); show('fogs', !!FB.factory && (b.fog || 'none') === 'none'); show('fogLens', !!FB.factory && (b.fog || 'none') === 'none');
+    show('guard', FB === FRONT_BUMPERS.stock); show('guardMount', FB === FRONT_BUMPERS.stock); show('bumperCap', !!FB.factory); show('frontBumper', !!FB.factory); show('fbLower', !!FB.factory); /* (the low-profile cut slices it flat at the bar; hiding it whole left a ragged gap over the bar) */ show('fogs', !!FB.factory && (b.fog || 'none') === 'none'); show('fogLens', !!FB.factory && (b.fog || 'none') === 'none');
     // small bumper bits the model files with the headlights (a chrome bracket, the strip along the bumper top) — they sit
     // below the lamps and belong to the factory bumper: gone with an aftermarket one
     if (!model.fbBits) {

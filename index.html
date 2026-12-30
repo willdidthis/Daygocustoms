@@ -18,19 +18,24 @@
 <meta property="og:description" content="Home of Daygo Customs, a truck building and off-road driving game that runs in your browser." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://willdidthis.com/" />
-<meta property="og:image" content="https://willdidthis.com/site/drive-dunes.webp" />
+<meta property="og:image" content="https://willdidthis.com/site/link-trucks.jpg" />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Three modified trucks: a white pre-runner in the air over a jump, a blue D-Runner driving through underneath, and a lifted black Dundra sliding in front." />
+<meta name="twitter:card" content="summary_large_image" />
 <meta name="theme-color" content="#6b9fd3" />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231d232b'/%3E%3Ccircle cx='32' cy='19' r='7.5' fill='%23e3a32f'/%3E%3Cpath d='M8 22 L20 50 L32 29 L44 50 L56 22' fill='none' stroke='%23e9edf0' stroke-width='7' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E" />
 
-<!-- Personal inquiries: put your work email between the quotes when you have one (the form opens a pre-filled email to it) -->
-<script>window.SITE_CONTACT_EMAIL = '';</script>
+<!-- Personal inquiries: your work email (the form opens a pre-filled email to it, and it's shown under the form) -->
+<script>window.SITE_CONTACT_EMAIL = '1willdidthis@gmail.com';</script>
 <!-- Support the creator: fill in whichever ones you use, leave the rest empty — only filled ones show.
      venmo: your Venmo username, without the @        cashapp: your $cashtag, without the $
      paypal: your PayPal.me name (paypal.me/NAME)      kofi / buymeacoffee: your page name on Ko-fi / Buy Me a Coffee
      zelle: the email or US phone number you use with Zelle (Zelle has no pay links: it's shown with a copy button)
      READ FIRST: the Dexus model's license (Ddiaz Design, CC BY-NC-SA) is for non-commercial use only. Before you turn on tips, ads
      or anything paid, get a written OK from Ddiaz Design, or take the Dexus out of the game and off this page (the Backroads picture) -->
-<script>window.SITE_SUPPORT = { venmo: '', cashapp: '', paypal: '', kofi: '', buymeacoffee: '', zelle: '' };</script>
+<script>window.SITE_SUPPORT = { venmo: 'WillFerguson0', cashapp: '', paypal: '', kofi: '', buymeacoffee: '', zelle: '' };</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -222,15 +227,15 @@
   <div class="wrap cols">
     <div class="say">
       <h2 id="made-h">How it's made</h2>
-      <p class="lead">I believe in being honest about how things are made, so here it is: this website and Daygo Customs are built with Claude, and a whole lot of human input.</p>
-      <p>Claude writes most of the code. I decide what gets made, drive every version, and send it back until it feels right. That last part is most of the work.</p>
-      <p>So far that adds up to more than 29,000 lines of code, 16 maps and 15 vehicles. None of it went in on the first try.</p>
+      <p class="lead">Daygo Customs and this website are created with Claude, an AI made by Anthropic. Every part of it is directed and checked by a person.</p>
+      <p>I decide what gets built and how it should behave, and Claude writes the code. Then I drive it, look at it up close, and send back anything that isn't right: a gap in a panel, a tire that doesn't touch the ground, a shock that moves the wrong way.</p>
+      <p>So far that's more than 32,000 lines of code, 16 maps and 15 vehicles.</p>
     </div>
     <div class="notes">
-      <div><h3>Maps take patience</h3><p>There's always another bug to fix and another idea to work in. Every map gets shaped over and over until it flows together, without giving up any of the quality or the graphics.</p></div>
-      <div><h3>The suspension really moves</h3><p>Control arms, links, Heim joints and shocks are all there, and all of it works as you drive. Put better shocks on and you can feel it in the whoops.</p></div>
-      <div><h3>Fix five things to add one</h3><p>Every vehicle in the game has been hard to build and takes a lot of time. Nothing new goes in without breaking something else, so adding one thing usually means fixing five more.</p></div>
-      <div><h3>What Claude can't do</h3><p>It's fast, and it doesn't get tired of being told no. Knowing how a truck should sit, how sand should throw you around, and when something is just off is still up to me.</p></div>
+      <div><h3>What Claude does</h3><p>The programming, the physics, the maps, and the parts that are built in code. It works from real specs where they exist: gear ratios, curb weights, tire sizes and suspension travel.</p></div>
+      <div><h3>What I do</h3><p>I set the goal for every change and test it on the trucks and maps it touches. Close isn't good enough. If a detail is off, it goes back until it's right.</p></div>
+      <div><h3>Fit</h3><p>Bumpers, fenders, lights and suspension parts are lined up on each vehicle, then checked through their full travel so nothing rubs, floats or cuts through something else.</p></div>
+      <div><h3>Physics</h3><p>The suspension you see moving is the suspension being simulated, one wheel at a time. Changes are measured against the last version before they go in.</p></div>
     </div>
   </div>
 </section>
@@ -260,7 +265,7 @@
   </section>
   <section id="support" aria-labelledby="sup-h">
     <h2 id="sup-h">Support the creator</h2>
-    <p class="soft">Everything here is free and made by one person. If you're having fun with it, a tip pays for the hosting and keeps new parts, maps and features coming.</p>
+    <p class="soft">Everything here is free. A tip is optional and doesn't unlock anything. It goes toward the hosting and the work on new parts and maps.</p>
     <div class="pay" id="pay"></div>
     <p id="paynote" role="status" style="margin-top:18px"></p>
   </section>
@@ -570,7 +575,7 @@
   // ---- personal inquiries
   (function () {
     var note = $('note'), to = (window.SITE_CONTACT_EMAIL || '').trim(), soon = 'The inbox opens soon. A work email is on the way, so check back!';
-    if (!to) note.textContent = soon;
+    if (!to) note.textContent = soon; else { var a = document.createElement('a'); a.href = 'mailto:' + to; a.textContent = to; note.append('Opens in your email app. Or write to ', a, '.'); }
     $('form').addEventListener('submit', function (e) {
       e.preventDefault(); var name = $('name').value.trim(), reply = $('reply').value.trim(), msg = $('msg').value.trim(), topic = (this.querySelector('input[name=topic]:checked') || {}).value || 'Other';
       if (!to) { note.textContent = soon; return; } if (!msg) { note.textContent = 'Write a message first.'; $('msg').focus(); return; }

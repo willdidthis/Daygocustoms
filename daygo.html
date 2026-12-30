@@ -2294,12 +2294,17 @@ const bumpShare = (travelIn) => 0.45 + 0.15 * Math.min(1, Math.max(0, (travelIn 
 const VT_BASE = { mass: 0, cgH: 0, cgX: 0, inr: 1, mw: 1, kt: 1, stf: 1, eng: 1, brk: 1, drag: 1, lock: 1, rack: 1, toeF: 0, toeR: 0, bias: null, split: null, diffF: null, diffR: null, lockC: null, abs: true, raw: null };
 const VT_LIM = { mass: [-600, 1500], cgH: [-0.3, 0.4], cgX: [-0.5, 0.5], inr: [0.5, 2], mw: [0.4, 2.5], kt: [0.4, 2.5], stf: [0.5, 2], eng: [0.3, 2.5], brk: [0.3, 2], drag: [0.3, 3], lock: [0.6, 1.6], rack: [0.4, 2.5], toeF: [-0.05, 0.05], toeR: [-0.05, 0.05], bias: [0.3, 0.85], split: [0.05, 0.95], diffF: [0, 1], diffR: [0, 1], lockC: [0, 1] };
 // the Handling part of the Tuning tab: [key, name, lowest, highest, step, how it's shown, what it does], front & rear (or each wheel) by itself
-const VT_ENDS = [['spr', 'Springs', 0.5, 2, 0.05, 'x', 'Stiffer holds the body up and flat. Softer follows the ground.'], ['pre', 'Spring preload', -2, 2, 0.1, 'in', 'Raises or lowers that end while you drive.'], ['prog', 'Rising spring rate', 0, 3, 0.1, 'x', 'How much stiffer the spring gets deep in its travel.'],
+const VT_ENDS = [['spr', 'Springs', 0.5, 2, 0.05, 'x', 'Stiffer holds the body up and flat. Softer follows the ground.'], ['pre', 'Spring preload', -2, 5, 0.1, 'in', 'Winds the springs up or lets them down: that end stands higher or lower. This is what lifts the back up under a gun.'], ['prog', 'Rising spring rate', 0, 3, 0.1, 'x', 'How much stiffer the spring gets deep in its travel.'],
   ['cmpL', 'Compression, slow', 0.4, 2.5, 0.05, 'x', 'Holds up lean, dive and squat.'], ['cmpH', 'Compression, fast', 0.4, 2.5, 0.05, 'x', 'Sharp bumps and landings. Too much and it skips over them.'], ['rebL', 'Rebound, slow', 0.4, 2.5, 0.05, 'x', 'How calmly the body comes back up.'], ['rebH', 'Rebound, fast', 0.4, 2.5, 0.05, 'x', 'How quickly the wheel drops after a bump.'],
   ['stop', 'Bump stops', 0.4, 3, 0.1, 'x', 'The last inches before it runs out of travel.'], ['bar', 'Sway bars', 0, 3, 0.1, 'x', 'More keeps it flat in turns. None lets the axle twist over rocks.'], ['trv', 'Travel', 0.6, 1.2, 0.05, 'x', ''], ['mu', 'Tire grip', 0.6, 1.4, 0.02, 'x', 'More at the front turns in harder. More at the rear keeps the tail in line.']];
 const VT_ALL = [['toeF', 'Front toe', -0.035, 0.035, 0.0035, 'deg', 0, 'Plus is toe-in: steadier in a straight line. Minus turns in quicker.'], ['toeR', 'Rear toe', -0.035, 0.035, 0.0035, 'deg', 0, 'Toe-in keeps the tail calm.'], ['lock', 'Steering angle', 0.7, 1.5, 0.05, 'x', 1, ''], ['rack', 'Steering speed', 0.5, 2, 0.05, 'x', 1, ''], ['brk', 'Brake strength', 0.5, 1.6, 0.05, 'x', 1, ''],
   ['mass', 'Extra weight', -300, 1200, 25, 'lb', 0, 'Heavier is slower to start, stop and turn.'], ['cgH', 'Height of the weight', -0.25, 0.35, 0.01, 'inm', 0, 'Higher leans more and can tip.'], ['cgX', 'Weight forward or back', -0.4, 0.4, 0.02, 'inm', 0, 'Plus is toward the nose.']];
 // ready-made setups: they change how what's fitted is set up, not the parts. Every number is a factor on what the build has (1 is as it is), so they suit any vehicle
+// (carrying a gun: the back far stiffer and slower, wound up at each end until the truck stands level with what's on it — see stanceOf)
+const GUN_VT = { sprF: 1.1, sprR: 1.6, progR: 0.8, cmpLF: 1.1, cmpLR: 1.35, cmpHR: 1.3, rebLF: 1.1, rebLR: 1.4, rebHR: 1.25, stopF: 1.3, stopR: 1.8, barF: 1.1, barR: 1.4 };
+const vtFlat = (o, noPre) => JSON.stringify(o ? Object.keys(o).filter((k) => !noPre || (k !== 'preF' && k !== 'preR')).sort().map((k) => [k, o[k]]) : null), isGunVt = (vt) => !!vt && vtFlat(vt, true) === vtFlat(GUN_VT);
+const stanceNow = (b) => (window.apexStage && window.apexStage.stance ? window.apexStage.stance(b) : null), preIn = (v) => Math.max(-2, Math.min(5, Math.round(v * 10) / 10));
+const levelVt = (b, vt) => { const v = { ...vt }; delete v.preF; delete v.preR; const s = stanceNow({ ...b, vt: v }); if (s) { const f = preIn(s.front.need), r = preIn(s.rear.need); if (f) v.preF = f; if (r) v.preR = r; } return v; };
 const HANDLING_SETS = {
   factory: { label: 'As built', desc: 'The parts you have, set up the normal way.', vt: null },
   road: { label: 'Road car', desc: 'A little firmer and flatter, calm at speed.', vt: { spr: 1.1, cmpL: 1.15, rebL: 1.2, bar: 1.25, toeF: 0.0035, toeR: 0.0035 } },
@@ -2308,6 +2313,7 @@ const HANDLING_SETS = {
   snow: { label: 'Snow rally', desc: 'Soft all round so the tires stay pressed into the snow.', vt: { spr: 0.8, prog: 0.4, cmpL: 0.85, cmpH: 0.8, rebL: 0.9, rebH: 0.85, bar: 0.5, bias: 0.54, diffF: 0.35, diffR: 0.6, lockC: 0.7 } },
   baja: { label: 'Baja truck', desc: 'Lets the wheels move, then firms up hard near the end of the travel.', vt: { spr: 0.9, prog: 1.2, cmpL: 0.95, cmpH: 1.35, rebL: 1.05, rebH: 1.1, stop: 1.8, bar: 0.6, bias: 0.55, diffR: 1 } },
   crawl: { label: 'Rock crawler', desc: 'Soft, no sway bars to speak of, everything locked.', vt: { spr: 0.75, cmpL: 1.25, rebL: 1.2, barF: 0.2, barR: 0.1, cgH: -0.06, lock: 1.1, rack: 0.8, diffF: 1, diffR: 1, lockC: 1 } },
+  gunner: { label: 'Gunner', desc: 'For a gun on the truck: the back is far stiffer and wound up until it stands level.', vt: GUN_VT, make: (b) => levelVt(b, GUN_VT) },
   mud: { label: 'Heavy mud truck', desc: 'Heavy and slow to react, with all four tires pulling together.', vt: { mass: 350, spr: 1.15, cmpL: 1.1, rebL: 1.1, bar: 0.7, rack: 0.75, diffF: 1, diffR: 1, lockC: 1 } },
 };
 const vtCache = new WeakMap(), vtOf = (b) => { const t = b && b.vt; if (!t || typeof t !== 'object') return VT_BASE; let o = vtCache.get(t); if (o) return o; o = { ...VT_BASE, raw: t }; Object.entries(VT_LIM).forEach(([k, [lo, hi]]) => { if (Number.isFinite(t[k])) o[k] = Math.max(lo, Math.min(hi, t[k])); }); if (t.abs === false) o.abs = false; vtCache.set(t, o); return o; };
@@ -2354,8 +2360,10 @@ const SUSP_PRESETS = {
   towing: { label: 'Towing', desc: 'Set up to carry weight: stock height, helper air bags that hold the back up under a trailer, heavy sway bars and firm valving, so it stays flat and the trailer doesn\'t push it around. Stiff when it\'s empty.',
     parts: { lift: 0, liftR: null, shock: 'bilstein-6112', uca: 'stock', lca: 'stock', rearSpring: 'bags', bypassF: 'none', bypassR: 'none', rearLink: 'leaf', bumpStop: 'fox20', hydroBump: false, straps: false, sway: 'heavy', swayOff: false }, tune: { springRate: 0.8, damping: 0.65, rebound: 0.7 } },
 };
+SUSP_PRESETS.gunner = { label: 'Gunner', gun: true, desc: 'Made to carry a gun and still be driven hard: long travel, race shocks and big bump stops, with air bags and much stiffer rear springs set so the truck stands level under the weight. Harsh in the back without the gun.',
+  parts: { lift: 3, liftR: null, shock: 'king-30', uca: 'camburg-uca', lca: 'lt35', rearSpring: 'bags', bypassF: 'b30-4', bypassR: 'none', rearLink: 'leaf', bumpStop: 'king25', hydroBump: false, straps: true, sway: 'heavy', swayOff: false }, tune: { springRate: 0.7, damping: 0.85, rebound: 0.8 } };
 // (a solid axle or traction beams stay: the control-arm kits don't go on those)
-const suspPatch = (id, b, tuneOnly) => { const S = SUSP_PRESETS[id], p = tuneOnly ? { ...S.tune } : { ...S.parts, ...S.tune }; if (!tuneOnly && id !== 'factory' && noArms(b)) { delete p.uca; delete p.lca; if (isSAS(b)) delete p.straps; } return p; };
+const suspPatch = (id, b, tuneOnly) => { const S = SUSP_PRESETS[id], p = tuneOnly ? { ...S.tune } : { ...S.parts, ...S.tune }; if (S.gun) p.vt = levelVt({ ...b, ...p }, GUN_VT); else if (isGunVt(b.vt)) p.vt = null; if (!tuneOnly && id !== 'factory' && noArms(b)) { delete p.uca; delete p.lca; if (isSAS(b)) delete p.straps; } return p; };
 const bumpStopOf = (b) => (BUMP_STOPS[b.bumpStop] ? b.bumpStop : b.hydroBump ? 'fox20' : 'rubber');
 const bypassFirm = (b) => ((BYPASSES[b.bypassF] || BYPASSES.none).firm + (BYPASSES[b.bypassR] || BYPASSES.none).firm) / 2;
 // Exhaust: sound character for the synthesized V8 / V6 + tip style.
@@ -3236,7 +3244,7 @@ function computeTelemetry(b, v, g) {
   const roofLbs = ({ uptop: 65, frontrunner: 45, prinsu: 40, crossbars: 15 }[b.roofRack] || ((b.roofTent || 'none') !== 'none' ? 15 : 0)) + ({ skycamp: 160, roofnest: 130, cvt: 110, falcon: 135, basin: 125 }[b.roofTent] || 0) + ({ awning: 28, tube: 48, bag: 20 }[b.rackGear] || 0);
   if (topLbs) add(topLbs, v.hgt * 0.75 + dR + Lg); if (bedRackLbs) add(bedRackLbs, v.hgt * 0.8 + dR + Lg);
   if (roofLbs) add(roofLbs, v.hgt + 4 + dR + Lg); { const sl = snowLbs(b); if (sl) add(sl, v.hgt * (SKI_RACKS[skiRackOf(b)].roof ? 1 : 0.76) + dR + Lg); }
-  const hitchLbs = (b.hitch || 'none') !== 'none' ? ((HITCHES[b.hitch] || {}).lbs || 0) + ((HITCH_INSERTS[b.hitchIn] || {}).lbs || 0) : 0, bikeLbs = ((BED_BIKES[b.bedBikes] || {}).lbs || 0) + ((BED_SLED[b.bedSled] || {}).lbs || 0) + (turOf(b) ? turOf(b).lbs + 90 + (b.turShield ? 60 : 0) : 0);
+  const hitchLbs = (b.hitch || 'none') !== 'none' ? ((HITCHES[b.hitch] || {}).lbs || 0) + ((HITCH_INSERTS[b.hitchIn] || {}).lbs || 0) : 0, bikeLbs = ((BED_BIKES[b.bedBikes] || {}).lbs || 0) + ((BED_SLED[b.bedSled] || {}).lbs || 0) + gunLbs(b);
   if (hitchLbs) add(hitchLbs, 20 + dR + Lg); if (bikeLbs) add(bikeLbs, v.hgt * 0.7 + dR + Lg); // (hitch toys hang low out back; bikes stand tall in the bed)
   const fibLbs = ((b.fiberF || 'none') !== 'none' ? -25 : 0) + ((b.fiberR || 'none') !== 'none' ? -40 : 0);
   if (fibLbs) add(fibLbs, v.hgt * 0.5 + dR + Lg);
@@ -8593,6 +8601,8 @@ cannon: { label: 'Tank gun, 75 mm', short: 'Tank gun', price: 98000, lbs: 1350, 
 };
 const TUR_FIN = { black: 'Black', olive: 'Olive green', tan: 'Desert tan', gray: 'Wolf gray', white: 'Arctic white' }, turFin = (b) => ({ olive: 'green' }[b.turFin] || (GUN_FIN[b.turFin] ? b.turFin : 'black'));
 const turOf = (b) => { const T = TURRETS[(b || {}).turret]; return T && T.gun ? T : null; };
+// what it all weighs (lb): the gun, what holds it up & turns it, and the rounds (how: 'cam' on the roof · 'sit' with a seat · 'stand' on a post)
+const gunLbs = (b, how) => { const T = turOf(b); if (!T) return 0; const h = how || (b.turAt === 'roof' ? 'cam' : T.big ? 'sit' : 'stand'); return T.lbs * (h === 'cam' ? 1.3 : h === 'sit' ? 1.5 : 1.4) + (h === 'cam' ? 90 : h === 'sit' ? 160 : 110) + (b.turShield && b.turret !== 'cannon' ? 60 : 0); };
 const TUR_AT = { post: 'On a post bolted to the bed floor', rack: 'On its own rack, bolted to the bed rails over what\'s in the bed', deck: 'On top of your bed rack, with a seat behind it', roof: 'On the roof, aimed from inside with a camera' };
 // (what can't be up there with it. Picking a gun clears the bed for it; picking something that fills the bed sends the gun up to the roof; it and a
 // rooftop tent can't both have the top of the truck)
@@ -16695,7 +16705,30 @@ if (w.n < 12 || pend.size || BAT.busy(r.g) || now - last < 180) return true; if 
     for (let i = 0; i < fsPts.length; i += 3) { const x = fsPts[i], y = fsPts[i + 1] + up, z = fsPts[i + 2] - off; if (fsPts[i + 2] > -0.1 && Math.abs(y) < R && Math.hypot(x, y) > 0.2 && Math.hypot(x, z) < R + 0.15 && !inAt(x, y, z, 1, 0) && !inAt(x, y, z, 0.9986, 0.0523) && !inAt(x, y, z, 0.9986, -0.0523)) Q.push(x, y, z); }
     let a = 20; for (let d = 20.5; d <= 36; d += 0.5) { const q = (d * Math.PI) / 180, cs = Math.cos(q), sn = Math.sin(q); if (zc - ((R - 0.02) * sn + (w / 2) * cs) < 0.43) break; let hit = 0; for (let i = 0; i < Q.length && hit < 3; i += 3) if (inAt(Q[i], Q[i + 1], Q[i + 2], cs, sn) || inAt(Q[i], Q[i + 1], Q[i + 2], cs, -sn)) hit++; if (hit > 2) { if (why) for (let i = 0; i < Q.length; i += 3) if (inAt(Q[i], Q[i + 1], Q[i + 2], cs, sn) || inAt(Q[i], Q[i + 1], Q[i + 2], cs, -sn)) why.push([sp.x + Q[i], Q[i + 1], zc + Q[i + 2]]); break; } a = d; }
     const r = (a * Math.PI) / 180; fsRooms.set(k, r); return r; };
-  const axleDY = (front) => (swapActive() ? rig.wy - model.wheelFit.R : 0) + (front ? rig.lift : rig.liftR);
+  const axleDY = (front) => (swapActive() ? rig.wy - model.wheelFit.R : 0) + (front ? rig.lift : rig.liftR) + (drive.on || snapDriving ? 0 : (front ? rig.stF : rig.stR) || 0); // (st: parked, how it stands on its springs under what's on it. Driving, the springs do that themselves)
+  // what the springs have to carry on top of the truck itself: the gun where it stands, what holds it up, the barrel out to the side it points,
+  // and whoever is up there working it. kg, and kg × where (kx along the truck, ky up, kz across)
+  const NO_LOAD = { kg: 0, kx: 0, ky: 0, kz: 0 };
+  const holdOf = (b) => ((b.rearLink || 'leaf') === 'leaf' ? { aal: 0.15, pack: 0.3, bags: 0.75 }[b.rearSpring] || 0 : 0); // (helper leaves & air bags: the share of a load on the back they take for themselves)
+  function loadOn(b, dt) {
+    if (dt === undefined) { // (a build that may not be put together yet: where its gun is going to stand)
+      const T = turOf(b), P = base.P, bi = model && model.bedInfo; if (!T || !P || !bi) return NO_LOAD; const pf = model.prof || {}, roof = b.turAt === 'roof' || !!(pf.suv || pf.car), N = turret ? turN('me') : null, U = N && N.T === T && (N.U.how === 'cam') === roof ? N.U : null, rb = bi.rackX1 != null ? bi.rackX1 : bi.cabRear + 0.1, rf = bi.roofFront != null ? bi.roofFront : P.cowlX - 0.5;
+      const how = U ? U.how : roof ? 'cam' : T.big ? 'sit' : 'stand', x = U ? U.x : roof ? Math.max(rb + 0.4, Math.min(rf - 0.5, P.xF - (P.xF - P.xR) * 0.64)) : (bi.x1 + bi.cabRear + 0.03) / 2, kg = gunLbs(b, how) * 0.4536; return { kg, kx: kg * x, ky: kg * (U ? U.y : 2.1), kz: 0 }; }
+    const N = turOf(b) && turret && model ? turN('me') : null; if (!N) { drive.gunP = 0; return NO_LOAD; }
+    const U = N.U, T = N.T, kg = gunLbs(b, U.how) * 0.4536, sn = Math.sin(N.a), cs = Math.cos(N.a), bx = T.big ? 0.2 : 0.06, on = U.how !== 'cam' && ((ctl.mode === 'tur' && ctl.host === 'me') || !!turTaken('me'));
+    const p = (drive.gunP = (drive.gunP || 0) + ((on ? 85 : 0) - (drive.gunP || 0)) * Math.min(1, dt / 0.2));
+    return { kg: kg + p, kx: kg * (U.x + sn * bx) + p * (U.x - sn * 0.55), ky: kg * U.y + p * ((U.floor || U.y) + 1), kz: kg * cs * bx - p * cs * 0.55 };
+  }
+  // how it stands with that on it: how far each end is down on its springs (u, m), and the spring preload (in) that would have it level again
+  function stanceOf(b) {
+    const P = base.P, veh = base.vehicle; if (!P || !veh || isRailV(veh)) return null; const car = isCarV(veh), CS = car ? carSuspOf(b) : null, low = car ? carLowerOf(b) : 0, VT = vtOf(b), LD = loadOn(b), PT = portalOf(b), RW = rearSteerOf(b), TU = tuneOf(b), AG = AIR_G, CL = THREE.MathUtils.clamp;
+    const m0 = (veh.curb + 250 - (car ? carWeightOf(b) : 0) + (PT ? PT.lbs : 0) + (RW ? RW.lbs : 0)) * 0.4536 + VT.mass, pm = PT ? (PT.lbs * 0.4536) / 4 : 0, muF = (car ? 42 : (isSAS(b) ? 85 : isTTB(b) ? 69 : 62) + pm) * VT.mw, muR = (car ? 46 : 82 + pm + (RW ? (RW.lbs * 0.4536) / 2 : 0)) * VT.mw, ms0 = Math.max(700, m0 - 2 * muF - 2 * muR);
+    const tv = car ? { front: CS.travel[0] - low * 0.35, rear: CS.travel[1] - low * 0.35 } : wheelTravel(b), wn = car ? CS.wn * (0.85 + 0.3 * TU.spr) : TU.wn * Math.pow(9.5 / Math.max(7, (tv.front + tv.rear) / 2), 0.45), span = Math.max(1.2, P.xF - P.xR);
+    const end = (f) => { const W0 = (ms0 * AG * Math.max(0.6, f ? VT.cgX - P.xR : P.xF - VT.cgX)) / span / 2, dW = (AG * (f ? LD.kx - LD.kg * P.xR : LD.kg * P.xF - LD.kx)) / span / 2, k = (W0 / AG) * wn * wn * vtN(VT, 'spr', f, 1, 0.4, 3), need = (dW - (f ? 0 : Math.max(0, dW) * holdOf(b))) / k;
+      const t = (f ? tv.front : tv.rear), tr = t * INCH, bp = tr * bumpShare(t), pg = (!f && b.rearSpring === 'bags' && (b.rearLink || 'leaf') === 'leaf' && !car ? 2.4 : 0) + vtN(VT, 'prog', f, 0, 0, 4); let u = need - vtN(VT, 'pre', f, 0, -4, 6) * INCH; if (u > 0 && pg > 0) u = (bp * (Math.sqrt(1 + (4 * pg * u) / bp) - 1)) / (2 * pg);
+      u = CL(u, -(tr - bp) * 0.97, bp * 0.97); return { u, in: u / INCH, need: need / INCH, lbs: Math.round(((dW * 2) / AG) * 2.2046) }; };
+    return { lbs: Math.round(LD.kg * 2.2046), front: end(true), rear: end(false) };
+  }
   const leafCount = (b) => ({ stock: 5, aal: 6, pack: 6, bags: 5 }[b.rearSpring] || 5);
   const isFrontSpot = (sp) => sp.x > (base.P.xF + base.P.xR) / 2;
   const offOf = (sp) => (isFrontSpot(sp) ? rig.offF : rig.offR);
@@ -19453,9 +19486,9 @@ if (!lights.ground.parent) truck.add(lights.ground); // rock-light glow on the g
       if (hk !== hitShapeKey) { hitShapeKey = hk; measureHit(b); if (cutHere()) return; }
     }
     const targetP = portalIn(b) * INCH, target = b.lift * INCH + targetP, targetR = rearLiftOf(b) * INCH + targetP;
-    gsap.killTweensOf(rig, 'lift,liftR,pd');
-    if (instant) { rig.lift = target; rig.liftR = targetR; rig.pd = targetP; updateRig(); }
-    else { updateRig(); gsap.to(rig, { lift: target, liftR: targetR, pd: targetP, duration: 0.7, ease: 'power2.out', onUpdate: updateRig }); }
+    gsap.killTweensOf(rig, 'lift,liftR,pd,stF,stR'); const SS = snapDriving ? null : stanceOf(b), stF = SS ? -SS.front.u : 0, stR = SS ? -SS.rear.u : 0; if (rig.stF === undefined) rig.stF = rig.stR = 0;
+    if (instant) { rig.lift = target; rig.liftR = targetR; rig.pd = targetP; if (!snapDriving) { rig.stF = stF; rig.stR = stR; } updateRig(); }
+    else { updateRig(); gsap.to(rig, { lift: target, liftR: targetR, pd: targetP, stF, stR, duration: 0.7, ease: 'power2.out', onUpdate: updateRig }); }
     // (rear steer just fitted, in the garage: the back wheels turn once each way, so you see how far they go)
     { const k = rearSteerOf(b) ? [b.rearSteer, b.tire, b.rearLink, b.portal, rig.offR, targetR].join() : ''; if (!k) rig.rsMax = 0; else if (!drive.on || k !== rig.rsK) rig.rsMax = rsRoom(b); rig.rsK = k; } // (not measured again for a switch flipped on the move)
     { const k = [b.tire, b.portal, b.lift, rig.offF].join(); if (!drive.on || k !== rig.fsK) rig.fsMax = fsRoom(b); rig.fsK = k; }
@@ -21965,7 +21998,7 @@ const same = !!parked && parked.lay === drive.lay, tyw = TRL.yaw; if (same) Obje
       palG, cabin: new Set([...(Zc.interior || []), ...(Zc.dash || []), ...(Zc.steer || [])].map((m) => map.get(m)).filter(Boolean)) };
   }
   // how heavy a vehicle is (kg), and how hard each end of it is: a steel or tube bumper against a stock one, or against a door
-  const massOf = (b, veh) => (((veh && veh.curb) || 4500) + 250 - (b.car ? carWeightOf(b) : 0) + (portalOf(b) ? portalOf(b).lbs : 0) + (rearSteerOf(b) ? rearSteerOf(b).lbs : 0)) * 0.4536;
+  const massOf = (b, veh) => (((veh && veh.curb) || 4500) + 250 - (b.car ? carWeightOf(b) : 0) + (portalOf(b) ? portalOf(b).lbs : 0) + (rearSteerOf(b) ? rearSteerOf(b).lbs : 0) + gunLbs(b)) * 0.4536;
   const hardOf = (b, end) => (end === 'side' ? (b.rail ? 1.1 : b.sliders ? 0.8 : 0.55) : b.rail ? 1.5 : end === 'front' ? ((FRONT_BUMPERS[b.frontBumper] || FRONT_BUMPERS.stock).factory ? 1 : 2.1) : ['stock', 'oemBlack'].includes(b.rearBumper || 'stock') ? 1 : 2.1);
   // ---- anything the damage, glass & lamp code does, done to another player's truck instead of yours: for the length of fn, that truck is "the
   // truck" (its own copies of the parts, its own list of what's broken). What only its owner's game may work out — how it drives, what
@@ -24660,7 +24693,7 @@ if (!feet.length) { const flat = (a) => { for (const dz of [0.055, 0.07, 0.045, 
 const find = (a0, a1) => { const st = Math.sign(a1 - a0) * 0.05; for (let a = a0; (a1 - a) * st >= 0; a += st) { const L = flat(a); if (L) return L; } return null; }, F = find(x + 0.5, x1 - 0.04) || find(x + 0.5, x + 0.15), R = find(x - 0.5, x0 + 0.03) || find(x - 0.5, x - 0.15); if (F && R) { feet.push(...R, ...F); hw = rh - 0.05; } }
 if (feet.length) S = { mode: rk ? 'deck' : 'rack', x, y, floor: y, feet, hw }; } }
 if (!S) { // the roof
-const rf = bi.roofFront != null ? bi.roofFront : P.cowlX - 0.5, rb = bi.rackX1 != null ? bi.rackX1 : bi.cabRear + 0.1, rw = (bi.roofRw || P.halfW - 0.16) - 0.02, x = Math.max(rb + 0.42, rf - Math.max(0.5, (rf - rb) * 0.4)), at = (a, z) => { const t = top(a, z); return t > roofY - 0.4 ? t : roofY - 0.05; };
+const rf = bi.roofFront != null ? bi.roofFront : P.cowlX - 0.5, rb = bi.rackX1 != null ? bi.rackX1 : bi.cabRear + 0.1, rw = (bi.roofRw || P.halfW - 0.16) - 0.02, x = Math.max(rb + 0.4, Math.min(rf - 0.5, P.xF - (P.xF - P.xR) * 0.64)) /* (toward the back of the roof: most of its weight on the rear axle, some on the front) */, at = (a, z) => { const t = top(a, z); return t > roofY - 0.4 ? t : roofY - 0.05; };
 const feet = [x - 0.31, x + 0.31].flatMap((a) => [-1, 1].map((s) => [a, at(a, s * rw), s * rw])), y = Math.max(most(x - 0.48, x + 0.48, rw - 0.04), ...feet.map((q) => q[1])) + 0.075; S = { mode: 'roof', x, y, floor: y, feet, hw: rw }; }
 // (how low it can point each way round before the barrel, or the shot, would meet the truck itself)
 const py = S.y + th, N = 40, lw = T.gun === 't_twin' ? 0.2 : big ? 0.09 : 0.05, raw = []; for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2, sn = Math.sin(a), cs = Math.cos(a); let m = -0.34; for (const r of [0.45, 0.7, 0.95, 1.2, 1.45, 1.75, 2.1, 2.5, 3, 3.6]) for (const q of [-lw, lw]) { const x = S.x + sn * r - cs * q, z = cs * r + sn * q; if (x < P.rear - 0.1 || x > P.front || Math.abs(z) > P.halfW) continue; const t = top(x, z); if (t > 0) m = Math.max(m, Math.atan2(t + (big ? 0.13 : 0.09) - py, r)); } raw.push(m); }
@@ -24682,11 +24715,22 @@ function turNear() { if (ctl.mode !== 'walk' || !drive.on) return null; let best
 function turOn(id) { const w = turTaken(id), N = turN(id); if (!N) return; if (w) { say(`${w.name || 'Someone'} is already on it`); return; } if (turDead(id)) say('That gun is knocked out. Repair the truck (P) to fix it'); ctl.pose = null; Object.assign(ctl, { mode: 'tur', host: id, jump: false, vx: 0, vz: 0, speed: 0, pitch: 0 }); const g = N.az.getWorldDirection(V(0, 0, 0)); ctl.yaw = Math.atan2(g.x, g.z); TUR.trig = false; say(`${N.T.label}: hold the button to fire, R reloads, F gets off`); }
 function turOff() { const id = ctl.host, N = turN(id), g = id === 'me' ? truck : (remotes.get(id) || {}).g, bx = id === 'me' ? base.P : (remotes.get(id) || {}).box || base.P; TUR.trig = false; let p = meC ? meC.root.position.clone() : V(drive.x, 0, drive.z); if (N && g && bx) { const out = [-1, 1].map((s) => N.az.parent.localToWorld(V(N.U.x, 0, s * (bx.halfW + 0.55)))), c = camera.getWorldDirection(V(0, 0, 0)); p = out.sort((a, b) => (outdoor.collide && outdoor.collide(a.x, a.z, 0.3) ? 1 : 0) - (outdoor.collide && outdoor.collide(b.x, b.z, 0.3) ? 1 : 0) || (c.x * (b.x - a.x) + c.z * (b.z - a.z)) * 0)[0]; } getOut(null, 0); ctl.x = p.x; ctl.z = p.z; ctl.y = drive.area.H(p.x, p.z); }
 // the gunner: standing in the bed behind the post, or in the seat that turns with the gun; hands on the grips
-const tuQ = new THREE.Quaternion();
+const tuQ = new THREE.Quaternion(), tuQ2 = new THREE.Quaternion(), tuP = new THREE.Vector3();
+// how the bed moves under whoever stands in it: how fast (v, and vs a little behind it), and what throws them about (a)
+function turSway(N) { const now = performance.now(), S = N.sw, p = N.az.getWorldPosition(tuP), dt = S ? (now - S.t) / 1000 : 9; if (dt < 0.004) return S;
+// (how fast it really goes: from its own numbers. Off the picture of someone else's truck, every late message looked like a crash)
+const d = drive, r = N.id === 'me' ? null : remotes.get(N.id), tg = r && r.target, tb = d.tb && d.tb.vel, c = Math.cos(d.yaw), s = Math.sin(d.yaw), tx = r ? (tg && tg.vx) || 0 : tb ? tb.x : c * d.u + s * d.vz, tz = r ? (tg && tg.vz) || 0 : tb ? tb.z : -s * d.u + c * d.vz;
+if (dt > 0.6 || p.distanceTo(S.p) > 8) return (N.sw = { p: p.clone(), v: V(tx, 0, tz), vs: V(tx, 0, tz), w: V(tx, 0, tz), a: V(0, 0, 0), t: now });
+const v0 = S.w.clone(), vy = THREE.MathUtils.clamp((p.y - S.p.y) / dt, -12, 12); S.v.set(tx, vy, tz); S.w.lerp(S.v, 1 - Math.exp(-dt * 12)); S.vs.lerp(S.v, 1 - Math.exp(-dt * 4)); S.a.lerp(S.w.clone().sub(v0).multiplyScalar(1 / Math.max(dt, 0.008)), 1 - Math.exp(-dt * 10)); S.p.copy(p); S.t = now; return S; }
+// thrown off it: the truck goes over, or stops dead from speed
+function turThrow(N) { const S = N.sw, v = S ? S.vs.clone() : V(0, 0, 0), p = meC ? meC.root.position.clone() : null; turOff(); if (!p || !meC || fight.dead) return; Object.assign(ctl, { x: p.x, y: p.y, z: p.z, fp: false, pose: null }); const sp = Math.hypot(v.x, v.z); ragStart({ v: [v.x * 0.95, 1.6 + Math.min(2.2, sp * 0.14), v.z * 0.95], w: ragSpin(v.x, v.z, 1) }); WorldAudio.punch(0); padRumble(0.9, 260); say('Thrown off the gun'); }
 function turRider(C, N, o) { const U = N.U, s = C.scale; N.az.updateWorldMatrix(true, false); N.el.updateMatrixWorld(true); const grips = U.gr.map((q) => N.el.localToWorld(V(q[0], q[1], q[2])));
 if (U.how === 'sit' && U.hip) { N.az.getWorldQuaternion(tuQ); C.root.quaternion.copy(tuQ); C.root.position.copy(N.az.localToWorld(V(U.hip[0], U.hip[1], U.hip[2]))).add(V(0, -0.83 * s, 0).applyQuaternion(tuQ)); C.root.updateMatrixWorld(true); C.update('drive', { ...o, ride: true, grips, footW: U.pegs.map((q) => N.az.localToWorld(V(q[0], q[1] + 0.045 * s, q[2]))), recline: 0.08 }); return; }
-const a = N.a, bk = 0.55, x = THREE.MathUtils.clamp(U.x - Math.sin(a) * bk, U.x0 ?? -99, U.x1 ?? 99), z = THREE.MathUtils.clamp(-Math.cos(a) * bk, -U.zmax, U.zmax); C.root.position.copy(N.az.parent.localToWorld(V(x, U.floor, z))); N.az.parent.getWorldQuaternion(tuQ); C.root.quaternion.copy(tuQ).multiply(new THREE.Quaternion().setFromAxisAngle(YAX, a)); C.root.updateMatrixWorld(true);
-C.update('stand', { ...o, hold: true, ride: true, grips, lookPitch: N.e * 0.8, crouch: THREE.MathUtils.clamp((1.12 - (U.y - U.floor)) * 1.6 + Math.max(0, N.e) * 0.35, 0, 0.6) }); }
+const a = N.a, bk = 0.55, x = THREE.MathUtils.clamp(U.x - Math.sin(a) * bk, U.x0 ?? -99, U.x1 ?? 99), z = THREE.MathUtils.clamp(-Math.cos(a) * bk, -U.zmax, U.zmax); C.root.position.copy(N.az.parent.localToWorld(V(x, U.floor, z))); N.az.parent.getWorldQuaternion(tuQ);
+// (on their feet: they lean into it as the truck speeds up, brakes and turns, their knees take the bumps, and they stay straighter than the bed under them)
+const SW = turSway(N), up = V(0, 1, 0).applyQuaternion(tuQ), ln = V(-up.x * 0.5 - SW.a.x * 0.028, 0, -up.z * 0.5 - SW.a.z * 0.028), l = ln.length(); if (l > 1e-4) { ln.multiplyScalar(1 / l); tuQ.premultiply(tuQ2.setFromAxisAngle(V(ln.z, 0, -ln.x), Math.min(0.3, l))); } const kn = THREE.MathUtils.clamp(Math.abs(SW.a.y) * 0.03, 0, 0.4);
+C.root.quaternion.copy(tuQ).multiply(tuQ2.setFromAxisAngle(YAX, a)); C.root.updateMatrixWorld(true);
+C.update('stand', { ...o, hold: true, ride: true, grips, lookPitch: N.e * 0.8, crouch: THREE.MathUtils.clamp((1.12 - (U.y - U.floor)) * 1.6 + Math.max(0, N.e) * 0.35 + kn, 0, 0.7) }); }
 function turCamera(dt, C, N) { const w = ctl, rc = fight.kp, ry = fight.ky, p = N.az.getWorldPosition(V(0, 0, 0)); if (w.fp) { camera.position.copy(C.eye()).add(V(0, 0.02, 0)); camera.quaternion.setFromEuler(new THREE.Euler(w.pitch + rc, w.yaw + Math.PI + ry, 0, 'YXZ')); }
 else { const e = THREE.MathUtils.clamp(0.16 - w.pitch - rc, -0.5, 1.3), wy = w.yaw + ry, ak = fight.aim, L = V(Math.sin(wy) * Math.cos(e), -Math.sin(e), Math.cos(wy) * Math.cos(e)), f = p.clone().add(V(-Math.cos(w.yaw) * 0.55, 0.62, Math.sin(w.yaw) * 0.55)), cp = f.clone().addScaledVector(L, -Math.max(1.5, Math.min(5, w.dist * 0.85)) * (1 - 0.35 * ak)); const gy = drive.area.H(cp.x, cp.z) + 0.25; if (cp.y < gy) cp.y = gy; camera.position.copy(cp); camera.lookAt(f); }
 lensTo((w.fp ? fpvV() : drive.baseFov || 50) * (1 - 0.35 * fight.aim), w.fp ? 0.04 : 0.1, dt); controls.target.copy(camera.position).add(camera.getWorldDirection(V(0, 0, 0)).multiplyScalar(2)); skyAt(); if (stars.visible) stars.position.copy(camera.position); }
@@ -24696,6 +24740,7 @@ const see = (g, U) => { if (!g || !g.visible || !passes(g, o, d)) return; const 
 const turPip = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.strokeStyle = 'rgba(0,0,0,0.75)'; x.lineWidth = 9; x.beginPath(); x.arc(32, 32, 21, 0, 6.3); x.stroke(); x.strokeStyle = '#ffd36a'; x.lineWidth = 5; x.beginPath(); x.arc(32, 32, 21, 0, 6.3); x.stroke(); const m = fxAdd(new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false, depthWrite: false, toneMapped: false, sizeAttenuation: false }))); m.scale.setScalar(0.026); m.renderOrder = 50; m.visible = false; return m; })(); /* (where the barrel's pointing right now: it takes a moment to catch up with you) */
 function turStep(dt) {
 const now = performance.now(), N = replay.on ? null : turCtl(); TUR.rl = Math.max(0, TUR.rl); if (TUR.on && !replay.on && (!N || turTaken(turWho()))) TUR.on = false; if (ctl.mode === 'tur' && (!turN(ctl.host) || turTaken(ctl.host))) { turOff(); say('Off the gun'); }
+if (ctl.mode === 'tur' && N && !replay.on) { const S = turSway(N), up = V(0, 1, 0).applyQuaternion(N.az.parent.getWorldQuaternion(tuQ)).y, h0 = Math.hypot(S.vs.x, S.vs.z), h1 = Math.hypot(S.v.x, S.v.z); if (up < 0.35 || (h0 > 7 && h0 - h1 > 5.5)) { turThrow(N); return; } }
 if (N) { const T = N.T, id = N.U.id, cr = crossRay().ray, dead = turDead(turWho()); if (now > TUR.dT) { TUR.dT = now + 55; TUR.D = turReach(cr, turWho()); }
 const t = N.az.parent.worldToLocal(cr.origin.clone().addScaledVector(cr.direction, TUR.D)).sub(N.az.position), d = Math.hypot(t.x, t.z), wa = Math.atan2(t.x, t.z), drop = zeroAng(T, Math.max(5, Math.round(TUR.D / 5) * 5)); let we = Math.atan2(t.y, d) + drop; const lo = turLow(N, N.a); we = THREE.MathUtils.clamp(we, Math.max(lo, turLow(N, wa)), T.top);
 if (dead) we = Math.max(lo, -0.12); const da = dead ? 0 : wrapA(wa - N.a), de = we - N.e, CL = THREE.MathUtils.clamp, [ta, te] = T.turn, wv = CL(da * 10, -ta, ta), we2 = CL(de * 10, -te, te), ac = T.big ? 5 : 11; TUR.va += CL(wv - TUR.va, -ta * ac * dt, ta * ac * dt); TUR.ve += CL(we2 - TUR.ve, -te * ac * dt, te * ac * dt); if (Math.abs(da) < Math.abs(TUR.va * dt)) { N.a = N.a + da; TUR.va = 0; } else N.a = wrapA(N.a + TUR.va * dt); N.e = Math.abs(de) < Math.abs(TUR.ve * dt) ? we : N.e + TUR.ve * dt; N.e = CL(Math.max(N.e, turLow(N, N.a)), -0.34, T.top);
@@ -24709,13 +24754,15 @@ const own = turN('me'); [own].forEach((n) => { if (!n) return; if (replay.on) { 
 if (own && turDead('me') && Math.random() < dt * 9) { const p = own.az.getWorldPosition(V(0, 0, 0)); FX.emit(0, p.x + rn(0.2), p.y + 0.1, p.z + rn(0.2), rn(0.3), 0.9, rn(0.3), 1.8, 0.2, 1.2, [0.12, 0.12, 0.12], 0.4, -0.3, 1); }
 // everyone else's: turned the way they've got it, and firing when they fire
 remotes.forEach((r) => { const q = ((r.target || {}).av || {}).tu; if (!q) { r.tuN = undefined; return; } const n = turN(q[0] === meId ? 'me' : q[0]); if (!n) return; const k = 1 - Math.exp(-dt * 14); n.a = wrapA(n.a + wrapA(q[1] - n.a) * k); n.e += (q[2] - n.e) * k; n.k = Math.max(0, n.k - dt * (n.T.big ? 2.2 : 13)); if (n.T.spin) { r.tuS = (r.tuS || 0) + ((q[3] ? 1 : 0) - (r.tuS || 0)) * Math.min(1, dt * 3); n.sp = (n.sp + r.tuS * 34 * dt) % 6.2832; } turPut(n); if (replay.on) { r.tuN = undefined; return; }
-if (r.tuN === undefined || q[4] < r.tuN) { r.tuN = q[4]; r.tuD = 0; } if (q[4] > r.tuN) { r.tuN = Math.max(r.tuN, q[4] - 9); if (!r.tuD || r.tuD < now - 200) r.tuD = now; let c = 0; while (r.tuN < q[4] && r.tuD <= now && c++ < 3) { r.tuN++; r.loudT = now; r.tuD += n.T.min * 0.92; turShoot(n, r.tuN, false, c, q[0]); } } });
+if (r.tuN === undefined || q[4] < r.tuN) { r.tuN = q[4]; r.tuD = 0; } if (q[4] > r.tuN) { r.tuN = Math.max(r.tuN, q[4] - 9); if (!r.tuD || r.tuD < now - 200) r.tuD = now; let c = 0; while (r.tuN < q[4] && r.tuD <= now && c++ < 3) { r.tuN++; r.loudT = now; r.tuD += n.T.min * 0.92; turShoot(n, r.tuN, false, c, q[0]); if (q[0] === meId) turKick(n); } } });
 if (now - TUR.out > 105 && (TUR.HA.size || TUR.TA.size)) { TUR.out = now; TUR.HA.forEach((a, id) => pushEv({ k: 's', o: r3a(a.o), e: r3a(a.e), t: id, d: Math.round(a.d), p: a.part, w: a.w || 'ak', ...(a.w ? { hs: 1 } : { q: 1 }), kb: [r3(a.dir.x * a.kb), r3(a.dir.z * a.kb)] })); TUR.TA.forEach((a, id) => pushEv({ k: 't', tk: id, tl: a.tl.slice(-8), w: a.w })); TUR.HA.clear(); TUR.TA.clear(); }
 bulStep(dt); blastStep(dt);
 }
 function turReload() { const N = turCtl(); if (!N || TUR.rl > 0 || TUR.ammo[N.U.id] >= N.T.mag) return; TUR.rl = TUR.rd = N.T.reload; WorldAudio.punch(4); }
 function turFire(N, host, now, k) { const T = N.T; TUR.ammo[N.U.id]--; TUR.n++; turShoot(N, TUR.n, true, k, host); fight.kpv += T.kick; fight.kyv += (Math.random() - 0.5) * T.kick; SHK.a = Math.min(2, SHK.a + T.shake * 0.5); fight.lastFire = now; padRumble(T.rumble, 60 + T.kick * 60);
-if (T.kick > 0.9 && host === 'me') { const g = N.el.getWorldDirection(V(0, 0, 0)), J = T.kick > 2 ? 2600 : 260; if (ctl.mode === 'drive' || T.kick > 2) { shove(drive.x, drive.z, -g.x * J, -g.z * J); const c = Math.cos(drive.yaw), s = Math.sin(drive.yaw), f = g.x * c - g.z * s, w = g.x * s + g.z * c; drive.pitchV = (drive.pitchV || 0) + (T.kick > 2 ? 0.55 : 0.05) * f; drive.rollV = (drive.rollV || 0) + (T.kick > 2 ? -0.75 : -0.06) * w; } } }
+if (host === 'me') turKick(N); }
+// the kick goes into the truck it stands on (whoever fires it): a tank gun shoves it back and rocks it, a heavy machine gun has it trembling. The higher it stands, the more it rocks
+function turKick(N) { if (!drive.on || drive.tb) return; const T = N.T, J = { t_lmg: 14, t_mini: 11, t_hmg: 62, t_twin: 62, t_auto: 270, t_cannon: 2600 }[T.gun] || 12, g = N.el.getWorldDirection(V(0, 0, 0)); if (ctl.mode === 'drive' || T.kick > 2) shove(drive.x, drive.z, -g.x * J, -g.z * J); const c = Math.cos(drive.yaw), s = Math.sin(drive.yaw), f = g.x * c - g.z * s, w = g.x * s + g.z * c, k = (J / 2600) * THREE.MathUtils.clamp((N.U.y - 0.8) / 1.35, 0.6, 1.5); drive.pitchV = (drive.pitchV || 0) + 0.55 * k * f; drive.rollV = (drive.rollV || 0) - 0.75 * k * w; }
 // one round out of the barrel (n: its number — which of two barrels, which one's a tracer)
 function turShoot(N, n, mine, k = 1, host) { const T = N.T, U = N.U, m = U.muz[n % U.muz.length]; N.az.updateWorldMatrix(true, false); N.el.updateMatrixWorld(true); const o = N.el.localToWorld(V(m[0], m[1], m[2])), dir = N.el.localToWorld(V(m[0], m[1], m[2] + 1)).sub(o).normalize(), a = Math.random() * 6.283, rr = T.spread * Math.sqrt(Math.random()), ux = V(0, 1, 0).cross(dir).normalize(), uy = dir.clone().cross(ux); dir.addScaledVector(ux, Math.cos(a) * rr).addScaledVector(uy, Math.sin(a) * rr).normalize(); N.k = 1;
 BUL.push({ id: U.id, T, p: o.clone(), v: dir.clone().multiplyScalar(T.v), t: 0, mine, host, tr: n % (T.tr || 3) === 0, first: true, far: 0, k: T.drag, v0: T.v }); if (k === 1) { muzFlash(o, dir, T.flash); WorldAudio.shot(o.distanceTo(camera.position), T.loud, T.snd); }
@@ -25903,14 +25950,15 @@ function stopReplay() {
     const car = isCarV(veh), CS = car ? carSuspOf(b) : null, lowerIn = car ? carLowerOf(b) : 0; DL = car ? carSpecOf(veh) : DRIVELINES.truck; // (each car its own gearbox & redline)
     // (a sand rail: the truck's physics with its own numbers — ~60 % on the rear (cgX: the weight's this far behind mid-wheelbase),
     // its long travel, the engine you put in it and that engine's redline)
-    const rail = isRailV(veh), RS = rail ? railSpecOf(b, veh) : null, VT = vtOf(b), cgX = (rail ? RS.cgX : 0) + VT.cgX; if (rail) DL = railDL(RS.E); DL = tunedDL(DL, b);
+    const rail = isRailV(veh), RS = rail ? railSpecOf(b, veh) : null, VT = vtOf(b), cg0 = (rail ? RS.cgX : 0) + VT.cgX; if (rail) DL = railDL(RS.E); DL = tunedDL(DL, b);
     const fwdCar = car && veh.drive === 'FWD', awdCar = car && veh.drive === 'AWD' && (b.awdMode || 'awd') !== 'rwd'; // (an AWD car's xDrive can be switched to 2WD)
     // (static camber on a car: a few degrees helps the outside tire in a corner, a lot costs grip and straight-line bite)
     const cgF = car ? camberGrip(b.camberF) : null, cgR = car ? camberGrip(b.camberR) : null;
     // 4L at a crawl: a tire meeting a ledge walks up its face (traction on the face, the sidewall wrapping the edge) instead of
     // stopping dead against it — the tires and the nose see a steep ramp up any step ahead (see hs / bodyC)
     const crawlNow = !car && /4x4|4wd|awd/i.test(veh.drive || '') && !!(TRANSFER[b.xfer] || {}).crawl, cDir = d.u < -0.2 || (!thr && rev > 0.25) ? -1 : 1;
-    const m = (veh.curb + 250 - (car ? carWeightOf(b) : 0) + (rail ? RS.curbAdj - 70 : 0) + (PT ? PT.lbs : 0) + (RW ? RW.lbs : 0)) * 0.4536 + VT.mass, a_ = Math.max(0.6, P.xF - cgX), b_ = Math.max(0.6, cgX - P.xR), L = a_ + b_, Iz = m * (a_ * a_ + b_ * b_) * 0.55 * VT.inr, hcg = Math.max(0.25, (car ? 0.5 - lowerIn * INCH * 0.55 : rail ? RS.hcg : isSuvV(veh) ? 0.86 : 0.78) + VT.cgH); // (a tall SUV: its weight sits higher — a bit more lean & sway)
+    // (m0, cg0: the truck by itself, what its springs were made for. LD: what's been put on top of that, where it is)
+    const LD = loadOn(b, dt), m0 = (veh.curb + 250 - (car ? carWeightOf(b) : 0) + (rail ? RS.curbAdj - 70 : 0) + (PT ? PT.lbs : 0) + (RW ? RW.lbs : 0)) * 0.4536 + VT.mass, m = m0 + LD.kg, cgX = LD.kg ? (m0 * cg0 + LD.kx) / m : cg0, a_ = Math.max(0.6, P.xF - cgX), b_ = Math.max(0.6, cgX - P.xR), L = a_ + b_, Iz = m * (a_ * a_ + b_ * b_) * 0.55 * VT.inr, hcg = (Math.max(0.25, (car ? 0.5 - lowerIn * INCH * 0.55 : rail ? RS.hcg : isSuvV(veh) ? 0.86 : 0.78) + VT.cgH) * m0 + LD.ky) / m; // (a tall SUV: its weight sits higher — a bit more lean & sway)
     const cy = Math.cos(d.yaw), sy = Math.sin(d.yaw);
     // air in the tires (Drive → Tires): it goes in & out over a few seconds. soft 0…1: aired down · hard 0…1: pumped up past street
     { const pT = psiOf(b); d.psi = d.psi === undefined ? pT : d.psi + THREE.MathUtils.clamp(pT - d.psi, -9 * dt, 9 * dt); }
@@ -26137,15 +26185,15 @@ HUT.truck(d, hitShape || P, m); // (…and buildings)
     // land nose-first and the fronts stuff into their bump stops / the bumper digs in while the tail swings down and slams.
     // Travel, spring rate, shock valving, bypasses and bump stops decide how much of every hit reaches the body.
     const AG = AIR_G, TU = tuneOf(b), SHk = SHOCKS[b.shock] || SHOCKS.stock, BSk = BUMP_STOPS[bumpStopOf(b)], byF = bypassFirm(b);
-    const sasF = isSAS(b), ttbF = isTTB(b), pm = PT ? (PT.lbs * 0.4536) / 4 : 0, muF = (car ? 42 : (sasF ? 85 : ttbF ? 69 : 62) + pm) * VT.mw, muR = (car ? 46 : 82 + pm + (RW ? (RW.lbs * 0.4536) / 2 : 0)) * VT.mw, ms = Math.max(700, m - 2 * muF - 2 * muR); // (a car's wheels & arms are far lighter)
+    const sasF = isSAS(b), ttbF = isTTB(b), pm = PT ? (PT.lbs * 0.4536) / 4 : 0, muF = (car ? 42 : (sasF ? 85 : ttbF ? 69 : 62) + pm) * VT.mw, muR = (car ? 46 : 82 + pm + (RW ? (RW.lbs * 0.4536) / 2 : 0)) * VT.mw, ms0 = Math.max(700, m0 - 2 * muF - 2 * muR), ms = ms0 + LD.kg, holdR = LD.kg ? holdOf(b) : 0, cgS = LD.kg ? (ms0 * cg0 + LD.kx) / ms : cgX; // (a car's wheels & arms are far lighter)
     // (long travel runs much softer springs — the travel is there to use; tires: stiff, lossy rubber)
     // (a car: its coilovers' rate — stiff, ~1.7–2.2 Hz — and its own sway-bar / roll stiffness)
     const wnCar = car ? CS.wn * (0.85 + 0.3 * TU.spr) : 0, rollK = (SW.roll || 1) * (car ? CS.roll : isSuvV(veh) ? 1.12 : 1);
     const wnS = car ? wnCar : TU.wn * Math.pow(9.5 / Math.max(7, (tv.front + tv.rear) / 2), 0.45), ct = 9000 * (1 - 0.2 * soft);
-    const corner = P.spots.map((sp, i) => { const f = fr[i], W = (ms * AG * (f ? b_ : a_)) / L / 2, mw = f ? muF : muR, Mc = W / AG;
+    const corner = P.spots.map((sp, i) => { const f = fr[i], W = LD.kg ? Math.max(200, (ms * AG * (f ? cgS - P.xR : P.xF - cgS)) / L / 2) : (ms * AG * (f ? b_ : a_)) / L / 2, W0 = LD.kg ? (ms0 * AG * Math.max(0.6, f ? cg0 - P.xR : P.xF - cg0)) / L / 2 : W, mw = f ? muF : muR, Mc = W0 / AG; // (W: what it carries. W0: what its spring was picked for: anything more and that corner sits lower, rides heavier & runs out of travel sooner)
       const bl = DMG.blown[i], bj = DMG.arm[i] === 1, pk = bj ? 0.02 : bl ? 0.4 : DMG.arm[i] ? 0.75 : 1; // (bj: a broken joint holds nothing up, that corner lies on its bump stop · a blown shock: the gas & oil are gone and the spring's seat has let go — half its lift, next to no damping)
       const vi = (f ? 0 : 2) + (sp.s < 0 ? 0 : 1), N = (k, lo, hi, df = 1) => vtN(VT, k, f, df, lo, hi, vi), kc = Mc * wnS * wnS * (bj ? 0.12 : bl ? 0.55 : 1) * N('spr', 0.4, 3);
-      return { cl: N('cmpL', 0.2, 4), ch: N('cmpH', 0.2, 4), rl: N('rebL', 0.2, 4), rh: N('rebH', 0.2, 4), stp: N('stop', 0.2, 4), bar: N('bar', 0, 4), x: sp.x, z: sp.s * (sp.z + offOf(sp)), W, pre: W * pk + kc * N('pre', -3, 4, 0) * INCH, lim: car ? 2.6 : 2.9 + 0.13 * (f ? tv.front : tv.rear) + Math.min(2.2, (SHk.price || 0) / 2600) + (BSk.look ? 0.9 : 0), mw, k: kc, kBar: Mc * (car ? wnCar : TU.wn) ** 2, prog: (!f && b.rearSpring === 'bags' && (b.rearLink || 'leaf') === 'leaf' && !car && !rail ? 2.4 : 0) + N('prog', 0, 4, 0), c: 2 * zeta * wnS * Mc * (bl ? 0.12 : bj ? 0.5 : 1), dr: dr(i), bp: bp(i) + (bj ? 0.075 : 0), d0: (W + mw * AG) / kt, front: f }; });
+      return { cl: N('cmpL', 0.2, 4), ch: N('cmpH', 0.2, 4), rl: N('rebL', 0.2, 4), rh: N('rebH', 0.2, 4), stp: N('stop', 0.2, 4), bar: N('bar', 0, 4), x: sp.x, z: sp.s * (sp.z + offOf(sp)), W, pre: (W0 + (f ? 0 : Math.max(0, W - W0) * holdR)) * pk + kc * N('pre', -4, 6, 0) * INCH, lim: car ? 2.6 : 2.9 + 0.13 * (f ? tv.front : tv.rear) + Math.min(2.2, (SHk.price || 0) / 2600) + (BSk.look ? 0.9 : 0), mw, k: kc, kBar: Mc * (car ? wnCar : TU.wn) ** 2, prog: (!f && b.rearSpring === 'bags' && (b.rearLink || 'leaf') === 'leaf' && !car && !rail ? 2.4 : 0) + N('prog', 0, 4, 0), c: 2 * zeta * wnS * Mc * (bl ? 0.12 : bj ? 0.5 : 1), dr: dr(i), bp: bp(i) + (bj ? 0.075 : 0), d0: (W + mw * AG) / kt, front: f }; });
     // shock: compression / rebound from the clickers; firm at low shaft speed (body control), digressive past the knee — a race
     // valve blows off early and lets the wheel move fast over a whoop face (a factory twin-tube barely does, and runs out of
     // travel). Bypass tubes are position-sensitive: mid-stroke they bleed oil round the piston (softer than the shock alone),
@@ -26217,7 +26265,7 @@ HUT.truck(d, hitShape || P, m); // (…and buildings)
       // the roll-center effect · a wheel sped up or stopped turns the body the other way — on the ground or in the air, where the gas lifts the nose and
       // the brake drops it · the weight's own lever when it isn't over mid-wheelbase)
       const t = (k + 1) / nSub, tp = Math.tan(d.pitch), tr = Math.tan(d.roll), axT = d.air ? 0 : THREE.MathUtils.clamp(TS.X / m, -13, 11), ayNow = d.air ? 0 : THREE.MathUtils.clamp((TS.Z + (d.bite ? -Math.sign(d.vz) * d.bite * biteG * m * g : 0)) / m, -ayLim, ayLim); d.ayPrev = ayNow;
-      let Fy = -ms * AG + Ffl - (wade ? d.vy * 5000 * wade : 0), Tp = (wasAir ? 0 : ms * axT * hcg * 0.85 * (axT > 0 ? squatK : 1) - ms * AG * cgX) + THREE.MathUtils.clamp(TS.wa, -9000, 9000), Tr = -ms * ayNow * hcg * 0.85 * rollK;
+      let Fy = -ms * AG + Ffl - (wade ? d.vy * 5000 * wade : 0), Tp = (wasAir ? 0 : ms * axT * hcg * 0.85 * (axT > 0 ? squatK : 1) - ms * AG * cgS) + THREE.MathUtils.clamp(TS.wa, -9000, 9000), Tr = -ms * ayNow * hcg * 0.85 * rollK + LD.kz * AG;
       d.ws.forEach((w, i) => { const C = corner[i];
         const yB = d.y + tp * C.x - tr * C.z, vB = d.vy + d.pitchV * C.x - d.rollV * C.z, gh = hsPrev[i] + (hs[i] - hsPrev[i]) * t, gv = THREE.MathUtils.clamp((hs[i] - hsPrev[i]) / Math.max(dt, 1e-3), -25, 25);
         const def = gh - (yB + w.u) + C.d0, vw = vB + w.du;
@@ -27050,6 +27098,7 @@ house.position.copy(model.holder.worldToLocal(truck.localToWorld(new T.Vector3()
     setEngine: (s) => { Object.assign(engine, s); },
     driveKey: (k, down) => { keys[k] = !!down; },
     rsRoom: (b) => rsRoom(b), // (how far the rear wheels could turn on that build, rad)
+      stance: (b) => { const s = stanceOf(b); return s && (s.lbs || Math.abs(s.front.in) + Math.abs(s.rear.in) > 0.05) ? s : s && { ...s, lbs: 0 }; }, // (how the build stands under what's on it, see stanceOf)
       steerInfo: (b) => { if (!base || !base.P || !model || b.car || b.rail) return null; const full = 36, r = Math.min(full, Math.round((fsRoom(b) * 180) / Math.PI)); return { deg: r, full, ft: Math.round((2 * ((base.P.xF - base.P.xR) / Math.sin((r * Math.PI) / 180) + 0.3)) / 0.3048) }; },
       fsRoom: (b, why) => fsRoom(b, why), // (why: a list that gets the spots the tread would touch first)
     // the rear-steer lever on the screen: held over (1 left, −1 right, 0 let go), or 'c': back to the middle
@@ -29961,9 +30010,22 @@ const CATEGORIES = [
   { id: 'tuning',     label: 'Tuning',              short: 'Tuning',     icon: 'Gauge',       view: 'full',       desc: 'Engine map, rev limit and power band, shift points, shift speed and every gear ratio.' },
 ];
 // An engine color: every finish as a swatch, "match the paint" and any color you like (factory first; the blower's can just follow the engine)
+// how the vehicle stands on its springs with the gun on it, and the button that winds them up until it's level
+function StanceCard({ applied, applyPatch, sliders }) {
+  const s = stanceNow(applied), vt = applied.vt || {}, set = (q) => { const n = { ...vt, ...q }; Object.keys(n).forEach((k) => { if (n[k] === undefined || n[k] === null || ((k === 'preF' || k === 'preR') && !n[k])) delete n[k]; }); applyPatch({ vt: Object.keys(n).length ? n : null }); };
+  if (!s || (!s.lbs && !sliders)) return null; const w = (v) => (Math.abs(v) < 0.15 ? 'Level' : `${Math.abs(v).toFixed(1)}" ${v > 0 ? 'low' : 'high'}`), off = Math.abs(s.front.in) >= 0.15 || Math.abs(s.rear.in) >= 0.15, pv = (k) => vt[k] ?? vt.pre ?? 0;
+  return (<div className="mb-1">
+    {sliders && <div className="grid grid-cols-2 gap-x-3 mb-1.5">{[['preF', 'Front preload'], ['preR', 'Rear preload']].map(([k, n]) => (<div key={k}><div className="flex justify-between items-baseline"><span className="hud text-[13px] font-semibold">{n}</span><span className="hud text-[13px] font-bold text-amber-300">{pv(k) > 0 ? '+' : ''}{pv(k).toFixed(1)}"</span></div><input type="range" min="-2" max="5" step="0.1" value={pv(k)} aria-label={n} onChange={(e) => set({ [k]: +(+e.target.value).toFixed(1) })} className="hud-range mt-1 w-full" /></div>))}</div>}
+    {sliders && <div className="text-[12px] text-white/50 mb-1.5 leading-snug">Winds the springs up or lets them down, so that end stands higher or lower. It lifts the back up under a gun.</div>}
+    {s.lbs > 0 && <div className="text-[12.5px] text-white/70 leading-snug">The gun adds {s.lbs} lb{s.front.lbs > 15 ? `: ${s.rear.lbs} on the back, ${s.front.lbs} on the front` : s.front.lbs < -15 ? ', all of it on the back, and it takes a little off the front' : ', all of it on the back'}.</div>}
+    <div className="grid grid-cols-2 gap-2 text-center mt-1">{[['Front', s.front.in], ['Rear', s.rear.in]].map(([n, v]) => (<div key={n} className="rounded bg-white/[0.05] py-1"><div className="text-[12px] text-white/50">{n}</div><div className={`hud text-[15px] font-bold ${v > 1.5 ? 'text-orange-300' : 'text-white'}`}>{w(v)}</div></div>))}</div>
+    {off && s.rear.need > 5.05 && (vt.preR ?? vt.pre ?? 0) >= 4.95 && <div className="text-[12.5px] text-orange-200 leading-snug mt-1">That's all the preload there is. Stiffer rear springs or air bags carry the rest.</div>}
+    {off && <button onClick={() => { UISound.select(); const v = levelVt(applied, vt); applyPatch({ vt: Object.keys(v).length ? v : null }); }} className="w-full mt-1.5 rounded py-1.5 px-1 hud text-[12.5px] font-bold border border-white/15 text-white/80 hover:bg-white/10">Set the preload so it stands level</button>}
+  </div>);
+}
 // the Suspension menu's presets: a whole kit, or only how it's set (springs & clickers) on the parts that are on now
 function SuspPresetRow({ applied, vehicle, applyPatch }) {
-  const [only, setOnly] = React.useState(false), D0 = DEFAULT_BUILD, has = (p) => Object.entries(p).every(([k, v]) => (applied[k] ?? D0[k] ?? (k === 'springRate' || k === 'rebound' ? 0.5 : k === 'xmember' ? 'none' : k === 'bumpStop' ? 'rubber' : k === 'liftR' ? null : false)) === v);
+  const [only, setOnly] = React.useState(false), D0 = DEFAULT_BUILD, has = (p) => Object.entries(p).every(([k, v]) => k === 'vt' ? isGunVt(applied.vt) === !!v : (applied[k] ?? D0[k] ?? (k === 'springRate' || k === 'rebound' ? 0.5 : k === 'xmember' ? 'none' : k === 'bumpStop' ? 'rubber' : k === 'liftR' ? null : false)) === v);
   const on = Object.keys(SUSP_PRESETS).find((id) => has(suspPatch(id, applied, only))), adj = (SHOCKS[applied.shock] || SHOCKS.stock).price > 1000, S = SUSP_PRESETS[on];
   return (
     <div>
@@ -30992,14 +31054,15 @@ const gmHud = driving && driveHud ? driveHud.gm : null; useEffect(() => { if (gm
   const handlingItems = (slide) => {
     const vt = applied.vt || {}, setVt = (q) => { const n = { ...vt, ...q }; Object.keys(n).forEach((k) => { if (n[k] === undefined || n[k] === null) delete n[k]; }); applyPatch({ vt: Object.keys(n).length ? n : null }); }, awd4 = is4x4(vehicle) || (isCar && /awd|4wd/i.test(vehicle.drive || ''));
     const show = (v, f) => (f === 'x' ? `${Math.round(v * 100)}%` : f === 'in' ? `${v > 0 ? '+' : ''}${v.toFixed(1)}"` : f === 'inm' ? `${v > 0 ? '+' : ''}${(v / 0.0254).toFixed(1)}"` : f === 'deg' ? `${v > 0 ? '+' : ''}${(v * 57.3).toFixed(1)}°` : f === 'lb' ? `${v > 0 ? '+' : ''}${Math.round((v * 2.2046) / 5) * 5} lb` : `${v}`);
-    const flat = (o) => JSON.stringify(o ? Object.keys(o).sort().map((k) => [k, o[k]]) : null), now = flat(Object.keys(vt).length ? vt : null), cur = Object.entries(HANDLING_SETS).find(([, x]) => flat(x.vt) === now);
+    const now = vtFlat(Object.keys(vt).length ? vt : null), cur = Object.entries(HANDLING_SETS).find(([, x]) => (x.make ? isGunVt(vt) : vtFlat(x.vt) === now));
     const B = (on) => `rounded py-1.5 px-1 hud text-[12.5px] font-bold border ${on ? 'bg-white text-black border-white' : 'border-white/15 text-white/80 hover:bg-white/10'}`;
     const ends = ([k, label, lo, hi, step, f, note]) => ({ kind: 'custom', render: () => { const df = k === 'pre' || k === 'prog' ? 0 : 1, one = (n, key, base) => { const v = vt[key] ?? base; return (<div key={key}><div className="flex justify-between items-baseline text-[12.5px]"><span className="text-white/60">{n}</span><span className="hud font-bold text-amber-300">{show(v, f)}</span></div><input type="range" min={lo} max={hi} step={step} value={v} aria-label={`${label} ${n}`} onChange={(e) => { const w = +(+e.target.value).toFixed(3); setVt({ [key]: w === base ? undefined : w }); }} className="hud-range w-full" /></div>); }, bs = vt[k] ?? df;
       return (<div><div className="hud text-[14px] font-semibold">{label}</div><div className="grid grid-cols-2 gap-x-3 gap-y-1 mt-0.5">{vt.each ? ['Front left', 'Front right', 'Rear left', 'Rear right'].map((n, i) => one(n, `${k}_${i}`, vt[k + (i < 2 ? 'F' : 'R')] ?? bs)) : [one('Front', `${k}F`, bs), one('Rear', `${k}R`, bs)]}</div>{note && <div className="text-[12px] text-white/50 mt-0.5 leading-snug">{note}</div>}</div>); } });
     const lockSl = (k, label, df, note) => slide(label, vt[k] === undefined ? 'As built' : vt[k] >= 0.98 ? 'Locked' : `${Math.round(vt[k] * 100)}%`, 0, 1, 0.05, vt[k] ?? df, (v) => setVt({ [k]: v }), note);
     return [{ kind: 'header', label: 'Handling' },
-      { kind: 'custom', render: () => (<div><div className="grid grid-cols-2 gap-1.5">{Object.entries(HANDLING_SETS).map(([id, x]) => (<button key={id} title={x.desc} onClick={() => { UISound.select(); applyPatch({ vt: x.vt ? { ...x.vt } : null }); }} className={B(!!cur && cur[0] === id)}>{x.label}</button>))}</div><div className="text-[12px] text-white/50 mt-1.5 leading-snug">{cur ? cur[1].desc : 'Your own setup. Pick one of these to start over from it.'} This changes how your parts are set up, not the parts.</div></div>) },
+      { kind: 'custom', render: () => (<div><div className="grid grid-cols-2 gap-1.5">{Object.entries(HANDLING_SETS).map(([id, x]) => (<button key={id} title={x.desc} onClick={() => { UISound.select(); applyPatch({ vt: x.make ? x.make(applied) : x.vt ? { ...x.vt } : null }); }} className={B(!!cur && cur[0] === id)}>{x.label}</button>))}</div><div className="text-[12px] text-white/50 mt-1.5 leading-snug">{cur ? cur[1].desc : 'Your own setup. Pick one of these to start over from it.'} This changes how your parts are set up, not the parts.</div></div>) },
       { kind: 'item', icon: 'SlidersHorizontal', label: 'Set each wheel by itself', price: 0, installed: !!vt.each, action: () => setVt(vt.each ? { each: undefined, ...Object.fromEntries(Object.keys(vt).filter((k) => /_\d$/.test(k)).map((k) => [k, undefined])) } : { each: 1 }), desc: 'Four sliders for every setting in place of front and rear.' },
+      ...(isRail ? [] : [{ kind: 'custom', render: () => <StanceCard applied={applied} applyPatch={applyPatch} /> }]),
       ...VT_ENDS.map(ends),
       ...VT_ALL.map(([k, label, lo, hi, step, f, df, note]) => slide(label, show(vt[k] ?? df, f), lo, hi, step, vt[k] ?? df, (v) => setVt({ [k]: Math.abs(v - df) < step / 2 ? undefined : +v.toFixed(4) }), note || undefined)),
       ...(isCar ? [] : [slide('Brake balance', `${Math.round((vt.bias ?? (isRail ? 0.42 : 0.6)) * 100)}% front`, 0.35, 0.8, 0.01, vt.bias ?? (isRail ? 0.42 : 0.6), (v) => setVt({ bias: v }), 'Toward the rear, it turns in while braking and can swap ends.')]),
@@ -31665,6 +31728,7 @@ const gmHud = driving && driveHud ? driveHud.gm : null; useEffect(() => { if (gm
         return (
           <div>
             {slider('springRate', 'Spring rate', 'Soft', 'Medium', 'Stiff', 'Soft: plush over whoops, but bottoms out sooner on big landings. Stiff: resists bottoming, rides harsher.')}
+            <StanceCard applied={applied} applyPatch={applyPatch} sliders />
             {slider('damping', 'Compression (clickers)', 'Soft', 'Medium', 'Firm', adj ? 'Firm resists bottoming on jumps; soft lets the wheels follow whoops.' : 'Fixed valving — fit adjustable coilovers (over $1000) to tune compression.', adj)}
             {slider('rebound', 'Rebound (clickers)', 'Fast', 'Medium', 'Slow', adj ? 'Slow rebound stops hits throwing the truck back up (less buck); too slow and it packs down in whoops.' : 'Fixed valving — needs adjustable coilovers.', adj)}
           </div>);

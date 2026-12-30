@@ -1,1 +1,8 @@
-{}
+{
+  "splash": "splash.mp3",
+  "crash": "crash.mp3",
+  "slam": "slam.mp3",
+  "glass": "glass.mp3",
+  "creak": "creak.mp3",
+  "snow": "snow.mp3"
+}

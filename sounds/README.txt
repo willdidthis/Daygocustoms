@@ -32,10 +32,15 @@ LOOPS (play over and over: 5 to 15 seconds, no clear start or end)
   gravel   tires on a gravel road, small stones popping, seamless loop
   roar     big off-road tires humming on pavement, seamless loop
 
-ONE-SHOTS (play once: under 2 seconds, no silence at the start)
+ONE-SHOTS (play once: under 2 seconds)
   splash   truck hitting a puddle at speed, one big splash
-  creak    frozen lake ice creaking under weight
-  metal    sheet metal panel getting dented, one hit
-  glass    car window breaking
-  hard     heavy thud, truck hitting a solid object
-  soft     dull thud, truck brushing a bush
+  creak    frozen lake ice cracking under weight
+  crash    your vehicle's sheet metal folding in a crash
+  slam     the heavy thud under a crash
+  glass    a window breaking
+  metal    a bullet hitting metal
+  hard     a bullet hitting rock or concrete
+  soft     a bullet hitting dirt or wood
+
+Silence at the ends is trimmed and loops are blended by the game, so the files don't
+need any editing first. Made with Higgsfield so far: splash, crash, slam, glass, creak, snow.

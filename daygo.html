@@ -854,47 +854,6 @@ function dmw1Zone(name, mat, t) {
   if (t.cy < P.rockerY + 0.17 && t.az > P.halfW - 0.13 && t.cx < P.xF - P.R0 - 0.04 && t.cx > P.xR + P.R0 + 0.04) return 'sideSkirt';
   return null;
 }
-// The DMW D3 (D92)'s part map: each body panel is its own node (BMWBoot6_Mesh_008_M_…, BMWHeadLightL6_…), its materials
-// shared across them (BMWM_CarPaint_Max1, BMWM_LightBucket_Max1 — the lamp atlas), so pieces sort by panel + material; the
-// angel-eye rings and projector lenses are separate shells in the headlamp glass, told apart by size.
-function d92Zone(name, mat, t) {
-  const p = t.path, P = t.P, part = (p.match(/\bBMW([A-Za-z_]+?)\d_Mesh/) || [])[1] || '', m = mat.replace(/^BMWM_/, '').replace(/_(Max|Low)1$/, ''), c = t.comp;
-  if (!part || /^(BumperChassis|FendersChassis|Wheel)/.test(part)) return null;
-  if (part === 'SteeringWheel') return 'steer';
-  if (part === 'Interior' && t.cy > P.roofTop - 0.22 && Math.abs(t.n.y) > 0.5) return 'headliner'; // (its own lining under the roof: takes the headliner colour)
-  if (part === 'Interior') return m === 'Interior' && t.cx < P.cowlX - 0.62 && t.cy < P.cowlY + 0.2 ? 'seats' : 'dash';
-  if (/^Door[LR]_Glass$/.test(part)) return /^Glass/.test(m) ? (t.cz > 0 ? 'winFP' : 'winFD') : 'winTrim';
-  if (/^Door[LR]$/.test(part)) return m === 'Interior' ? (t.cy < P.cowlY + 0.05 ? 'seats' : 'dash') : /PlasticSmooth|Nickel/.test(m) && t.cy > P.cowlY - 0.08 && t.az > P.halfW - 0.12 ? 'winTrim' : null;
-  if (part === 'Glass') return /^Glass/.test(m) ? (t.cx > 0 ? 'winWs' : null) : 'winTrim'; // (the coupe's back & quarter glass stay put)
-  if (/^HeadLight/.test(part)) {
-    if (/^LightGlass/.test(m)) return c && c.sx < 0.035 ? (c.sy > 0.09 ? 'drlGlow' : 'headGlow') : 'headLens'; // (rings ~10–12 cm, projector lenses ~6–7 cm)
-    return 'headlights';
-  }
-  if (/^TailLight/.test(part)) return m === 'LightGlass_Red' ? 'tailLens' : /^Glass/.test(m) ? 'revGlow' : m === 'Chassis' ? null : 'taillights';
-  if (part === 'Boot') {
-    if (m === 'CarPaint') return 'trunk';
-    if (m === 'LightGlass_Red') return 'tailLens';
-    if (m === 'LightBucket') return 'taillights';
-    if (/^Glass/.test(m)) return t.az > 0.3 ? 'revGlow' : null;
-    return null;
-  }
-  if (part === 'Spoiler') return 'trunk';
-  if (part === 'Hood') return m === 'CarPaint' ? 'hood' : null;
-  if (part === 'BumperF') return m === 'CarPaint' ? 'frontBumper' : m === 'Opaque_PlasticRoughBlack' ? 'fbLower' : null;
-  if (part === 'BumperR') return m === 'CarPaint' ? 'rearBumper' : m === 'Opaque_PlasticRoughBlack' ? 'diffuser' : null;
-  if (part === 'Exhausts') return /Nickel/.test(m) ? 'exhaust' : null;
-  if (part === 'Grille') return 'grille';
-  if (/^MirrorBase/.test(part)) return 'mirrorBase';
-  if (/^Mirror[LR]$/.test(part)) return m === 'CarPaint' ? 'mirrors' : m === 'GlassOpaque_Mirror' ? 'mirrorGlass' : 'mirrorBase';
-  if (part === 'Skirts') return m === 'CarPaint' ? 'sideSkirt' : null;
-  if (/^Fender/.test(part)) return /^Glass/.test(m) ? 'lampLens' : null; // (the gill's turn-signal strip: a lamp, never window-tinted)
-  if (m === 'carbon') return t.cy > P.roofTop - 0.2 ? 'roof' : null; // (the M3's carbon roof)
-  if (m === 'CarPaint') return t.cy > P.roofTop - 0.1 && Math.abs(t.n.y) > 0.55 ? 'roof' : null;
-  if (m === 'Engine' && c && c.b.min.y > 0.72 && c.b.min.x > 1.0 && c.b.max.x < 1.7 && Math.max(Math.abs(c.b.min.z), Math.abs(c.b.max.z)) < 0.42) return 'engineCover'; // (the carbon airbox over the throttle bodies: off for a blower)
-  if (m === 'Engine' || m === 'Chassis') return t.cx > P.cowlX - 0.1 && t.cx < P.front - 0.3 && t.cy < P.hoodY - 0.03 && t.cy > 0.15 && t.az < P.halfW - 0.2 ? 'engine' : null;
-  if (/^Opaque_Plastic/.test(m)) return t.cx > P.cowlX - 0.2 && t.cx < P.cowlX + 0.2 && t.cy > P.hoodY - 0.12 && t.az < P.halfW - 0.12 ? 'cowl' : null;
-  return null;
-}
 // The DMW D3 Touring (D81) is merged by material (one paint mesh, one window mesh, one lamp atlas…) but each panel is its own
 // shell: these name the shells that open — four doors (with their glass, handles & door cards), the hood, and the tailgate
 // with its glass, spoiler, inner lamps and third brake light. Metres in the fitted body's frame.
@@ -1326,6 +1285,7 @@ T(st.gear, 440, 52, F(64), st.gear === 'R' ? '#ff6a2a' : '#ffffff'); T(`${st.man
 T(`${odo} mi`, 22, 224, F(21), '#dfe9f0', 'left'); T(st.clock, 256, 224, F(21), '#dfe9f0'); T(`${st.out}°F outside`, 490, 224, F(19), '#dfe9f0', 'right'); }
 // The Dexus ISD's live gauges sit in the hooded dials of its dash
 function isdFix(obj) { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.117), dashLive().mat); me.name = 'int_gauges__z_screen'; me.position.set(0.4495, 0.853, -0.36); me.rotation.y = -Math.PI / 2; me.castShadow = false; obj.add(me); obj.userData.gauges = 1; }
+function d92Fix(obj) { isdFix(obj); const me = obj.children[obj.children.length - 1]; me.scale.setScalar(0.9); me.position.set(0.3205, 0.845, -0.36); }
 function dacomaFix(obj) { { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.117), dashLive().mat); me.name = 'int_gauges__z_screen'; me.position.set(0.6075, 1.21, -0.4); me.rotation.y = -Math.PI / 2; me.castShadow = false; obj.add(me); obj.userData.gauges = 1; }
   { /* the header over the back window: the roof's edge sat up to 4 cm above the back of the cab with nothing between them */ let R = null, C = null; obj.traverse((o) => { if (o.isMesh && /^body_roof__/.test(o.name)) R = R || o; else if (o.isMesh && /^body_cabback__/.test(o.name)) C = C || o; });
     if (R && C) { obj.updateMatrixWorld(true); const I = obj.matrixWorld.clone().invert(), pts = (m) => { const a = m.geometry.attributes.position, M4 = I.clone().multiply(m.matrixWorld), L = []; for (let i = 0; i < a.count; i++) L.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(M4)); return L; }, A = pts(R), B = pts(C), x0 = Math.min(...A.map((p) => p.x)), y0 = Math.max(...B.map((p) => p.y));
@@ -1440,12 +1400,9 @@ const STOCK_MODELS = {
     // (the trunk lid's shut lines, cut exactly: deck front & sides, face sides & bottom, the corner step between them)
     slices: [{ mats: /^LIVREA$/, planes: [{ axis: 'x', at: -1.654, box: { y: [0.9, 1.1], az: [0, 0.66] } }, { axis: 'az', at: 0.62, box: { x: [-2.35, -1.6], y: [0.9, 1.1] } },
       { axis: 'az', at: 0.56, box: { x: [-2.35, -1.95], y: [0.66, 0.95] } }, { axis: 'y', at: 0.69, box: { x: [-2.35, -1.95], az: [0, 0.58] } }, { axis: 'y', at: 0.93, box: { x: [-2.35, -1.95], az: [0.53, 0.65] } }] }] } },
-  'DMW|D3|D92': { url: 'models/dmw-d3-d92.glb', ident: {}, prof: { slats: /NickelSmooth/, car: true, detailed: true, cluster: [0.015, -0.069, -0.008, 0.345, 0.134, 0.15], paint: /CarPaint(Normal)?_Max1$/ /* (…Normal: the metal inside the engine bay, painted with the body) */, glass: /Glass_Window(Front|Surround)/,
-    // the roundels (hood, trunk, wheel hub), M3 letters & the fender gills' badges; the centre caps' roundels painted out
-    badges: /\| BMWM_Badge_Max1$/, solid: /^BMWM_Interior_Max1$/, texFill: [{ mat: /^BMWM_RimBadge_Max1$/, size: 512, rects: [[0, 0, 512, 512, '#2a2b2e']] }, { mat: /^BMWM_Engine_Max1$/, size: 1024, rects: [[650, 78, 678, 126, '#efe9b8']] }, { mat: /^BMWM_Interior_Max1$/, size: 100, rects: [[49.5, 67.8, 55, 72, 'heal'], [1, 79, 5.5, 84.5, 'heal']] }],
-    wheels: /llanta/, // (its tires are four meshes of their own, "llanta": they turn with the rims instead of standing still round them)
-    plateY: { rear: 0.775 }, // (its plate goes on the black mount in the trunk lid's recess)
-    zoneOf: d92Zone, trunk: /^BMW(Boot|Spoiler)\d/, headliner: true, tailHousingGlow: true } },
+  'DMW|D3|D92': { url: 'models/dmw-d3-d92-2.glb', ident: {}, prof: { car: true, detailed: true, fix: d92Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+    // (built from scratch: tools/build-d92.js, the same way as the ISD: two long doors with frameless glass, the rear side windows & the carbon roof are the body's)
+    plateY: { rear: 0.787, out: 0.031 }, doorGroups: [/^door_fl_/, /^door_fr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
   'DMW|D3 Touring|D81': { url: 'models/dmw-d3-touring.glb', ident: {}, prof: { car: true, detailed: true, onTop: /^RED_GLASS$/, tailRed: 0xff3222, paint: /Paint_Material$/, glass: /Window_Material$/,
     badges: /\| BMW_M3TouringRewardRecycled_2022(BadgeA|ManufacturerPlateA)_Material$/, // (roundels, M3 letters, the maker's "M3 TOURING" plates)
     texFill: [['EngineA', [2, 30, 27, 45, '#e6e6e6']], ['LightA', [1, 64.5, 24.5, 73, '#747474'], [65, 77, 77.5, 100, '#8e8e8e']], ['InteriorA', [0, 78.5, 31.5, 87, '#262626']]].map(([m, ...rects]) => ({ mat: new RegExp(`2022${m}_Material$`), size: 100, rects }))
@@ -2654,7 +2611,7 @@ const CAR_SPECS = {
     voice: 'a 3.5 twin-turbo V6: 442 lb-ft from 1,600 rpm — hushed, then a deep, effortless surge (a twin-turbo V6, not a V8: the LS 500 never had one).', exhaust: 'Factory dual exhaust', exhaustDesc: 'Big and quiet — a flagship murmur.' },
   'DMW|1D|D82': { gears: [4.055, 2.396, 1.582, 1.192, 1.0, 0.872], rev: 3.678, final: 3.15, redline: 7000, up: 6800, down: 3300, vmax: 69, shiftT: 0.11, power: 0.77, cyl: 6, turbo: true, tune: true, induction: 'turbo', frontW: 0.52, box: '6-speed manual', bay: { kind: 'i6', own: false },
     voice: 'the twin-turbo straight-six: torque everywhere, a raspy six-cylinder bark to 7,000 and a whoosh from the turbos.', exhaust: 'Factory quad exhaust', exhaustDesc: 'Four tips, two each side — a raspy straight-six.' },
-  'DMW|D3|D92': { gears: [4.055, 2.396, 1.582, 1.192, 1.0, 0.872], rev: 3.678, final: 3.846, redline: 8400, up: 8250, down: 4200, vmax: 69, shiftT: 0.1, power: 0.82, cyl: 8, tune: true, induction: 'na', frontW: 0.52, box: '6-speed manual', bay: { kind: 'v8', own: true },
+  'DMW|D3|D92': { gears: [4.055, 2.396, 1.582, 1.192, 1.0, 0.872], rev: 3.678, final: 3.846, redline: 8400, up: 8250, down: 4200, vmax: 69, shiftT: 0.1, power: 0.82, cyl: 8, tune: true, induction: 'na', frontW: 0.52, box: '6-speed manual', bay: { kind: 'v8', own: false },
     voice: 'the 4.0 V8 with eight individual throttle bodies — it screams all the way to 8,400 rpm.', exhaust: 'Factory quad exhaust', exhaustDesc: 'Four round tips — a race-car V8 howl up top.' },
   'DMW|D3 Touring|D81': { gears: [5.0, 3.2, 2.143, 1.72, 1.313, 1.0, 0.823, 0.64], rev: 3.478, final: 3.154, redline: 7200, up: 7000, down: 3000, vmax: 78, shiftT: 0.07, power: 0.83, cyl: 6, turbo: true, tune: true, induction: 'turbo', frontW: 0.53, box: '8-speed M Steptronic', awd: true, bay: { kind: 'i6', own: true },
     voice: 'the twin-turbo straight-six: 479 lb-ft and a hard-edged howl to 7,200 — xDrive puts it all down.', exhaust: 'Factory quad exhaust', exhaustDesc: 'Four tips with flaps — loud in Sport.' },
@@ -19257,7 +19214,9 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
       // (a wagon: the back edge of the roof line, walking forward from the bumper at each z)
       const hx = new Map(), hatchEdge = (z) => { const k = z.toFixed(3); if (hx.has(k)) return hx.get(k); let e = null; for (let x = P.rear; x < P.rear + 1.6; x += 0.05) { const y = topAt(x, z); if (y !== null && y > P.roofTop - 0.13) { e = x; break; } }
         if (e !== null) for (let x = e - 0.045; x < e; x += 0.008) { const y = topAt(x, z); if (y !== null && y > P.roofTop - 0.13) { e = x; break; } } hx.set(k, e); return e; };
-      const edgeX = (z) => { if (hatch0) { const e = hatchEdge(z); return e === null ? P.rear + 9 : e; } const p = cast(tz, [P.rear - 1, tb.max.y - 0.03, z], [1, 0, 0]); return p ? p.x : tb.min.x; };
+      const edgeX = (z) => { if (hatch0) { const e = hatchEdge(z); return e === null ? P.rear + 9 : e; } const p = cast(tz, [P.rear - 1, tb.max.y - 0.03, z], [1, 0, 0]); if (!p || p.x - tb.min.x < 0.14) return p ? p.x : tb.min.x;
+        // (a lid that climbs toward the glass: that ray went over its back edge, so look just under the deck's own height at the back)
+        for (let x = tb.min.x + 0.02; x < tb.min.x + 0.3; x += 0.015) { const y = topAt(x, z); const y2 = topAt(x + 0.045, z); if (y === null || y < tb.max.y - 0.2 || y2 === null || Math.abs(y2 - y) > 0.02) continue; const q = cast(tz, [P.rear - 1, (topAt(x + 0.02, z) || y) - 0.012, z], [1, 0, 0]); return q ? q.x : p.x; } return p.x; };
       if (hatch0) { let z1 = 0; const e0 = hatchEdge(0); for (let z = 0.1; z < zw; z += 0.05) { const e = hatchEdge(z); if (e === null || e - e0 > 0.12) break; z1 = z; } zw = Math.max(0.3, z1); if (e0 !== null) tb.min.x = e0; } // (up at the roof line, not down at the bumper)
       if (SP === CAR_SPOILERS.lip || SP === CAR_SPOILERS.ducktail) {
         // (only along the lid's straight back edge: where the edge curves forward round the lid's corners the lip stops — it used to
@@ -19265,7 +19224,9 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
         const hgt = SP === CAR_SPOILERS.lip ? 0.022 : 0.055, chord = SP === CAR_SPOILERS.lip ? 0.07 : 0.15, xe0 = edgeX(0), N = hatch0 ? 12 : 24, zs = [];
         for (let i = 0; i <= N; i++) { const z = -zw + (2 * zw * i) / N, xe = edgeX(z); if (xe - xe0 < 0.06) zs.push([z, xe]); }
         const zEnd = zs.length ? Math.max(...zs.map(([z]) => Math.abs(z))) : zw, secs = [];
-        zs.forEach(([z, xe]) => { const yT = topAt(xe + 0.015, z), yF = topAt(xe + chord, z); if (yT === null || yF === null) return; const end = 1 - Math.pow(Math.abs(z) / Math.max(0.1, zEnd), 6), hh = hgt * (0.3 + 0.7 * end);
+        // (an emblem, a lamp or a seam under one of the measuring rays must not put a dent in it: each value is the middle one of its neighbors)
+        const mid5 = (A) => A.map((q, i) => { const w = A.slice(Math.max(0, i - 2), i + 3).filter((v) => v !== null).sort((a, c) => a - c); return i < 2 || i > A.length - 3 || !w.length ? q : w[w.length >> 1]; }), ex5 = mid5(zs.map((q) => q[1])), yT5 = mid5(zs.map(([z], i) => topAt(ex5[i] + 0.015, z))), yF5 = mid5(zs.map(([z], i) => topAt(ex5[i] + chord, z)));
+        zs.forEach(([z], i) => { const xe = ex5[i], yT = yT5[i], yF = yF5[i]; if (yT === null || yF === null) return; const end = 1 - Math.pow(Math.abs(z) / Math.max(0.1, zEnd), 6), hh = hgt * (0.3 + 0.7 * end);
           secs.push([[xe + chord, yF + 0.001, z], [xe - 0.008, yT + hh, z], [xe - 0.002, yT - 0.004, z], [xe + chord * 0.5, (yT + yF) / 2 - 0.002, z]]); });
         if (secs.length > 2) lid.add(loftMesh(secs, mat));
       } else if (SP.wing) {
@@ -19401,7 +19362,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
       if (b.plateRear !== false) {
         const tl = boxOf([...(Z.taillights || []), ...(Z.tailLens || [])]), rear = [...(Z.trunk || []), ...(Z.rearBumper || []), ...model.probeTargets.filter((m) => !(Z.trunk || []).includes(m))], op = ownPlate(true);
         const py = (model.prof && model.prof.plateY) || {}, y = py.rear || (op ? op.y : tl.isEmpty() ? P.rearBumperY + 0.3 : tl.min.y - 0.095), hit = hitN(rear, [P.rear - 1, y, 0], [1, 0, 0]);
-        if (hit) plate((Z.trunk || []).includes(hit.obj) ? lid : body, hit, 0.006);
+        if (hit) plate((Z.trunk || []).includes(hit.obj) ? lid : body, hit, 0.006 + (py.out || 0)); /* (out: held off a recess that's lower than the plate is tall) */
       }
       if (b.plateFront && !suvPlate) {
         const fb = boxOf(Z.frontBumper || []), gb = boxOf(Z.grille || []), mnt = b.plateFrontMount || 'center', fl = [...(Z.frontBumper || []), ...(Z.fbLower || []), ...(Z.grille || []), ...(Z.fogs || [])], op = ownPlate(false);
@@ -19575,7 +19536,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
     { const hh = (b.headliner || 'oem') === 'oem' ? null : headlinerHex(b); (Z.headliner || []).forEach((m) => setMat(m, (bm) => (!hh ? bm : bm.map ? recolorMat(bm, hh, null, 1, true) : plainSeat(bm, hh)))); }
     // the dash display: a live cluster & iDrive screen (drawCarScreen, redrawn a few times a second while it's on), mapped across
     // the panel's face from the driver's side to the middle
-    (Z.screen || []).forEach((m) => {
+    (Z.screen || []).forEach((m) => { if (/^int_(gauges|cluster)/.test(m.name)) return; /* (the live dials & the dark panel behind them) */
       if (!m.userData.scrUV) { const g = m.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, h = model.holder, bx = new THREE.Box3(), v = V(0, 0, 0), L = new Map(); h.updateMatrixWorld(true); m.updateMatrixWorld(true);
         for (let k = 0; k < n; k++) { const vi = ix ? ix.getX(k) : k; if (L.has(vi)) continue; v.fromBufferAttribute(p, vi).applyMatrix4(m.matrixWorld); h.worldToLocal(v); L.set(vi, v.clone()); bx.expandByPoint(v); }
         const uv = new Float32Array(p.count * 2); L.forEach((w, vi) => { uv[2 * vi] = (w.z - bx.min.z) / Math.max(1e-3, bx.max.z - bx.min.z); uv[2 * vi + 1] = (w.y - bx.min.y) / Math.max(1e-3, bx.max.y - bx.min.y); });
@@ -22350,8 +22311,8 @@ const same = !!parked && parked.lay === drive.lay, tyw = TRL.yaw; if (same) Obje
     i: () => { if (DMG.gone.grille) return; DMG.gone.grille = 2; throwOff(zoneMs('grille').filter((m) => m.visible), truckV(0.6).add(new THREE.Vector3(rn(1), 2.2, rn(1))), 0.08, 7); },
     x: (o) => { const n = V3(o, 5), h = shotRay(DT, toWorld(V3(o, 2).addScaledVector(n, 0.05)), dirW(n).negate(), 0.14, false, DU); if (!h) return; const K = shotKind(h); if (K === 'aux' || K === 'top' || K === 'roof' || K === 'glass') shotHit(h, 1, !!o[8], false, K); } };
   function dmgIn(r, s) { // (s: their list as it came, or '' — nothing wrong with it)
-    if (s === r.dmS && r.dmG === r.g) return; r.dmS = s; if (r.dmG !== r.g) { r.dmG = r.g; r.dEp = 0; r.dAt = 0; r.dQ = []; r.dNew = performance.now(); }
-    let o = null; try { o = s ? JSON.parse(s) : null; } catch (e) { return; } if (!o || o[0] !== r.dEp) { if (r.dmg.any) onTheirs(r, unDamage, true); r.dEp = o ? o[0] : 0; r.dAt = 0; r.dQ = []; if (!o) return; }
+    if (s === r.dmS && r.dmG === r.g) return; const fresh = r.dmG !== r.g; r.dmS = s; if (fresh) { r.dmG = r.g; r.dEp = 0; r.dAt = 0; r.dQ = []; r.dNew = performance.now(); }
+    let o = null; try { o = s ? JSON.parse(s) : null; } catch (e) { return; }    if (!o || o[0] !== r.dEp) { if (r.dmg.any && (fresh || r.dEp || !o)) onTheirs(r, unDamage, true); /* (their very first list after being whole doesn't undo the holes you just put in them) */ r.dEp = o ? o[0] : 0; r.dAt = 0; r.dQ = []; if (!o) return; }
     o[6].forEach((q) => { if (q[0] > r.dAt) { r.dQ.push(q); r.dAt = q[0]; } }); r.dSt = o;
   }
   function dmgSync(r, dt, paved) { // (every frame)

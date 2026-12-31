@@ -2,7 +2,7 @@
    internet. The game page itself always comes fresh from the site when there is internet, so updates show up right away.
    (Only the game's own files and its pinned libraries: accounts, music and the front page of the site are never touched.) */
 const PAGES = 'dc-pages-1', FILES = 'dc-files-1', BASE = new URL('./', self.location).pathname;
-const PAGE = /^(daygo(\.html)?|firebase-config\.js)$/, OURS = /^(car\.glb|(models|trees|sounds|icons)\/.+|app\.webmanifest)$/;
+const PAGE = /^(daygo(\.html)?|firebase-config\.js|gore-config\.js)$/, OURS = /^(car\.glb|(models|trees|sounds|icons)\/.+|app\.webmanifest)$/;
 const CDN = /^https:\/\/(dl\.polyhaven\.org|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|cdn\.tailwindcss\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|www\.gstatic\.com\/firebasejs)\//;
 const checked = new Set(); // files already compared with the site since this worker woke up
 

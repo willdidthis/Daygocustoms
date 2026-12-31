@@ -44,3 +44,21 @@ ONE-SHOTS (play once: under 2 seconds)
 
 Silence at the ends is trimmed and loops are blended by the game, so the files don't
 need any editing first. Made with Higgsfield so far: splash, crash, slam, glass, creak, snow.
+
+GUNS, WOUNDS AND VOICES
+=======================
+
+These are all in one file, fx.mp3 (fx.json says where each one is). The computer made
+them from scratch: they are not recordings. To swap one for your own, list it in
+sounds.json by its name, just like above. For more than one take of the same sound, add
+"-2", "-3" and so on:  "flesh": "flesh1.mp3", "flesh-2": "flesh2.mp3"
+
+  shot-pistol, shot-ar, shot-ak, shot-shotgun, shot-dmr, shot-sniper, shot-quiet
+  shot-lmg, shot-hmg, shot-mini, shot-auto, shot-cannon   (the guns on the trucks)
+  far-pistol, far-ar ...   the same guns heard from far away (all but quiet)
+  magout, magin, slide, rack, pump, bolt, belt, shellin   reloading
+  dry        the click of an empty gun
+  case, case-soft, hull   an empty case landing: on something hard, soft, a shotgun shell
+  flesh, bone, tear, burst, spray, drip, land   wounds, and pieces landing
+  stab, pull   the knife going in and coming out
+  yell, scream, cough, choke, gasp, die   voices

@@ -800,65 +800,6 @@ const isSuvV = (v) => !!v && (v.body === 'suv' || v.body === 'suv2'); // (body-o
 const hatchOf = (v) => !!v && (v.body === 'wagon' || v.body === 'hatchback'); // (a lift-up tailgate instead of a trunk lid)
 const driveLayoutLabel = (v) => ({ FWD: 'FRONT-WHEEL DRIVE', AWD: 'ALL-WHEEL DRIVE' }[(v && v.drive) || 'RWD'] || 'REAR-WHEEL DRIVE');
 const CAR_CATS = ['factory', 'engine', 'wheels', 'suspension', 'aero', 'paint', 'interior', 'lights', 'cargo', 'turret', 'character', 'tuning'];
-// The Dexus ISD's part map: its pieces are named (LOD_A_DOOR_LEFT_REAR_…, LOD_A_BOOT_…) and its parts share texture sheets,
-// so each piece is sorted by name rather than by the truck's position rules — clean edges, nothing half one part and half
-// another. t: the triangle's centre (cx, cy, cz, az = |cz|), normal n, the measured truck P, its separate shell's size (comp).
-// undefined: let the general rules decide (the side glass split at the B-pillar); null: plain body.
-function isdZone(name, mat, t) {
-  const n = name.replace(/^LOD_A_/, ''), P = t.P;
-  if (/^GLASS_mm_windows/.test(n)) return 'moonroof';
-  // each door's own glass by name (the general split at the B-pillar put half the rear pane in the front window: rolling
-  // them, the halves slid through each other)
-  if (/^GLASS_(LEFT|RIGHT)(_REAR)?_mm_windows_Vehicle/.test(n)) return (/_REAR/.test(n) ? 'winR' : 'winF') + (/LEFT/.test(n) ? 'D' : 'P');
-  if (/^GLASS_/.test(n)) return mat === 'glass_surr' ? 'glassFrame' : undefined;
-  if (/^HEADLIGHT_LENS/.test(n)) return 'headLens';
-  if (/^TAILLIGHT_LENS/.test(n)) return 'tailLens';
-  if (/^BRAKES_(LEFT|RIGHT)/.test(n)) return 'brakeGlow';
-  if (/^BRAKES_mm|^INTERIOR_mm_lights/.test(n)) return 'brake3';
-  if (/^EXHAUST/.test(n)) return 'exhaust';
-  if (/^HOOD_/.test(n)) return 'hood';
-  if (/^BOOT_mm_ext/.test(n)) return 'trunk';
-  if (/^BOOT_mm_(lights|misc)/.test(n)) return 'taillights'; // (the inner lamps & their trim, on the lid)
-  if (/^MIRROR_GLASS/.test(n)) return 'mirrorGlass';
-  if (/^MIRROR_(LEFT|RIGHT)_mm_ext/.test(n)) return t.n.x < -0.6 ? 'mirrorGlass' : 'mirrors'; // (the whole cap; the glass faces back)
-  if (/^MIRROR_(LEFT|RIGHT)_mm_misc/.test(n)) return 'mirrorBase'; // (the arm to the door: stays black)
-  if (/^DOOR_(LEFT|RIGHT)(_REAR)?_mm_ext/.test(n)) return t.comp && t.comp.sx < 0.36 && t.comp.sy < 0.09 && t.comp.sz < 0.05 ? 'handles' : null; // (each handle is its own little shell)
-  if (/^DOOR_.*_mm_misc/.test(n)) return t.cy > P.cowlY - 0.06 ? 'winTrim' : null;
-  if (/^DOOR_.*_mm_badges/.test(n)) return null;
-  if (/^DOOR_.*_mm_cab/.test(n)) return 'interiorRear';
-  if (/^FRONTBUMPER_mm_ext/.test(n)) return 'frontBumper';
-  if (/^FRONTBUMPER_mm_badges/.test(n)) return t.az < 0.5 ? 'grille' : null;
-  if (/^FRONTBUMPER_mm_windows/.test(n)) return 'fogLens';
-  if (/^FRONTBUMPER_mm_misc/.test(n) && t.comp && t.comp.sz < 0.25 && t.az < 0.12 && t.cy > P.hoodY - 0.45) return 'emblemMount'; // (the oval the maker's emblem sits on: gone with it — clean mesh)
-  if (/^FRONTBUMPER_mm_misc/.test(n)) return t.cy > P.hoodY - 0.45 ? (t.az < 0.42 ? 'grille' : null) : t.az > 0.5 ? 'fogs' : 'fbLower';
-  if (/^REARBUMPER_mm_ext/.test(n)) return 'rearBumper';
-  if (/^REARBUMPER_mm_misc/.test(n)) return t.cy < P.rearBumperY + 0.05 ? 'diffuser' : t.az > 0.35 ? 'rearReflector' : null; // (the red reflector strips under the rear lettering)
-  if (/^REARBUMPER_/.test(n)) return null;
-  if (/^BODY_mm_ext/.test(n)) {
-    if (t.cy > P.roofTop - 0.1 && Math.abs(t.n.y) > 0.55) return 'roof';
-    if (t.cy < P.rockerY + 0.17 && t.az > P.halfW - 0.13 && t.cx < P.xF - P.R0 - 0.04 && t.cx > P.xR + P.R0 + 0.04) return 'sideSkirt';
-    return null;
-  }
-  if (/^BODY_mm_lights/.test(n)) return t.cx > 0 ? (t.az < 0.45 ? 'grille' : 'headlights') : 'taillights';
-  if (/^BODY_mm_misc/.test(n)) {
-    if (t.cy > P.roofTop - 0.15 && t.az < 0.5) return 'moonroofFrame';
-    if (t.cx > P.front - 0.6) return t.az < 0.45 ? 'grille' : 'headlights';
-    if (t.cx > P.cowlX - 0.25 && t.cx < P.cowlX + 0.2 && t.cy > P.hoodY - 0.1 && t.az < P.halfW - 0.1) return 'cowl';
-    return t.cy > P.cowlY - 0.06 && t.az > 0.5 ? 'winTrim' : null;
-  }
-  if (/^CHASSIS_mm_misc/.test(n)) { // (the V8's own plastic cover is one shell, ~0.6 × 0.25 × 0.75 m: its own zone, so a blower can replace it)
-    if (!(t.cx > P.cowlX - 0.05 && t.cx < P.front - 0.3 && t.cy > P.wheelY0 && t.az < P.halfW - 0.12)) return null;
-    const c = t.comp; if (c && c.sx > 0.45 && c.sx < 0.8 && c.sz > 0.5 && c.sz < 0.9 && c.sy < 0.35) return 'engineCover';
-    if (c && c.sz < 0.4 && c.sy < 0.1 && t.cx > P.front - 0.8 && t.cx < P.front - 0.45 && t.cy > P.hoodY - 0.17) return 'engineIntake'; // (the airbox lid & its duct to the cover's nose)
-    return 'engine';
-  }
-  if (/^CHASSIS/.test(n)) return null;
-  if (/^INT_STEERING_WHEEL/.test(n)) return 'steer';
-  if (/^INT_MIRROR_GLASS/.test(n)) return 'rearview';
-  if (/^INT_/.test(n)) return /^(White_Mat01|white_Mat03|Vehicle_Interior_mm_mat01)$/.test(mat) ? 'seats' : /mm_mat04$/.test(mat) ? 'carpet' : /mm_mat02$/.test(mat) ? null : 'dash';
-  if (/^INTERIOR_mm_cab/.test(n)) return t.cx < (t.prof.cabRear - 0.12) ? 'trunkInner' : 'interiorRear';
-  return null;
-}
 // what the truck rules call a bed, steps, guard or arch-trim band is plain body on a car
 const CAR_NO_ZONE = new Set(['bed', 'bedCut', 'bedCover', 'bumperCap', 'guard', 'guardMount', 'oemStrut', 'liner', 'steps', 'trimF1', 'trimF2', 'trimR1', 'trimR2', 'valance']);
 // The DMW 1D's part map. Its pieces are unnamed meshes under named groups (FRONT_BUMPER, REAR_BUMPER, MOTORHOOD, DOOR_L / R,
@@ -1383,6 +1324,8 @@ const box = (u, v, w, h) => { x.fillStyle = '#0d161c'; rideRR(x, u, v, w, h, 9);
 [[56, 'PITCH', st.pitch], [140, 'ROLL', st.roll]].forEach(([v, n, q]) => { const r = (q * Math.PI) / 180; x.save(); x.translate(50, v); x.rotate(n === 'PITCH' ? -r : r); x.strokeStyle = Math.abs(q) > 28 ? '#ff3b2a' : '#38c172'; x.lineWidth = 5; x.beginPath(); x.moveTo(-30, 0); x.lineTo(30, 0); x.stroke(); x.fillStyle = '#dfe9f0'; if (n === 'PITCH') { x.fillRect(-18, -15, 36, 9); x.fillRect(-9, -23, 18, 9); } else { x.fillRect(-14, -16, 28, 10); x.fillRect(-10, -25, 20, 10); } x.restore(); T(Math.round(Math.abs(q)) + '°', 106, v - 6, F(25), '#ffffff'); T(n, 106, v + 14, F(13), '#9fb2bf'); });
 T(st.gear, 440, 52, F(64), st.gear === 'R' ? '#ff6a2a' : '#ffffff'); T(`${st.man ? 'MANUAL' : 'AUTO'} · 4x4`, 440, 92, F(15), '#ff9a1f'); [[124, 'FUEL', st.fuel, st.fuel < 0.15 ? '#ff3b2a' : '#38c172'], [162, 'TEMP', (st.temp - 40) / 200, st.temp > 215 ? '#ff3b2a' : '#2fb7ff']].forEach(([v, n, q, c]) => { T(n, 388, v - 12, F(13), '#9fb2bf', 'left'); if (n === 'TEMP') T(Math.round(st.temp) + '°F', 492, v - 12, F(14), '#dfe9f0', 'right'); x.fillStyle = '#1b2830'; x.fillRect(388, v, 104, 12); x.fillStyle = c; x.fillRect(388, v, 104 * Math.max(0, Math.min(1, q)), 12); });
 T(`${odo} mi`, 22, 224, F(21), '#dfe9f0', 'left'); T(st.clock, 256, 224, F(21), '#dfe9f0'); T(`${st.out}°F outside`, 490, 224, F(19), '#dfe9f0', 'right'); }
+// The Dexus ISD's live gauges sit in the hooded dials of its dash
+function isdFix(obj) { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.117), dashLive().mat); me.name = 'int_gauges__z_screen'; me.position.set(0.4495, 0.853, -0.36); me.rotation.y = -Math.PI / 2; me.castShadow = false; obj.add(me); obj.userData.gauges = 1; }
 function dacomaFix(obj) { { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.117), dashLive().mat); me.name = 'int_gauges__z_screen'; me.position.set(0.6075, 1.21, -0.4); me.rotation.y = -Math.PI / 2; me.castShadow = false; obj.add(me); obj.userData.gauges = 1; }
   { /* the header over the back window: the roof's edge sat up to 4 cm above the back of the cab with nothing between them */ let R = null, C = null; obj.traverse((o) => { if (o.isMesh && /^body_roof__/.test(o.name)) R = R || o; else if (o.isMesh && /^body_cabback__/.test(o.name)) C = C || o; });
     if (R && C) { obj.updateMatrixWorld(true); const I = obj.matrixWorld.clone().invert(), pts = (m) => { const a = m.geometry.attributes.position, M4 = I.clone().multiply(m.matrixWorld), L = []; for (let i = 0; i < a.count; i++) L.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(M4)); return L; }, A = pts(R), B = pts(C), x0 = Math.min(...A.map((p) => p.x)), y0 = Math.max(...B.map((p) => p.y));
@@ -1467,21 +1410,9 @@ const STOCK_MODELS = {
       { mat: /^Cabin_C$/, size: 512, rects: [[200, 50, 246, 308, 'heal']] }, { mat: /^Logo_D$/, size: 512, rects: [[0, 228, 194, 318, '#1b1c1e'], [0, 408, 224, 512, '#232425'], [236, 456, 512, 512, '#232425']] }, { mat: /^Logo$/, size: 512, rects: [[24, 180, 178, 234, '#232425'], [26, 284, 264, 404, '#232425'], [24, 414, 484, 504, '#232425']] },
       { mat: /^Light$/, size: 512, rects: [[358, 122, 486, 164, 'heal'], [44, 462, 334, 510, 'heal']] }, { mat: /^RaptorENG_(T|Plastic)$/, size: 512, rects: [[0, 26, 512, 70, '#141414'], [0, 466, 296, 512, '#17181a']] }, { mat: /^(Rim_T|material)$/, size: 256, rects: [[0, 221, 256, 256, '#262627']] }],
     ownEngine: true, engMat: /ENG|caalb/, engCover: /^RaptorMETAL_ENG$/ } }, // (its engine is all there: nothing of the Dundra's goes on top of it)
-  'Dexus|ISD|2nd Gen': { url: 'models/dexus-isd.glb', ident: {}, prof: { car: true, detailed: true, cluster: [-0.005, -0.071, 0, 0.32, 0.125, 0.22], paint: /^Vehicle_Exterior_mm_ext$/, paintTol: 1.3,
-    // (the headlamp lenses — "Glass_light" — and the black glass surrounds aren't windows: they took the window tint and went black)
-    glass: /^(Vehicle_Exterior_mm_windows|d_glass)$/, notGlass: /^(Glass_light|glass_surr|Light_Emiss|Light_Red_glass)$/,
-    // the badge sheet also holds the grille mesh, reflectors and a sensor plate: only its logos go (L emblem front & rear, the
-    // trunk lettering, the fender emblems) — back in developer mode
-    uvCut: [{ mat: /^Vehicle_Exterior_mm_badges$/, size: 256, rects: [[0, 100, 94, 160], [0, 218, 256, 256], [8, 160, 186, 216]] }], // (every material is "Exterior", only _ext is the paint)
-    // the maker's name in the cabin (radio face, door-sill plates, the centre screen, the wheel's horn pad) painted out
-    texFill: [{ mat: /^Vehicle_Interior_mm_int$/, size: 1024, rects: [[250, 372, 336, 396, '#1f1f20'], [766, 528, 1012, 1012, '#060606']] },
-      { mat: /^Vehicle_Exterior_mm_cab$/, size: 512, rects: [[188, 112, 242, 136, '#0b0b0d'], [64, 404, 104, 442, '#262628']] },
-      { mat: /^Vehicle_Interior_mm_sw$/, size: 512, rects: [[440, 410, 512, 508, '#262628'], [10, 455, 118, 508, '#18181a']] }, { mat: /^Vehicle_Exterior_mm_wheel$/, size: 100, rects: [[47, 47, 53, 53, 'heal'], [84, 83, 100, 100, '#1a1a1c']] }], // (… and the caps of its own wheels)
-    zoneOf: isdZone, plateY: { rear: 0.8 }, // (the plate goes in the trunk lid's recess, between the lamps)
-    // each door on its own hinges (front & rear doors are close enough that the generic rule welded them together), with its
-    // own glass; the trunk lid (and everything on it) swings up on its hinges
-    doorGroups: [/(^|_)DOOR_LEFT_(?!REAR)/, /(^|_)DOOR_LEFT_REAR/, /(^|_)DOOR_RIGHT_(?!REAR)/, /(^|_)DOOR_RIGHT_REAR/], doorGlass: /GLASS_(LEFT|RIGHT)/, trunk: /BOOT/,
-    trackIn: 0.025 } }, // (its wheels were modelled flush with the fender lips)
+  'Dexus|ISD|2nd Gen': { url: 'models/dexus-isd-2.glb', ident: {}, prof: { car: true, detailed: true, fix: isdFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+    // (built from scratch: tools/build-isd.js. Every piece says what it is, each door is its own group with its own glass, the trunk lid carries its half of the lamps)
+    plateY: { rear: 0.77 }, doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
   'Dexus|DS|7th Gen': { url: 'models/dexus-ds.glb', ident: {}, prof: { fill: { like: /^Object_14/, strips: [[[[1.856, 0.802, 0.769], [1.919, 0.787, 0.698], [1.945, 0.78, 0.666], [1.98, 0.771, 0.622], [2.035, 0.758, 0.557]], [[1.871, 0.785, 0.801], [1.897, 0.777, 0.77], [1.949, 0.765, 0.705], [2.008, 0.752, 0.626], [2.061, 0.738, 0.557]]]] }, car: true, detailed: true, cluster: [-0.055, -0.066, -0.015, 0.27, 0.108, 0.22], paint: /^(Meshpart1Mtl|Part1Mtl)$/, glass: /^(Glass11Mtl|Glass21Mtl|GlassRl1Mtl|Window3Mtl)$/,
     notGlass: /^(Lightglass1Mtl|Interior(Rl)?2Mtl|Rb[34]1Mtl)$/,
     badges: /\| (Meshpart3Mtl|Nummernschild\dMtl|Part3Mtl)$/, // (the L emblems front & back, the "ES HYBRID" plates)
@@ -2715,7 +2646,7 @@ const CAR_FINALS = [[2.937, 'Factory 2.94'], [3.27, '3.27'], [3.58, '3.58'], [3.
 // voice. tune: performance & tuning menus (every car has them now).
 // induction: 'na' (supercharger kits) or 'turbo' (bigger turbos). frontW: weight on the front axle.
 const CAR_SPECS = {
-  'Dexus|ISD|2nd Gen': { gears: [4.596, 2.724, 1.863, 1.464, 1.231, 1.0, 0.824, 0.685], rev: 3.21, final: 2.937, redline: 6800, up: 6550, down: 3000, vmax: 76, shiftT: 0.07, power: 0.79, cyl: 8, tune: true, induction: 'na', frontW: 0.53, box: '8-speed automatic', bay: { kind: 'v8', own: true },
+  'Dexus|ISD|2nd Gen': { gears: [4.596, 2.724, 1.863, 1.464, 1.231, 1.0, 0.824, 0.685], rev: 3.21, final: 2.937, redline: 6800, up: 6550, down: 3000, vmax: 76, shiftT: 0.07, power: 0.79, cyl: 8, tune: true, induction: 'na', frontW: 0.53, box: '8-speed automatic', bay: { kind: 'v8', own: false },
     voice: 'a high-revving cross-plane V8 with a dual-stage intake: it howls when the second intake port opens at about 3,600 rpm and pulls to 6,800.', exhaust: 'Factory quad-stack exhaust', exhaustDesc: 'The factory system out to the four stacked tips — already raspy at the top end.' },
   'Dexus|DS|7th Gen': { gears: [5.519, 3.184, 2.05, 1.492, 1.235, 1.0, 0.801, 0.673], rev: 4.221, final: 2.995, redline: 6600, up: 6200, down: 2500, vmax: 58, shiftT: 0.13, power: 0.78, cyl: 6, tune: true, induction: 'na', frontW: 0.61, box: '8-speed automatic', bay: { kind: 'v6t', own: false },
     voice: 'the smooth 3.5 V6 — near-silent at a cruise, a clean snarl when you wind it out to 6,600.', exhaust: 'Factory dual exhaust (hidden tips)', exhaustDesc: 'Quiet and refined, the tips tucked behind the bumper.' },
@@ -16779,7 +16710,8 @@ if (w.n < 12 || pend.size || BAT.busy(r.g) || now - last < 180) return true; if 
     // (nothing may change that a shader is made for, or every material looks up its shader again, twice a frame: the truck is left
     // out of the picture by its layers — its lamps stay in the count, dark — and the sky's own light is lent to the same texture)
     const hide = [dust, rain, speedLn, MARKS.mesh].filter(Boolean), prev = hide.map((o) => o.visible), rt0 = renderer.getRenderTarget(), ex = renderer.toneMappingExposure, sm = renderer.shadowMap.autoUpdate, was = [], pE = renderer.properties.get(envCap.rt.texture), gl0 = pE.__webglTexture, pW = envCap.world ? renderer.properties.get(envCap.world.texture) : null, glW = pW && pW.__webglTexture;
-    hide.forEach((o) => { o.visible = false; }); BAT.hide = true; truck.traverse((o) => { if (o.isLight) { was.push(o, o.intensity); o.intensity = 0; } else { was.push(o, o.layers.mask); o.layers.mask = 0; } });
+    hide.forEach((o) => { o.visible = false; }); BAT.hide = true; const out = (o) => { if (o.isLight) { was.push(o, o.intensity); o.intensity = 0; } else { was.push(o, o.layers.mask); o.layers.mask = 0; } }; truck.traverse(out);
+    /* …and whoever sits in it: the camera is right beside their head, so the paint showed a giant face */ { const p = envCap.cam.position; scene.children.forEach((k) => { if (k.name === 'character' && k.visible) { const e = k.matrixWorld.elements; if (Math.hypot(e[12] - p.x, e[14] - p.z) < 2.4) k.traverse(out); } }); }
     pE.__webglTexture = renderer.properties.get(envState.rt.texture).__webglTexture; if (pW) pW.__webglTexture = pE.__webglTexture; renderer.toneMappingExposure = -1; renderer.shadowMap.autoUpdate = false;
     const mu = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false; renderer.setRenderTarget(envCap.crt, envCap.face); renderer.render(scene, envCap.cam.children[envCap.face]); renderer.setRenderTarget(rt0); scene.matrixWorldAutoUpdate = mu;
     pE.__webglTexture = gl0; if (pW) pW.__webglTexture = glW; renderer.toneMappingExposure = ex; renderer.shadowMap.autoUpdate = sm; hide.forEach((o, i) => { o.visible = prev[i]; }); BAT.hide = false; for (let i = 0; i < was.length; i += 2) { const o = was[i]; if (o.isLight) o.intensity = was[i + 1]; else o.layers.mask = was[i + 1]; }
@@ -17806,6 +17738,8 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
       if (t.userData.env1 === undefined) t.userData.env1 = t.envMapIntensity; t.envMapIntensity = Math.min(1.1, t.userData.env1) * (0.45 + (t.metalness > 0.5 ? 0.5 : 1.75) * Math.pow(1 - THREE.MathUtils.smoothstep(lumOf(t), 0.004, 0.26), 2)); return t; }; // (black plastic & leather get more: your eyes open up in a dark cabin, and a dash in daylight is never pitch black)
     CAB_ZONES.forEach((z) => (model.zones[z] || []).forEach((m) => { m.material = Array.isArray(m.material) ? m.material.map(dim) : dim(m.material); }));
   }
+  // (each car keeps its own arch line: a car fitted in the background, or a quick switch, left its line on the one you see, and that one's tires lost their tops)
+  function ownArches() { archU.uArchM.of = model; const a = model.arch; archU.uArchOn.value = a ? 1 : 0; if (!a) return; for (let i = 0; i < 16; i++) { archU.uArchF.value[i] = a.F[i]; archU.uArchR.value[i] = a.R[i]; } archU.uArchX.value.copy(a.X); archU.uArchMid.value = a.mid; archU.uArchZ.value = a.Z; }
   function measureArches() {
     archU.uArchOn.value = 0; if (!model || !(model.prof && model.prof.car)) return;
     const P = base.P, h = model.holder, R = P.R0 || 0.33, lp = V(0, 0, 0); h.updateMatrixWorld(true);
@@ -17820,6 +17754,7 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
       lp.set(x0, 0, 0); h.worldToLocal(lp); archU.uArchX.value[k0] = lp.x; archU.uArchX.value[k1] = dx;
     });
     lp.set((P.xF + P.xR) / 2, 0, 0); h.worldToLocal(lp); archU.uArchMid.value = lp.x; archU.uArchZ.value = P.halfW - 0.36; archU.uArchOn.value = 1;
+    archU.uArchM.of = model; model.arch = { F: archU.uArchF.value.slice(), R: archU.uArchR.value.slice(), X: archU.uArchX.value.clone(), mid: lp.x, Z: P.halfW - 0.36 };
     const clipAll = (o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(archClip); };
     wheels.forEach((w) => w.traverse(clipAll)); (model.wheelPieces || []).forEach(clipAll); (model.wheelMats || new Set()).forEach(archClip);
   }
@@ -19165,28 +19100,36 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
       [1, -1].forEach((s) => {
         const B = bx[s]; if (B.isEmpty()) return;
         const zi = Math.min(Math.abs(B.min.z), Math.abs(B.max.z)), zo = Math.max(Math.abs(B.min.z), Math.abs(B.max.z)), y0 = B.min.y, y1 = B.max.y;
-        const at = (t, yk) => { const p = hit(lens, y0 + (y1 - y0) * yk, s * (zi + 0.03 + (zo - zi - 0.06) * t), B.max.x + 0.6, -1); return p; };
+        // (a lamp that sweeps up & round the corner isn't a box: heights are taken between the lens's own lower & upper edge at each spot across it,
+        // and depths go square into the lens, not straight back along the car)
+        const edge = (z) => { let a = null, c = null; for (let k = 0; k <= 30; k++) { const y = y0 + ((y1 - y0) * k) / 30; if (hit(lens, y, z, B.max.x + 0.6, -1)) { if (a === null) a = y; c = y; } } return a === null || c - a < 0.012 ? null : [a + 0.002, c - 0.002]; };
+        const nAt = (p) => { const q = (dy, dz) => hit(lens, p.y + dy, p.z + dz, B.max.x + 0.6, -1), e = 0.006, a = q(e, 0) || p, b0 = q(-e, 0) || p, c = q(0, e) || p, d = q(0, -e) || p, sl = (u, w, k) => { const l = u[k] - w[k]; return Math.abs(l) < 1e-6 ? 0 : THREE.MathUtils.clamp((u.x - w.x) / l, -2.5, 2.5); }; return V(1, -sl(a, b0, 'y'), -sl(c, d, 'z')).normalize(); };
+        const at = (t, yk) => { const z = s * (zi + 0.03 + (zo - zi - 0.06) * t), e = edge(z); return e ? hit(lens, e[0] + (e[1] - e[0]) * yk, z, B.max.x + 0.6, -1) : null; };
+        const back = (p, r) => { const n = nAt(p); return Math.max(0.039, 0.012 + r * Math.hypot(n.z, n.y) / Math.max(0.35, n.x)); }; // (how far back a round lens of that size clears the glass)
         { // the housing's back: the lens's shape set 5 cm in behind it
-          const NZ = 12, NY = 6, pos = [], idx = [], grid = [];
-          for (let j = 0; j <= NY; j++) for (let i = 0; i <= NZ; i++) { const p = hit(lens, y0 + 0.01 + ((y1 - y0 - 0.02) * j) / NY, s * (zi + 0.01 + ((zo - zi - 0.02) * i) / NZ), B.max.x + 0.6, -1); grid.push(p); pos.push(p ? p.x - 0.05 : B.min.x, p ? p.y : y0, p ? p.z : s * zi); }
-          for (let j = 0; j < NY; j++) for (let i = 0; i < NZ; i++) { const a = j * (NZ + 1) + i, b2 = a + 1, c = a + NZ + 1, d2 = c + 1; if (grid[a] && grid[b2] && grid[c] && grid[d2]) idx.push(a, c, b2, b2, c, d2); }
+          const NZ = 18, NY = 4, pos = [], idx = [], grid = [], cz = [];
+          for (let i = 0; i <= NZ; i++) { const z = s * (zi + 0.004 + ((zo - zi - 0.008) * i) / NZ), e = edge(z); if (e) cz.push([z, e]); }
+          const NC = cz.length, NR = NY + 3; // (rows: the lens's lower edge, the back from bottom to top, its upper edge: the first & last are the walls)
+          for (let j = 0; j < NR; j++) for (let i = 0; i < NC; i++) { const [z, e] = cz[i], w = j === 0 || j === NR - 1, yk = THREE.MathUtils.clamp((j - 1) / NY, 0, 1), p = hit(lens, e[0] + (e[1] - e[0]) * yk, z, B.max.x + 0.6, -1), n = p && !w ? nAt(p) : null; grid.push(p); const dp = w ? 0.002 : 0.05; pos.push(p ? p.x - dp * (n ? n.x : 1) : B.min.x, p ? p.y - (n ? n.y * dp : 0) : y0, p ? p.z - (n ? n.z * dp : 0) : s * zi); }
+          for (let j = 0; j < NR - 1; j++) for (let i = 0; i < NC - 1; i++) { const a = j * NC + i, b2 = a + 1, c = a + NC, d2 = c + 1; if (grid[a] && grid[b2] && grid[c] && grid[d2]) idx.push(a, c, b2, b2, c, d2); }
           if (idx.length) { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setIndex(idx); hg.computeVertexNormals(); add(mk(hg, housM)); }
         }
         // the projectors: one big main projector and a smaller high beam (the DRL & halo units), each a black barrel with its glass
         // lens and a chrome trim ring
         if (!H.quad) [[0.3, 0.5, 0.036], [0.66, 0.52, 0.028]].forEach(([t, yk, r]) => { const p = at(t, yk); if (!p) return;
-          const bar = add(cylAxis(r * 1.12, 0.07, projM, 'x', 28)); bar.position.set(p.x - 0.075, p.y, p.z);
-          const lz = mk(new THREE.CircleGeometry(r, 28), beamM); lz.rotation.y = Math.PI / 2; lz.position.set(p.x - 0.039, p.y, p.z); add(lz);
-          const ring = mk(new THREE.TorusGeometry(r * 1.1, 0.004, 6, 28), M.chrome); ring.rotation.y = Math.PI / 2; ring.position.set(p.x - 0.04, p.y, p.z); add(ring); });
+          const e = edge(p.z), rr = Math.min(r, (e[1] - e[0]) * 0.42), k = rr / r, bk = back(p, rr); // (no bigger than the lamp is tall there)
+          const bar = add(cylAxis(rr * 1.12, 0.07, projM, 'x', 28)); bar.position.set(p.x - bk - 0.036, p.y, p.z);
+          const lz = mk(new THREE.CircleGeometry(rr, 28), beamM); lz.rotation.y = Math.PI / 2; lz.position.set(p.x - bk, p.y, p.z); add(lz);
+          const ring = mk(new THREE.TorusGeometry(rr * 1.1, 0.004 * k, 6, 28), M.chrome); ring.rotation.y = Math.PI / 2; ring.position.set(p.x - bk - 0.001, p.y, p.z); add(ring); });
         if (H.drl || H.quad) { // the light-guide bar: along the bottom of the lamp, sweeping up its outer end
-          const pts = []; for (let i = 0; i <= 18; i++) { const t = i / 18, p = at(t, 0.16 + 0.6 * THREE.MathUtils.smoothstep(t, 0.74, 1)); if (p) pts.push([p.x - 0.014, p.y, p.z]); }
+          const pts = []; for (let i = 0; i <= 18; i++) { const t = i / 18, p = at(t, 0.13 + 0.6 * THREE.MathUtils.smoothstep(t, 0.74, 1)); if (p) { const n = nAt(p); pts.push([p.x - 0.014 * n.x, p.y - 0.014 * n.y, p.z - 0.014 * n.z]); } }
           if (pts.length > 3) add(tubeMesh(pts, 0.0045, drlM, 48));
         }
         if (H.quad) [0.2, 0.4, 0.6].forEach((t) => { const p = at(t, 0.55); if (!p) return;
-          const cube = add(rbox(p.x - 0.075, p.x - 0.03, p.y - 0.024, p.y + 0.024, p.z - 0.026, p.z + 0.026, new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.35, metalness: 0.5 }), 0.006)); void cube;
-          const lz = mk(new THREE.CircleGeometry(0.019, 24), beamM); lz.rotation.y = Math.PI / 2; lz.position.set(p.x - 0.029, p.y, p.z); add(lz);
-          const ring = mk(new THREE.TorusGeometry(0.021, 0.003, 6, 24), M.chrome); ring.rotation.y = Math.PI / 2; ring.position.set(p.x - 0.0295, p.y, p.z); add(ring); });
-        if (H.halo) [0.3, 0.58].forEach((t) => { const p = at(t, 0.52); if (!p) return; const ring = mk(new THREE.TorusGeometry(0.032, 0.0035, 8, 40), drlM); ring.rotation.y = Math.PI / 2; ring.position.set(p.x - 0.03, p.y, p.z); add(ring); });
+          const bk = Math.max(0.03, back(p, 0.03) - 0.006), cube = add(rbox(p.x - bk - 0.045, p.x - bk, p.y - 0.024, p.y + 0.024, p.z - 0.026, p.z + 0.026, new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.35, metalness: 0.5 }), 0.006)); void cube;
+          const lz = mk(new THREE.CircleGeometry(0.019, 24), beamM); lz.rotation.y = Math.PI / 2; lz.position.set(p.x - bk + 0.001, p.y, p.z); add(lz);
+          const ring = mk(new THREE.TorusGeometry(0.021, 0.003, 6, 24), M.chrome); ring.rotation.y = Math.PI / 2; ring.position.set(p.x - bk + 0.0005, p.y, p.z); add(ring); });
+        if (H.halo) [[0.3, 0.036], [0.66, 0.028]].forEach(([t, r]) => { const p = at(t, 0.52); if (!p) return; const e = edge(p.z), rr = Math.min(r, (e[1] - e[0]) * 0.42) * 1.1; const ring = mk(new THREE.TorusGeometry(rr, 0.0035, 8, 40), drlM); ring.rotation.y = Math.PI / 2; ring.position.set(p.x - back(p, rr / 1.1) + 0.005, p.y, p.z); add(ring); });
       });
     }
     const tl = Z.tailLens || [];
@@ -19195,7 +19138,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
       [1, -1].forEach((s) => {
         const B = bx[s]; if (B.isEmpty()) return;
         const zi = Math.min(Math.abs(B.min.z), Math.abs(B.max.z)), zo = Math.max(Math.abs(B.min.z), Math.abs(B.max.z)), y0 = B.min.y, y1 = B.max.y;
-        [0.32, 0.66].forEach((yk) => { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, p = hit(tl, y0 + (y1 - y0) * yk, s * (zi + 0.015 + (zo - zi - 0.03) * t), B.min.x - 0.6, 1); if (p) pts.push([p.x + 0.012, p.y, p.z]); } if (pts.length > 3) add(tubeMesh(pts, 0.0055, barM, 32)); });
+        [0.32, 0.66].forEach((yk) => { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, yy = y0 + (y1 - y0) * yk, zz = s * (zi + 0.015 + (zo - zi - 0.03) * t), p = hit(tl, yy, zz, B.min.x - 0.6, 1), o = p && (Z.tailGlass || []).length ? hit(Z.tailGlass, yy, zz, B.min.x - 0.6, 1) : null; if (p) pts.push([o && p.x - o.x > 0.004 ? p.x - 0.006 : p.x + 0.012, p.y, p.z]); } /* (behind a clear lens, or on a solid red one under its cover glass) */ if (pts.length > 3) add(tubeMesh(pts, 0.0055, barM, 32)); });
       });
     }
   }
@@ -19340,9 +19283,10 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
         // (the roof's back edge: walking back over the roof, the last point before the back glass starts — or before it drops away)
         const glassS = new Set(model.glassMats), roofL = model.probeTargets.filter((m) => m.visible);
         const rz = (z) => { let last = null; for (let x = P.cowlX - 0.5; x > P.rear + 0.3; x -= 0.02) { rc.set(V(x, P.roofTop + 1, z).applyMatrix4(K), V(0, -1, 0).transformDirection(K)); rc.far = 3; const hs = rc.intersectObjects(roofL, false); if (!hs.length) break;
-          const mt = hs[0].object.material, p = hs[0].point.clone().applyMatrix4(inv), gl = (Array.isArray(mt) ? mt : [mt]).some((q) => glassS.has(q)) && p.y < P.roofTop - 0.05; // (a moonroof up in the roof is still roof)
+          const mt = hs[0].object.material, p = hs[0].point.clone().applyMatrix4(inv), gl = (Array.isArray(mt) ? mt : [mt]).some((q) => glassS.has(q)) && !(Z.moonroof || []).includes(hs[0].object) && p.y < P.roofTop - 0.05; // (a moonroof up in the roof is still roof)
           if (gl || p.y < P.roofTop - 0.16) { if (last) break; continue; } last = p; } return last; };
-        const secs = []; for (let z = -0.5; z <= 0.5 + 1e-6; z += 0.1) { const p = rz(z); if (!p) continue; secs.push([[p.x + 0.02, p.y + 0.004, z], [p.x - 0.1, p.y - 0.035, z], [p.x - 0.1, p.y - 0.043, z], [p.x + 0.02, p.y - 0.006, z]]); }
+        const secs = []; for (let z = -0.5; z <= 0.5 + 1e-6; z += 0.1) { const p = rz(z); if (!p) continue; const under = (x) => { rc.set(V(x, P.roofTop + 1, z).applyMatrix4(K), V(0, -1, 0).transformDirection(K)); rc.far = 3; const hs = rc.intersectObjects(roofL, false); return hs.length ? hs[0].point.clone().applyMatrix4(inv).y : -9; };
+          const yb = Math.max(p.y - 0.035, Math.min(p.y, under(p.x - 0.1) + 0.012)), ym = Math.max((p.y + 0.004 + yb) / 2, Math.min(p.y + 0.01, under(p.x - 0.04) + 0.007)); /* (a curved back glass rises over a straight visor) */ secs.push([[p.x + 0.02, p.y + 0.004, z], [p.x - 0.04, ym, z], [p.x - 0.1, yb, z], [p.x - 0.1, yb - 0.008, z], [p.x + 0.02, p.y - 0.006, z]]); }
         if (secs.length > 2) body.add(loftMesh(secs, mat));
       }
     }
@@ -19624,7 +19568,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
     // (a touch richer than the swatch: the leather's own dark grain pulled the colour toward black — reds read brown)
     const IC = b.intColor || 'stock', hex0 = IC === 'stock' ? null : (INTERIOR_COLORS[IC] || {}).hex, hex = hex0 && IC !== 'black' && IC !== 'charcoal' ? '#' + new THREE.Color(hex0).offsetHSL(0, 0.16, 0.04).getHexString() : hex0;
     (Z.seats || []).forEach((m) => setMat(m, (bm) => (!hex ? bm : bm.map ? recolorMat(bm, hex, null, 1.08) : plainSeat(bm, hex))));
-    (Z.interiorRear || []).forEach((m) => setMat(m, (bm) => (hex && bm.map ? recolorMat(bm, hex, own.cabRects || ISD_CAB_RECTS, 0.85) : bm)));
+    (Z.interiorRear || []).forEach((m) => setMat(m, (bm) => (!hex ? bm : bm.map ? recolorMat(bm, hex, own.cabRects || ISD_CAB_RECTS, 0.85) : /Leather/.test(bm.name) ? plainSeat(bm, hex) : bm)));
     // a spindle grille drawn as a real mesh (the low-poly DS's insert is a flat dark panel): its trim's pattern, in your grille colour
     if (own.grilleMesh) { const zc = (b.zoneColors || {}).grille, kind = own.grilleMesh(base.vehicle); (Z.grille || []).forEach((m) => setMat(m, () => grilleMeshMat(kind, zc && !zc.match ? zc.hex : zc && zc.match ? b.color : null, zc ? zc.finish : null))); }
     // a car's own headliner (the lining the model came with): your headliner colour over its texture's grain
@@ -27862,6 +27806,7 @@ house.position.copy(model.holder.worldToLocal(truck.localToWorld(new T.Vector3()
       const p = lastEvt ? pick(lastEvt) : null;
       if (p !== lastHover) { lastHover = p; el.style.cursor = p && p !== 'body' ? 'pointer' : 'grab'; handlers.current.onHoverPart(p); }
     }
+    if (model && archU.uArchM.of !== model) ownArches();
     if (archU.uArchOn.value && model) { model.holder.updateWorldMatrix(true, false); archU.uArchM.value.copy(model.holder.matrixWorld).invert(); } // (the arch line rides with the body)
         outdoor.gq.fine = gfx.tier === 'cinematic'; if (drive.on && drive.wk && !replay.on && Math.abs(drive.u) + Math.abs(drive.vx || 0) > 0.15) { const c = Math.cos(drive.yaw) * Math.sign(drive.u || 1), s = -Math.sin(drive.yaw) * Math.sign(drive.u || 1); for (const w of drive.wk) if (w.W > 0) outdoor.press(w.px, w.pz, c, s, 0.24); } // (grass lies down under the tires)
         COAT.step(Math.min(0.1, raw)); BAT.step(performance.now()); syncCabC(); WAT.step(Math.min(0.1, raw)); { const nw = performance.now(); MAPB.step(camera, nw); MAPB.ST.sort(nw); } if (PREP.on) PREP.step(t); if (!PREP.on || PREP.draw()) { SHW.lazy = drive.on; drawScene(() => FR.draw(camera, t)); MIR.step(camera, raw); SHW.lazy = false; } SHW.step();

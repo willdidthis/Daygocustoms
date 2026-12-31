@@ -854,89 +854,6 @@ function dmw1Zone(name, mat, t) {
   if (t.cy < P.rockerY + 0.17 && t.az > P.halfW - 0.13 && t.cx < P.xF - P.R0 - 0.04 && t.cx > P.xR + P.R0 + 0.04) return 'sideSkirt';
   return null;
 }
-// The DMW D3 Touring (D81) is merged by material (one paint mesh, one window mesh, one lamp atlas…) but each panel is its own
-// shell: these name the shells that open — four doors (with their glass, handles & door cards), the hood, and the tailgate
-// with its glass, spoiler, inner lamps and third brake light. Metres in the fitted body's frame.
-const d81Mat = (mat) => mat.replace(/^BMW_M3TouringRewardRecycled_2022/, '').replace(/_Material$/, '');
-// its side skirt's top (the doors' bottom edge) and the roof panel's edge (where it drops into the rail channel), metres
-const D81_SILL = 0.347, D81_ROOF_Z = 0.556;
-const D81_SLICES = [{ mats: /(Paint|Base|Carbon1)_Material$/, planes: [
-  { axis: 'y', at: D81_SILL, box: { x: [0.74, 1.16], y: [0.15, 0.62], az: [0.7, 1.0] } }, { axis: 'y', at: D81_SILL, box: { x: [-1.16, -0.84], y: [0.15, 0.62], az: [0.7, 1.0] } },
-  { axis: 'x', at: 1.082, box: { y: [0.1, 0.4], az: [0.7, 1.0] } }, { axis: 'x', at: -1.033, box: { y: [0.1, 0.4], az: [0.7, 1.0] } },
-  { axis: 'y', at: 0.968, box: { x: [0.33, 0.61], y: [0.9, 1.05], az: [0.74, 1.06] } }] }, // (the mirror's foot on the door)
-{ mats: /(Coloured|Carbon1)_Material$/, planes: [{ axis: 'az', at: D81_ROOF_Z, box: { x: [-2.0, 0.8], y: [1.25, 1.5] } }] }];
-function d81Parts(s, F) {
-  const m = d81Mat(s.mat), side = s.c.z > 0 ? 'r' : 'l', maxAz = Math.max(Math.abs(s.min.z), Math.abs(s.max.z));
-  if (/Wheel|Calliper/.test(s.mat) || (s.size.x < 0.12 && s.size.y > 0.4)) return null; // (wheels; the seat belts hanging on the B-pillars)
-  if (s.minAz > F.halfW - 0.42 && s.min.y > F.bottom + 0.1 && s.max.y < F.top - 0.05 && s.max.y > F.bottom + 0.4) { // (not the sill trims below the doors)
-    if (s.min.x > -0.46 && s.max.x < 0.84 && s.c.x > -0.34) return 'door_f' + side;
-    if (s.min.x > -1.38 && s.max.x < -0.22) return 'door_r' + side;
-  }
-  if (s.min.x > 0.7 && s.min.y > 0.68 && s.size.x > 0.9 && s.size.y < 0.4 && s.minAz === 0) return 'hood';
-  if (s.min.x < F.rear + 0.62 && s.max.x < F.rear + 0.75 && s.size.x < 0.6 && s.min.y > 0.56 && maxAz < 0.7) return 'trunk';
-  void m; return null;
-}
-function d81Zone(name, mat, t) {
-  const P = t.P, m = d81Mat(mat), c = t.comp, part = (name.match(/^(door_[fr][lr]|hood|trunk)_/) || [])[1] || '';
-  const front = t.cx > P.front - 0.65 && t.cy < P.hoodY - 0.08, rear = t.cx < P.rear + 0.5, cabin = t.cx < P.cowlX - 0.62 && t.cx > P.xR + 0.1 && t.cy < P.cowlY + 0.2 && t.cy > P.rockerY + 0.28 && t.az < P.halfW - 0.1; // (seats, not the carpet)
-  // the door mirrors, whole: the housing is part of the front door's skin, the carbon cap, the black rim and the glass (the black
-  // face toward the back) on it, the turn-signal lens underneath
-  if (/^door_f/.test(part) && t.cx > 0.34 && t.cx < 0.6 && t.cy > 0.968 && t.cy < 1.13 && t.az > 0.74) {
-    if (m === 'Paint' || m === 'Carbon1') return 'mirrors';
-    if (m === 'Window') return 'lampLens';
-    if (m === 'LightA') return null;
-    return m === 'Coloured' && t.n.x < -0.55 ? 'mirrorGlass' : 'mirrorBase';
-  }
-  // the steering wheel: its own shells (rim & spokes, the airbag hub, the buttons & paddles, the carbon trim) — not the column or
-  // the dash behind it, which the measured wheel took along and turned
-  if ((m === 'InteriorA' || m === 'Carbon1') && !part && c && c.b.min.x > 0.17 && c.b.max.x < 0.42 && c.b.min.y > 0.68 && c.b.max.y < 1.1 && c.b.min.z > -0.6 && c.b.max.z < -0.15) return 'steer';
-  // the curved display across the dash (the cluster behind the wheel and the iDrive screen beside it): its face toward the seats
-  if (m === 'InteriorA' && !part && c && c.b.min.x > 0.4 && c.b.max.x < 0.56 && c.b.min.y > 0.84 && c.b.max.y < 1.03 && c.sz > 0.6 && t.n.x < -0.25) return 'screen';
-  // the cargo area behind the rear seats (its floor, rails & sides — under the load cover), the rear-view mirror, the quad tips
-  if (m === 'Coloured' && !part && t.cx < -1.2 && t.cx > P.rear + 0.15 && t.cy > 0.55 && t.cy < 1.15 && t.az < 0.78) return 'trunkInner';
-  if ((m === 'InteriorA' || m === 'Coloured') && t.cx > 0.24 && t.cx < 0.42 && t.cy > 1.19 && t.cy < 1.36 && t.az < 0.14) return 'rearview';
-  if (m === 'Coloured' && t.cx < P.rear + 0.25 && t.cy > 0.27 && t.cy < 0.43 && t.az > 0.15 && t.az < 0.5) return 'exhaust';
-  if (m === 'Window') {
-    if (c && c.sz > 0.12 && t.cy > P.cowlY && t.az > P.halfW + 0.03) return 'mirrorGlass'; // (on the doors' front corners)
-    if (/^door_f/.test(part)) return t.cz > 0 ? 'winFP' : 'winFD';
-    if (/^door_r/.test(part)) return c && c.b.max.x < -1.0 ? null : t.cz > 0 ? 'winRP' : 'winRD'; // (the fixed pane at the back of each rear door)
-    if (front) return 'headLens';
-    if (rear && t.cy < 1.0) return c && c.sx < 0.05 && c.sz < 0.1 && t.az < 0.3 ? 'lampLens' : 'tailGlass';
-    if (part === 'trunk' && t.cy > 1.25 && t.az < 0.25 && c && c.sy < 0.04) return 'tailGlass'; // (the third brake light's cover)
-    return c && c.b.min.x > 0 && t.cy > P.hoodY ? 'winWs' : null; // (the quarter & back glass stay put)
-  }
-  if (m === 'LightA') {
-    // (the two LED modules — their light guides drawn on them — are the running lights; the lenses inside them the beams)
-    if (front) return c && c.sx > 0.08 && c.sx < 0.15 && c.sy < 0.13 && c.sz < 0.16 ? 'drlGlow' : c && c.sx < 0.05 && c.sy < 0.04 && c.sz < 0.1 ? 'headGlow' : 'headlights';
-    if (rear) return t.cy > 1.25 ? 'brake3' : t.cy < 0.65 ? 'rearReflector' : 'taillights';
-    return null;
-  }
-  if (m === 'RED_GLASS') return t.cy < 0.65 ? 'rearReflector' : 'tailLens';
-  if (m === 'Paint') {
-    if (part === 'hood' || part === 'trunk') return part;
-    if (part) return c && c.sx < 0.3 && c.sy < 0.08 && c.sz < 0.08 ? 'handles' : null;
-    // (the painted strip along the roof's sides, above the door frames, is body — the roof is the black panel between the rails)
-    if (t.cx > P.front - 0.5 && t.cy < P.hoodY - 0.12) return 'frontBumper';
-    if (t.cx < P.rear + 0.45 && t.cy < 0.64) return 'rearBumper';
-    // (the side skirt: the sill below the doors' bottom edge, arch to arch — cut along that line, see the profile's slices)
-    if (t.cy < D81_SILL && t.az > P.halfW - 0.13 && t.cx < P.xF - P.R0 - 0.03 && t.cx > P.xR + P.R0 + 0.03) return 'sideSkirt';
-    return null;
-  }
-  if (m === 'Carbon1') return t.cy > P.roofTop - 0.12 ? (t.az < D81_ROOF_Z ? 'roof' : null) : front ? 'fbLower' : rear ? 'diffuser' : t.cy < D81_SILL ? 'sideSkirt' : null;
-  // (the black blade under the sills goes with the skirt)
-  if (m === 'Base') return front ? 'fbLower' : rear && t.cy < 0.64 ? 'diffuser' : t.cy < D81_SILL && t.az > P.halfW - 0.2 && t.cx < P.xF - P.R0 - 0.03 && t.cx > P.xR + P.R0 + 0.03 ? 'sideSkirt' : t.cy > P.cowlY - 0.05 && t.az > t.glassZ(t.cy) - 0.07 ? 'winTrim' : null;
-  if (/^Grille/.test(m)) return front ? 'grille' : null;
-  if (m === 'EngineA' && c && c.sx > 0.55 && c.sx < 0.75 && c.sz > 0.38 && c.sz < 0.52 && c.sy < 0.16 && c.b.min.y > 0.74) return 'engineCover'; // (the big cover on top, one piece: what the engine color paints)
-  if (m === 'EngineA') return t.cx > P.cowlX - 0.1 && t.cx < P.front - 0.3 && t.cy < P.hoodY && t.az < P.halfW - 0.2 ? 'engine' : null;
-  if (m === 'Coloured') { // (the contrast-black parts: the roof panel between its rails, the roof spoiler — and the seat belts)
-    if (part === 'trunk') return null;
-    if (front && t.cy < 0.3) return 'fbLower'; // (the gloss-black splitter along the bumper's bottom edge)
-    if (t.cy > P.roofTop - 0.12 && t.az < D81_ROOF_Z && Math.abs(t.n.y) > 0.45) return 'roof';
-    return null;
-  }
-  if (m === 'InteriorA') return cabin || /^door/.test(part) ? 'seats' : null;
-  return null;
-}
 // The Dexus DS (a low-poly model merged by material): the body skin is "Meshpart1Mtl", the bumpers & under-layer "Part1Mtl".
 // Its doors and trunk lid are separate shells of the skin; the hood isn't (cut from the skin by position, in the zones).
 function dsParts(s, F) {
@@ -1286,6 +1203,7 @@ T(`${odo} mi`, 22, 224, F(21), '#dfe9f0', 'left'); T(st.clock, 256, 224, F(21), 
 // The Dexus ISD's live gauges sit in the hooded dials of its dash
 function isdFix(obj) { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.117), dashLive().mat); me.name = 'int_gauges__z_screen'; me.position.set(0.4495, 0.853, -0.36); me.rotation.y = -Math.PI / 2; me.castShadow = false; obj.add(me); obj.userData.gauges = 1; }
 function d92Fix(obj) { isdFix(obj); const me = obj.children[obj.children.length - 1]; me.scale.setScalar(0.9); me.position.set(0.3205, 0.845, -0.36); }
+function d81Fix(obj) { isdFix(obj); const me = obj.children[obj.children.length - 1]; me.scale.setScalar(0.95); me.position.set(0.2985, 0.909, -0.3675); } // (on the left half of the long curved screen)
 function dacomaFix(obj) { { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.117), dashLive().mat); me.name = 'int_gauges__z_screen'; me.position.set(0.6075, 1.21, -0.4); me.rotation.y = -Math.PI / 2; me.castShadow = false; obj.add(me); obj.userData.gauges = 1; }
   { /* the header over the back window: the roof's edge sat up to 4 cm above the back of the cab with nothing between them */ let R = null, C = null; obj.traverse((o) => { if (o.isMesh && /^body_roof__/.test(o.name)) R = R || o; else if (o.isMesh && /^body_cabback__/.test(o.name)) C = C || o; });
     if (R && C) { obj.updateMatrixWorld(true); const I = obj.matrixWorld.clone().invert(), pts = (m) => { const a = m.geometry.attributes.position, M4 = I.clone().multiply(m.matrixWorld), L = []; for (let i = 0; i < a.count; i++) L.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(M4)); return L; }, A = pts(R), B = pts(C), x0 = Math.min(...A.map((p) => p.x)), y0 = Math.max(...B.map((p) => p.y));
@@ -1372,7 +1290,7 @@ const STOCK_MODELS = {
     ownEngine: true, engMat: /ENG|caalb/, engCover: /^RaptorMETAL_ENG$/ } }, // (its engine is all there: nothing of the Dundra's goes on top of it)
   'Dexus|ISD|2nd Gen': { url: 'models/dexus-isd-2.glb', ident: {}, prof: { car: true, detailed: true, fix: isdFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     // (built from scratch: tools/build-isd.js. Every piece says what it is, each door is its own group with its own glass, the trunk lid carries its half of the lamps)
-    plateY: { rear: 0.77 }, doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
+    towerOut: 0.08, plateY: { rear: 0.77 }, doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
   'Dexus|DS|7th Gen': { url: 'models/dexus-ds.glb', ident: {}, prof: { fill: { like: /^Object_14/, strips: [[[[1.856, 0.802, 0.769], [1.919, 0.787, 0.698], [1.945, 0.78, 0.666], [1.98, 0.771, 0.622], [2.035, 0.758, 0.557]], [[1.871, 0.785, 0.801], [1.897, 0.777, 0.77], [1.949, 0.765, 0.705], [2.008, 0.752, 0.626], [2.061, 0.738, 0.557]]]] }, car: true, detailed: true, cluster: [-0.055, -0.066, -0.015, 0.27, 0.108, 0.22], paint: /^(Meshpart1Mtl|Part1Mtl)$/, glass: /^(Glass11Mtl|Glass21Mtl|GlassRl1Mtl|Window3Mtl)$/,
     notGlass: /^(Lightglass1Mtl|Interior(Rl)?2Mtl|Rb[34]1Mtl)$/,
     badges: /\| (Meshpart3Mtl|Nummernschild\dMtl|Part3Mtl)$/, // (the L emblems front & back, the "ES HYBRID" plates)
@@ -1400,14 +1318,12 @@ const STOCK_MODELS = {
     // (the trunk lid's shut lines, cut exactly: deck front & sides, face sides & bottom, the corner step between them)
     slices: [{ mats: /^LIVREA$/, planes: [{ axis: 'x', at: -1.654, box: { y: [0.9, 1.1], az: [0, 0.66] } }, { axis: 'az', at: 0.62, box: { x: [-2.35, -1.6], y: [0.9, 1.1] } },
       { axis: 'az', at: 0.56, box: { x: [-2.35, -1.95], y: [0.66, 0.95] } }, { axis: 'y', at: 0.69, box: { x: [-2.35, -1.95], az: [0, 0.58] } }, { axis: 'y', at: 0.93, box: { x: [-2.35, -1.95], az: [0.53, 0.65] } }] }] } },
-  'DMW|D3|D92': { url: 'models/dmw-d3-d92-2.glb', ident: {}, prof: { car: true, detailed: true, fix: d92Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+  'DMW|D3|D92': { url: 'models/dmw-d3-d92-3.glb', ident: {}, prof: { car: true, detailed: true, fix: d92Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     // (built from scratch: tools/build-d92.js, the same way as the ISD: two long doors with frameless glass, the rear side windows & the carbon roof are the body's)
-    plateY: { rear: 0.787, out: 0.031 }, doorGroups: [/^door_fl_/, /^door_fr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
-  'DMW|D3 Touring|D81': { url: 'models/dmw-d3-touring.glb', ident: {}, prof: { car: true, detailed: true, onTop: /^RED_GLASS$/, tailRed: 0xff3222, paint: /Paint_Material$/, glass: /Window_Material$/,
-    badges: /\| BMW_M3TouringRewardRecycled_2022(BadgeA|ManufacturerPlateA)_Material$/, // (roundels, M3 letters, the maker's "M3 TOURING" plates)
-    texFill: [['EngineA', [2, 30, 27, 45, '#e6e6e6']], ['LightA', [1, 64.5, 24.5, 73, '#747474'], [65, 77, 77.5, 100, '#8e8e8e']], ['InteriorA', [0, 78.5, 31.5, 87, '#262626']]].map(([m, ...rects]) => ({ mat: new RegExp(`2022${m}_Material$`), size: 100, rects }))
-      .concat([{ mat: /Wheel1A_Material$/, size: 100, rects: [[1, 83, 29, 95, '#0b0b0b'], [0, 1, 25.5, 26, '#161616']] }, { mat: /CalliperBadgeA_Material$/, size: 100, rects: [[0, 0, 100, 100, '#1c1d20']] }]),
-    parts: d81Parts, zoneOf: d81Zone, slices: D81_SLICES, doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], trunk: /^trunk_/, tailHousingGlow: true } },
+    towerOut: 0.08, plateY: { rear: 0.787, out: 0.031 }, doorGroups: [/^door_fl_/, /^door_fr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
+  'DMW|D3 Touring|D81': { url: 'models/dmw-d3-touring-2.glb', ident: {}, prof: { car: true, detailed: true, fix: d81Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+    // (built from scratch: tools/build-d81.js, the same way as the D92: four doors, a real hatch with its glass, spoiler, wiper & half of the lamps, an open cargo area behind the seats)
+    towerOut: 0.13, plateY: { rear: 0.787, out: 0.031 }, doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
 };
 const stockModelFor = (v) => STOCK_MODELS[vehicleKey(v)] || null;
 // what the header & menus call a vehicle
@@ -2613,7 +2529,7 @@ const CAR_SPECS = {
     voice: 'the twin-turbo straight-six: torque everywhere, a raspy six-cylinder bark to 7,000 and a whoosh from the turbos.', exhaust: 'Factory quad exhaust', exhaustDesc: 'Four tips, two each side — a raspy straight-six.' },
   'DMW|D3|D92': { gears: [4.055, 2.396, 1.582, 1.192, 1.0, 0.872], rev: 3.678, final: 3.846, redline: 8400, up: 8250, down: 4200, vmax: 69, shiftT: 0.1, power: 0.82, cyl: 8, tune: true, induction: 'na', frontW: 0.52, box: '6-speed manual', bay: { kind: 'v8', own: false },
     voice: 'the 4.0 V8 with eight individual throttle bodies — it screams all the way to 8,400 rpm.', exhaust: 'Factory quad exhaust', exhaustDesc: 'Four round tips — a race-car V8 howl up top.' },
-  'DMW|D3 Touring|D81': { gears: [5.0, 3.2, 2.143, 1.72, 1.313, 1.0, 0.823, 0.64], rev: 3.478, final: 3.154, redline: 7200, up: 7000, down: 3000, vmax: 78, shiftT: 0.07, power: 0.83, cyl: 6, turbo: true, tune: true, induction: 'turbo', frontW: 0.53, box: '8-speed M Steptronic', awd: true, bay: { kind: 'i6', own: true },
+  'DMW|D3 Touring|D81': { gears: [5.0, 3.2, 2.143, 1.72, 1.313, 1.0, 0.823, 0.64], rev: 3.478, final: 3.154, redline: 7200, up: 7000, down: 3000, vmax: 78, shiftT: 0.07, power: 0.83, cyl: 6, turbo: true, tune: true, induction: 'turbo', frontW: 0.53, box: '8-speed M Steptronic', awd: true, bay: { kind: 'i6', own: false },
     voice: 'the twin-turbo straight-six: 479 lb-ft and a hard-edged howl to 7,200 — xDrive puts it all down.', exhaust: 'Factory quad exhaust', exhaustDesc: 'Four tips with flaps — loud in Sport.' },
 };
 const carSpecOf = (v) => (v && CAR_SPECS[vehicleKey(v)]) || CAR_SPECS['Dexus|ISD|2nd Gen'];
@@ -15342,7 +15258,7 @@ function buildRearRam(xr, ys, auto, mat, tube) {
   if (al.length) g.add(mk(mergeGeos(al), PORTAL_STEEL)); if (dk.length) g.add(mk(mergeGeos(dk), HEIM_DARK)); if (zn.length) g.add(mk(mergeGeos(zn), HEIM_ZINC)); return g;
 }
 
-function buildCarSuspension(M, P) {
+function buildCarSuspension(M, P, out = 0) { // (out: how much further out the rear towers stand than usual — a wagon's are inside the wheel housings, beside the cargo floor)
   const frame = new THREE.Group(), links = new THREE.Group(); tag(frame, 'suspension'); tag(links, 'suspension');
   const alu = new THREE.MeshStandardMaterial({ color: 0x8f9398, metalness: 0.75, roughness: 0.42 }), sub = new THREE.MeshStandardMaterial({ color: 0x26272a, metalness: 0.45, roughness: 0.55 });
   const rub = new THREE.MeshStandardMaterial({ color: 0x0d0d0e, roughness: 0.85 }), shaftM = new THREE.MeshStandardMaterial({ color: 0xe1e4e8, metalness: 1, roughness: 0.12 });
@@ -15350,7 +15266,7 @@ function buildCarSuspension(M, P) {
   // the subframes (front under the engine, rear under the trunk floor) with the arms' pivot brackets, and the steering rack
   [P.xF, P.xR].forEach((x, ai) => { const zi = Math.max(0.3, P.track - 0.5);
     F(beam([x + 0.2, y0 - 0.13, -zi], [x + 0.2, y0 - 0.13, zi], 0.07, 0.06, sub)); F(beam([x - 0.2, y0 - 0.12, -zi], [x - 0.2, y0 - 0.12, zi], 0.07, 0.06, sub));
-    [1, -1].forEach((s) => { F(beam([x + 0.24, y0 - 0.13, s * zi], [x - 0.24, y0 - 0.12, s * zi], 0.06, 0.07, sub)); F(rbox(x - 0.07, x + 0.07, y0 + 0.14, y0 + 0.42, s * (zi + 0.02), s * (zi + 0.1), sub, 0.01)); });
+    [1, -1].forEach((s) => { F(beam([x + 0.24, y0 - 0.13, s * zi], [x - 0.24, y0 - 0.12, s * zi], 0.06, 0.07, sub)); const o = ai ? out : 0; F(rbox(x - 0.07, x + 0.07, y0 + 0.14, y0 + 0.42, s * (zi + 0.02 + o), s * (zi + 0.1 + o), sub, 0.01)); });
     if (ai === 0) { const rack = cylAxis(0.024, 2 * zi, sub, 'z', 12); rack.position.set(x - 0.15, y0 - 0.05, 0); F(rack); } });
   const add = (o) => { tag(o, 'suspension'); links.add(o); return o; };
   const corners = [0, 1, 2, 3].map(() => ({ lca: add(makeArm(buildControlArm)), uca: add(makeArm(buildControlArm)), up: add(makeUpright()), tie: add(makeRod(0.0105, shaftM, { heim: 0.0115 })),
@@ -15371,8 +15287,8 @@ function buildCarSuspension(M, P) {
         // the upright's points, turned with the steering about the kingpin through the hub
         const rot = (dx, dy, dz) => V3(dx, dy, s * dz).applyAxisAngle(UP, st).add(H);
         const LB = V3(0, -0.15, -s * 0.11).add(H), UB = V3(-0.02, 0.17, -s * 0.17).add(H), TA = rot(front ? -0.14 : 0.14, -0.03, -0.14);
-        const inL1 = ctx.body(V3(x + 0.2, y0 - 0.13, zi)), inL2 = ctx.body(V3(x - 0.2, y0 - 0.12, zi)), inU1 = ctx.body(V3(x + 0.12, y0 + 0.19, s * (sp.z - 0.42))), inU2 = ctx.body(V3(x - 0.1, y0 + 0.19, s * (sp.z - 0.42)));
-        const tieIn = ctx.body(V3(front ? x - 0.15 : x + 0.16, y0 - 0.05, zi)), tower = ctx.body(V3(x - 0.02, y0 + 0.4, s * (sp.z - 0.34)));
+        const inL1 = ctx.body(V3(x + 0.2, y0 - 0.13, zi)), inL2 = ctx.body(V3(x - 0.2, y0 - 0.12, zi)), zu = s * (sp.z - 0.42 + (front ? 0 : Math.min(out, 0.08))), inU1 = ctx.body(V3(x + 0.12, y0 + 0.19, zu)), inU2 = ctx.body(V3(x - 0.1, y0 + 0.19, zu));
+        const tieIn = ctx.body(V3(front ? x - 0.15 : x + 0.16, y0 - 0.05, zi)), tower = ctx.body(V3(x - 0.02, y0 + 0.4, s * (sp.z - 0.34 + (front ? 0 : out))));
         const bk = ctx.brk && ctx.brk(i), J = bk ? brokenJoint(bk, H, LB, UB, inL1, inU1, s) : { lk: LB, uk: UB, la: LB, ua: UB };
         placeArm(k.lca, inL1, inL2, J.la, s, lcaO); placeArm(k.uca, inU1, inU2, J.ua, s, ucaO); placeUpright(k.up, J.lk, J.uk, s, upM); if (st) k.up.rotateY(st); placeLink(k.tie, tieIn, TA);
         // the coilover: from a clevis 2/3 of the way out along the lower arm, up into its tower
@@ -20024,7 +19940,7 @@ if (!lights.ground.parent) truck.add(lights.ground); // rock-light glow on the g
     parts.hoodNodes.forEach((n) => tag(n, 'hood'));
     const ex = (gltf.asset && gltf.asset.extras) || {};
     // (the lineup's own models: credit the author & licence, not the source title — it names the real maker and model)
-    const credit = ex.title || ex.author ? [ex.title && opts.kind !== 'stock' ? `“${ex.title}”` : null, ex.author ? `by ${String(ex.author).replace(/\s*\(https?:[^)]*\)/, '')}` : null, ex.license ? String(ex.license).replace(/\s*\(https?:[^)]*\)/, '') : null].filter(Boolean).join(' · ') : null;
+    const credit = /^modell?ed from scratch/i.test(ex.author || '') ? 'made from scratch for this game' : ex.title || ex.author ? [ex.title && opts.kind !== 'stock' ? `“${ex.title}”` : null, ex.author ? `by ${String(ex.author).replace(/\s*\(https?:[^)]*\)/, '')}` : null, ex.license ? String(ex.license).replace(/\s*\(https?:[^)]*\)/, '') : null].filter(Boolean).join(' · ') : null;
     const creditUrl = ex.source || (String(ex.author || '').match(/https?:[^)\s]+/) || [null])[0];
     model = { holder, stretch, inner, obj, buffer, opts, name: opts.name || 'model.glb', kind: opts.kind || 'stock', paint: opts.paint !== false, parts, report,
       paintMats: [], glassMats: [], engineMats: [], allMats: [], wheelMats: new Set(), orig: new Map(), texCache: new Map(),
@@ -20381,7 +20297,7 @@ if (bayParts) { freed(bayParts.group); bayParts = null; }
     if (model.prof && model.prof.rail) { railSusp = buildRailSuspension(M, base.P); railSusp.frame.position.copy(restOff); model.holder.add(railSusp.frame); truck.add(railSusp.links); }
     // (…its double wishbones & coilovers at all four corners instead)
     if (carSusp) { if (carSusp.frame.parent) carSusp.frame.parent.remove(carSusp.frame); truck.remove(carSusp.links); [carSusp.frame, carSusp.links].forEach((g) => g.traverse((o) => o.geometry && o.geometry.dispose())); carSusp = null; }
-    if (model.prof && model.prof.car) { carSusp = buildCarSuspension(M, base.P); carSusp.frame.position.copy(restOff); model.holder.add(carSusp.frame); truck.add(carSusp.links); }
+    if (model.prof && model.prof.car) { carSusp = buildCarSuspension(M, base.P, model.prof.towerOut || 0); carSusp.frame.position.copy(restOff); model.holder.add(carSusp.frame); truck.add(carSusp.links); }
     measureArches(); seamKey = '';
     wheelKey = ''; lightsKey = ''; bumpersKey = ''; yield;
     if (slicing) for (let k = 0; k < 16; k++) { sliceHit = false; snapDriving = true; try { applyBuild(build, { xray }, true); } finally { snapDriving = false; } if (!sliceHit) break; yield; }

@@ -1851,6 +1851,11 @@ const CARGO = {
     'are-cx-bars': { brand: 'A.R.E.', label: 'CX Series cap + Thule crossbars', price: 3950, desc: 'The CX cap with two Thule crossbars on top for bikes, boxes or a rooftop tent.' },
     leer: { brand: 'Leer', label: '100XR cab-high fiberglass shell', price: 3200, desc: 'Paint-matched fiberglass cap with a flatter roof, tinted side windows and a glass rear door.' },
   },
+  // (on a hard topper's roof, apart from what's on the cab's: see capFit, capWhy and capInfo)
+  capRails: {
+    none: { label: 'No roof rails', price: 0, desc: 'A bare topper roof.' },
+    rails: { label: 'Roof rails on the topper', price: 290, desc: 'Two black aluminum rails that follow the topper\'s roof line, bolted through the fiberglass on rubber-padded feet. They carry crossbars, a rooftop tent, a ski box or an awning. 12 lb.' },
+  },
   bedRack: {
     none: { label: 'No bed rack', price: 0 },
     leitner: { brand: 'Leitner Designs', label: 'ACS Forged bed rack (low)', price: 1650, desc: 'Low-profile anodized-aluminium rack ~12" above the rails: clamp feet on the bed rails, three uprights per side, MOLLE gear panels and two crossbars.' },
@@ -1896,6 +1901,26 @@ const TOPPER_SHAPES = {
 };
 TOPPER_SHAPES['are-cx-bars'] = TOPPER_SHAPES['are-cx'];
 TOPPER_SHAPES['rebel-bars'] = TOPPER_SHAPES.rebel;
+CARGO.capRack = { ...CARGO.roofRack, none: { label: 'Nothing on the rails', price: 0 } }; CARGO.capTent = CARGO.roofTent; CARGO.capGear = CARGO.rackGear;
+// (those were a cap and its crossbars in one: builds saved with them get the cap, rails and bars — see capFit)
+delete CARGO.topper['are-cx-bars']; delete CARGO.topper['rebel-bars'];
+// Toppers, shaped in Blender for each truck from its own measured bed rails, cab, roof line and tailgate (tools/topper). One
+// file per truck and style, fetched when it's picked. TOP_ROOM: from the bed floor to the inside of the roof (m)
+const capHard = (b) => /^(rebel|are|leer)/.test((b || {}).topper || ''), capOn = (b) => capHard(b) && (b.capRails || 'none') !== 'none';
+const topStyle = (id) => (/^softopper/.test(id || '') ? 'soft' : /^rebel/.test(id || '') ? 'rebel' : /^leer/.test(id || '') ? 'leer' : /^are/.test(id || '') ? 'cx' : null);
+const topTruck = (v) => { const k = v ? [v.make, v.model, v.gen].join('|') : ''; return k === 'Doyoda|Dundra|1st Gen' ? 'dundra-' + (v.cab === 'regular' || v.cab === 'access' ? v.cab : 'double') : { 'Doyoda|Dacoma|2.5 Gen 5 ft': 'dacoma-5', 'Doyoda|Dacoma|2.5 Gen 6 ft': 'dacoma-6', 'Dord|D-D50|12th Gen': 'd50-12', 'Dord|D-D50|13th Gen': 'd50-13', 'Dord|D-D50|13th Gen Daptor': 'd50-13d', 'Dord|D-D50|14th Gen': 'd50-14' }[k] || null; };
+const TOP_ROOM = { 'dundra-double': 0.964, 'dundra-access': 0.992, 'dundra-regular': 0.964, 'dacoma-5': 0.847, 'dacoma-6': 0.847, 'd50-12': 0.981, 'd50-13': 0.998, 'd50-13d': 0.951, 'd50-14': 0.985 }, CARGO_TALL = { mx: [1.29, 'a dirt bike stands'], mtb: [1.1, 'a mountain bike stands'], sled: [0.835, 'the snowmobile stands'], tall: [0.91, 'the snowmobile with its tall windshield stands'] };
+// (too tall for the room under a topper? The reason, with both heights)
+const roomWhy = (b, k, v, any) => { const on = (b.topper || 'none') !== 'none'; if (!on && !any) return ''; const R = TOP_ROOM[topTruck(v)] || 0.95, [h, w] = CARGO_TALL[k], q = (m) => Math.floor(m / 0.0254) + '"'; return h <= R ? '' : `Too tall: ${w} ${Math.ceil(h / 0.0254)}" high, and there's ${q(R)} of room under ${any ? 'a' : 'the'} topper.`; };
+const topWhy = (b, id, v) => { if (!id || id === 'none') return ''; const [nx, nm] = bedBikesN(b), t = (k) => { const w = roomWhy(b, k, v, true); return w ? w + ' Take it out of the bed first.' : ''; }; return (nx && t('mx')) || (nm && t('mtb')) || ((b.bedSled || 'none') !== 'none' && !SLED_HOOP(b) && t(b.sledShield === 'tall' ? 'tall' : 'sled')) || ''; };
+const TOP3D = { c: new Map(), on: null,
+  file: (v, b) => { const s = topStyle((b || {}).topper), t = s && topTruck(v); return t ? t + '-' + s : null; },
+  get: (f) => { const q = f && TOP3D.c.get(f); if (f && !q) TOP3D.pre(f); return q && q.D ? q.D : null; },
+  wait: (f) => { const q = f && TOP3D.c.get(f); return !!f && (!q || (!q.D && !q.bad)); },
+  pre: (f) => { if (!f) return Promise.resolve(); let q = TOP3D.c.get(f); if (q && !(q.bad && performance.now() - q.bad > 15000)) return q.p; q = { D: null, bad: 0 }; TOP3D.c.set(f, q);
+    q.p = fetch(new URL('models/toppers/' + f + '.glb', document.baseURI).href).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((a) => new Promise((res, rej) => new THREE.GLTFLoader().parse(a, '', res, rej))).then((g) => { const S = g.scene, D = { meta: null, parts: [], hinge: null }; S.updateMatrixWorld(true); const H = S.getObjectByName('hatch'), iH = H ? H.matrixWorld.clone().invert() : null;
+      S.traverse((o) => { if (o.userData && o.userData.data) D.meta = JSON.parse(o.userData.data); if (!o.isMesh) return; let n = '', h = false; for (let p = o; p && p !== S; p = p.parent) { if (p === H) h = true; else if (p.name) n = p.name; } const geo = o.geometry; geo.applyMatrix4(h ? new THREE.Matrix4().multiplyMatrices(iH, o.matrixWorld) : o.matrixWorld); if (geo.attributes.uv2) { geo.setAttribute('flut', geo.attributes.uv2); geo.deleteAttribute('uv2'); } D.parts.push({ n: h ? 'hatch' : n, mat: o.material.name.replace(/\.\d+$/, ''), geo }); });
+      if (!D.meta || !D.parts.length) throw new Error('empty'); q.D = D; if (TOP3D.on) TOP3D.on(f); }).catch((e) => { console.warn('topper', f, e); q.bad = performance.now(); if (TOP3D.on) TOP3D.on(f); }); return q.p; } };
 // Sway bars: roll gain (body roll per g), roll stiffness share at the front (more front = more understeer), the bars' own rates
 // front & rear (they tie the two wheels of an axle together) and the wheel travel they give back or take away (in)
 const SWAY_BARS = {
@@ -2817,7 +2842,7 @@ const DEFAULT_BUILD = {
   tire: 'stock', tireBrand: 'oem', wheelStyle: 'model', rimFinish: 'matte', offsetF: 'oe', offsetR: 'oe', spacerF: 0, spacerR: 0, rimD: 0, rimWF: 0, rimWR: 0, exhaustColor: 'stock', intTrim: 'cloth', intColor: 'stock', brake3: 'oem', brake3On: true, audio: 'factory', subs: 'none', dashTrim: 'match', sunroof: 'none', sunroofOpen: false, headliner: 'oem', plate: 'texas', plateText: 'DGC 4124', plateFront: false, starlight: 'none', head: 'off', fogsOn: false, badges: {}, decal: null, frontSusp: 'ifs',
   lift: 0, liftR: null, shock: 'stock', uca: 'stock', lca: 'stock', rearSpring: 'stock', bypassF: 'none', bypassR: 'none', rearLink: 'leaf', portal: 'none', portalClear: false, rearSteer: 'none', rsOff: false, rsMode: 'std', exhaust: 'stock', steps: 'stock',
   windows: { fl: 0, fr: 0, rl: 0, rr: 0, rear: 0 }, cuts: [], grille: 'stock', fiberF: 'none', fiberR: 'none', antenna: 'stock', roofAntenna: 'none', diff: 'open', damping: 0.5,
-  bedCover: 'model', topper: 'none', bedRack: 'none', bedTent: 'none', roofRack: 'none', roofTent: 'none', tentOpen: false, rackGear: 'none', rackGearSide: 'driver', awnOpen: false, awnColor: 'tan', camp: false,
+  bedCover: 'model', topper: 'none', bedRack: 'none', bedTent: 'none', capRails: 'none', capRack: 'none', capTent: 'none', capTentOpen: false, capGear: 'none', capGearSide: 'driver', capAwnOpen: false, hatchOpen: false, roofRack: 'none', roofTent: 'none', tentOpen: false, rackGear: 'none', rackGearSide: 'driver', awnOpen: false, awnColor: 'tan', camp: false,
   flares: false, sliders: false, frontBumper: 'stock', rearBumper: 'stock', skid: false, trimF: 'none', trimR: 'none', bedCut: false, bmc: false,
   ditch: 'none', ditchAim: 0, roofBar: 'none', bumperBar: 'none', fog: 'none', hoop: 'none', rackSide: 'none', rackRear: 'none', exhaustExit: 'stock', supercharger: 'none', intake: 'stock', sway: 'stock', fogTint: 'clear', raptorLights: 0, rockLights: false, turret: 'none', turAt: 'auto', turShield: false, turFin: 'black', whips: 'none', whipAt: 'rear', whipLen: 4, whipStyle: 'solid', whipColor: 'ice', whipColor2: 'white', whipRun: false, whipFlag: 'none', lightsOn: false, lightSwitch: {}, tcs: true, weather: 'dry', gearF: 4.1, gearR: 4.1, xfer: '4h', diffF: 'open', lockF: false, lockR: true, swayOff: false, towMode: false,
   ditchLens: 'clear', roofLens: 'clear', bumperLens: 'clear', fogLens: 'amber', backlight: 'amber', rockColor: 'white',
@@ -2842,6 +2867,15 @@ const carBuild = (b) => ({ ...b, ...CAR_NEUTRAL, car: true, lift: -carLowerOf(b)
 // a body-on-frame SUV wears the truck build minus the bed: no shell, bed rack, bed tent or bikes, no trophy bed or cage through it,
 // no trophy-truck rear, no pickup slider. (b.bedCover 'model': the cargo area as modeled)
 // the Roof menu's side-gear & camp rows (trucks and SUVs alike)
+// what goes on a hard topper: its rear window, and the rails on its roof with everything they carry (locked, with the reason, until it can)
+const capMenu = (a) => { const sw = (icon, label, on, patch, desc, words = ['OPEN', 'CLOSED']) => ({ kind: 'item', icon, label, right: <span className={`hud font-bold text-[13px] ${on ? 'text-amber-300' : 'text-white/45'}`}>{on ? words[0] : words[1]}</span>, patch, desc }), hard = capHard(a), bars = (a.capRack || 'none') !== 'none';
+  const rows = (k, label, icon, add = '') => [{ kind: 'header', label }, ...Object.entries(CARGO[k]).map(([id, o]) => { const need = id !== 'none' && k !== 'capRails' && k !== 'capRack' && !bars; return { kind: 'item', icon: id === 'none' ? 'Ban' : icon, label: o.brand ? `${o.brand} ${o.label}` : o.label, price: o.price + (need ? CARGO.roofRack.crossbars.price : 0), installed: (a[k] || 'none') === id, patch: { [k]: id }, desc: (o.desc || o.label) + (need ? ' Crossbars are added.' : ''), lock: capWhy(a, k, id) }; })];
+  return [...(hard ? [sw('Square', a.hatchOpen ? 'Close the topper\'s rear window' : 'Open the topper\'s rear window', !!a.hatchOpen, { hatchOpen: !a.hatchOpen }, 'Swings the glass up on its two gas struts. It closes itself when you drive off.')] : []),
+    ...rows('capRails', 'Topper roof rails', 'Grid3x3'), ...rows('capRack', 'Topper racks', 'Grid3x3'), ...rows('capTent', 'Topper tent', 'Tent'),
+    ...((a.capTent || 'none') !== 'none' ? [sw('Tent', a.capTentOpen ? 'Pack the topper\'s tent up' : 'Deploy the topper\'s tent', !!a.capTentOpen, { capTentOpen: !a.capTentOpen }, 'Opens it with its ladder down to the ground. Only while parked: it packs itself up when you drive off.')] : []),
+    { kind: 'header', label: 'Topper side: awning, water & bags' }, ...Object.entries(CARGO.capGear).map(([id, o]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : id === 'tube' ? 'Droplets' : id === 'bag' ? 'Package' : 'Tent', label: o.label, price: o.price + (id !== 'none' && !bars ? CARGO.roofRack.crossbars.price : 0), installed: (a.capGear || 'none') === id, patch: { capGear: id }, desc: (o.desc || o.label) + (id !== 'none' && !bars ? ' Crossbars are added.' : ''), lock: capWhy(a, 'capGear', id) })),
+    ...((a.capGear || 'none') !== 'none' ? [sw('FlipHorizontal', 'Side of the topper', a.capGearSide !== 'pass', { capGearSide: a.capGearSide === 'pass' ? 'driver' : 'pass' }, 'Which rail it hangs on.', ['DRIVER', 'PASSENGER'])] : []),
+    ...(a.capGear === 'awning' ? [sw('Tent', a.capAwnOpen ? 'Roll the topper\'s awning in' : 'Pull the topper\'s awning out', !!a.capAwnOpen, { capAwnOpen: !a.capAwnOpen }, 'Unrolls the canvas off the side of the topper and drops its legs.', ['OUT', 'PACKED'])] : [])]; };
 const roofGearMenu = (a) => { const rackOn = (a.roofRack || 'none') !== 'none' || (a.roofTent || 'none') !== 'none', gear = a.rackGear || 'none';
   const sw = (icon, label, on, patch, desc, words = ['ON', 'OFF']) => ({ kind: 'item', icon, label, right: <span className={`hud font-bold text-[13px] ${on ? 'text-amber-300' : 'text-white/45'}`}>{on ? words[0] : words[1]}</span>, patch, desc });
   return [
@@ -2853,9 +2887,9 @@ const roofGearMenu = (a) => { const rackOn = (a.roofRack || 'none') !== 'none' |
     sw('Flame', a.camp ? 'Pack up camp' : 'Set up camp: chairs, table & campfire', !!a.camp, { camp: !a.camp }, 'Two camp chairs, a table with coffee and breakfast on it, a cooler and a campfire beside the truck. It packs itself up when you drive off.', ['SET UP', 'PACKED']),
   ]; };
 // the skis & snowboards section, on the Bed & roof menu of anything with a roof (roofOnly: no bed to put a rack in)
-const skiMenu = (a, roofOnly) => { const s = snowOn(roofOnly ? { ...a, skiRack: (SKI_RACKS[a.skiRack] || {}).roof ? a.skiRack : 'none' } : a), on = s.rack !== 'none', box = s.rack === 'box' || s.rack === 'bedbox' || s.rack === 'high', noRR = (a.roofRack || 'none') === 'none', cols = (k, d, hd) => [{ kind: 'header', label: hd }, ...Object.entries(SNOW_COLS).map(([id, [c0, c1, , n]]) => ({ kind: 'item', label: n, swatch: ['ember', 'lime', 'navy', 'red', 'sunset', 'candy', 'forest', 'mono'].includes(id) ? (id === 'mono' ? c0 : id === 'candy' || id === 'red' || id === 'sunset' || id === 'forest' ? c0 : c1) : c0, price: 0, installed: (a[k] || d) === id, patch: { [k]: id }, desc: 'The graphics on top, the base, and the color of the bindings and boots.' }))];
+const skiMenu = (a, roofOnly) => { const s = snowOn(roofOnly ? { ...a, skiRack: (SKI_RACKS[a.skiRack] || {}).roof ? a.skiRack : 'none' } : a), on = s.rack !== 'none', box = s.rack === 'box' || s.rack === 'capbox' || s.rack === 'bedbox' || s.rack === 'high', noRR = (a.roofRack || 'none') === 'none', cols = (k, d, hd) => [{ kind: 'header', label: hd }, ...Object.entries(SNOW_COLS).map(([id, [c0, c1, , n]]) => ({ kind: 'item', label: n, swatch: ['ember', 'lime', 'navy', 'red', 'sunset', 'candy', 'forest', 'mono'].includes(id) ? (id === 'mono' ? c0 : id === 'candy' || id === 'red' || id === 'sunset' || id === 'forest' ? c0 : c1) : c0, price: 0, installed: (a[k] || d) === id, patch: { [k]: id }, desc: 'The graphics on top, the base, and the color of the bindings and boots.' }))];
   return [{ kind: 'header', label: 'Skis & snowboards: rack or storage' },
-    ...Object.entries(SKI_RACKS).filter(([, o]) => !roofOnly || !o.bed).map(([id, o]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : id === 'cap' ? 'Warehouse' : id === 'clamp' || id === 'wall' ? 'Grid3x3' : 'Package', label: o.label, price: o.price + (o.roof && noRR ? CARGO.roofRack.crossbars.price : 0), installed: (a.skiRack || 'none') === id, patch: { skiRack: id, ...(id !== 'none' && (a.snowSki || 'none') === 'none' && (a.snowBoard || 'none') === 'none' ? { snowSki: 'all', snowBoard: 'all' } : {}) }, desc: o.desc || 'Nothing to carry skis or a board in.' })),
+    ...Object.entries(SKI_RACKS).filter(([, o]) => !roofOnly || !o.bed).map(([id, o]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : id === 'cap' ? 'Warehouse' : id === 'clamp' || id === 'wall' ? 'Grid3x3' : 'Package', label: o.label, price: o.price + (o.roof && (o.cap ? (a.capRack || 'none') === 'none' : noRR) ? CARGO.roofRack.crossbars.price : 0), lock: capWhy(a, 'skiRack', id), installed: (a.skiRack || 'none') === id, patch: { skiRack: id, ...(id !== 'none' && (a.snowSki || 'none') === 'none' && (a.snowBoard || 'none') === 'none' ? { snowSki: 'all', snowBoard: 'all' } : {}) }, desc: o.desc || 'Nothing to carry skis or a board in.' })),
     ...(s.rack === 'cap' ? [{ kind: 'item', icon: 'Package', label: a.skiBoxOpen ? 'Close the shell\'s rear window' : 'Open the shell\'s rear window', right: <span className={`hud font-bold text-[13px] ${a.skiBoxOpen ? 'text-amber-300' : 'text-white/45'}`}>{a.skiBoxOpen ? 'OPEN' : 'CLOSED'}</span>, patch: { skiBoxOpen: !a.skiBoxOpen }, desc: 'Lifts the rear window so you can see the rack inside. It closes itself when you drive off.' }] : []),
     ...(box ? [{ kind: 'item', icon: 'Package', label: a.skiBoxOpen ? 'Close the box' : 'Open the box', right: <span className={`hud font-bold text-[13px] ${a.skiBoxOpen ? 'text-amber-300' : 'text-white/45'}`}>{a.skiBoxOpen ? 'OPEN' : 'CLOSED'}</span>, patch: { skiBoxOpen: !a.skiBoxOpen }, desc: 'Lifts the lid on its struts to show what\'s strapped down inside. It closes itself when you drive off.' }, ...Object.entries(SKI_BOX_COLS).map(([id, [hex, n]]) => ({ kind: 'item', label: `Box color · ${n}`, swatch: hex || a.color || '#888', price: 0, installed: (a.skiBoxCol || 'black') === id, patch: { skiBoxCol: id }, desc: 'The color of the box.' }))] : []),
     ...(on ? [{ kind: 'header', label: 'Skis' }, ...Object.entries(SNOW_SKIS).map(([id, o]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : 'Snowflake', label: o.label, price: o.price, installed: (a.snowSki || 'none') === id, patch: { snowSki: id }, desc: o.desc ? o.desc + ' Get out on the snow, walk up to the truck and press E to put them on.' : 'No skis along.' })), ...(s.ski !== 'none' ? cols('snowSkiCol', 'ember', 'Ski colors') : []),
@@ -2949,7 +2983,7 @@ function computePrice(b, v, dmg = []) {
   p += (UCA_KITS[b.uca] || UCA_KITS.stock).price + (LCA_KITS[b.lca] || LCA_KITS.stock).price + REAR_SPRINGS[b.rearSpring].price + (BYPASSES[b.bypassF] || BYPASSES.none).price + (BYPASSES[b.bypassR] || BYPASSES.none).price * 0.9 + (REAR_LINKS[b.rearLink] || REAR_LINKS.leaf).price + (b.spacerF ? 180 : 0) + (b.spacerR ? 180 : 0) + (b.straps ? 260 : 0) + CROSSMEMBERS[xmOf(b)].price + BUMP_STOPS[bumpStopOf(b)].price + (RES_MOUNTS[b.resMount] || RES_MOUNTS.tower).price * ((SHOCKS[b.shock] || SHOCKS.stock).res === 'remote' ? 1 : 0);
   p += (GRILLES[b.grille] || GRILLES.stock).price + (FIBERGLASS[b.fiberF] || FIBERGLASS.none).price + (FIBERGLASS[b.fiberR] || FIBERGLASS.none).price + (b.car ? 0 : (DIFFS[b.diff] || DIFFS.open).price + (b.rail ? 0 : (DIFFS_F[b.diffF] || DIFFS_F.open).price));
   if (b.camp) p += 640; p += snowPrice(b); // (skis & board, and what carries them)
-  ['topper', 'bedRack', 'bedTent', 'roofRack', 'roofTent', 'rackGear'].forEach((k) => { p += ((CARGO[k] || {})[b[k]] || { price: 0 }).price; });
+  ['topper', 'capRails', 'capRack', 'capTent', 'capGear', 'bedRack', 'bedTent', 'roofRack', 'roofTent', 'rackGear'].forEach((k) => { p += ((CARGO[k] || {})[b[k]] || { price: 0 }).price; });
   p += tireBrandOf(b).price + (EXHAUSTS[b.exhaust] || EXHAUSTS.stock).price + ((b.cuts || []).length ? 150 + 10 * b.cuts.length : 0);
   ARMOR.forEach((a) => { if (b[a.key]) p += a.price; });
   p += (FRONT_BUMPERS[b.frontBumper] || FRONT_BUMPERS.stock).price + (REAR_BUMPERS[b.rearBumper] || REAR_BUMPERS.stock).price + (b.skid ? 450 : 0) + (b.rearSpare && ['stock', 'oemBlack'].includes(b.rearBumper || 'stock') ? 690 : 0) + (b.snorkel ? 640 : 0);
@@ -3073,8 +3107,8 @@ function computeTelemetry(b, v, g) {
   const roof = kitOf('roofBar', b.roofBar), lightLbs = (b.ditch !== 'none' ? 6 : 0) + (roof.id !== 'none' ? (roof.len || 40) * 0.3 : 0) + (b.bumperBar !== 'none' ? 6 : 0) + (b.fog !== 'none' ? 3 : 0) + (b.rockLights ? 4 : 0);
   if (lightLbs) add(lightLbs, v.hgt * 0.7 + dR + Lg);
   // bed & roof gear (roof loads raise the CG the most)
-  const topLbs = { softopper: 30, leer: 190 }[b.topper] || 0, bedRackLbs = { leitner: 55, overland: 80 }[b.bedRack] || 0;
-  const roofLbs = ({ uptop: 65, frontrunner: 45, prinsu: 40, crossbars: 15 }[b.roofRack] || ((b.roofTent || 'none') !== 'none' ? 15 : 0)) + ({ skycamp: 160, roofnest: 130, cvt: 110, falcon: 135, basin: 125 }[b.roofTent] || 0) + ({ awning: 28, tube: 48, bag: 20 }[b.rackGear] || 0);
+  const topLbs = TOP_LBS(b.topper), capB = capView(b), bedRackLbs = { leitner: 55, overland: 80 }[b.bedRack] || 0;
+  const roofLbs = gearLbs(b) + (capB ? 12 + gearLbs(capB) : 0);
   if (topLbs) add(topLbs, v.hgt * 0.75 + dR + Lg); if (bedRackLbs) add(bedRackLbs, v.hgt * 0.8 + dR + Lg);
   if (roofLbs) add(roofLbs, v.hgt + 4 + dR + Lg); { const sl = snowLbs(b); if (sl) add(sl, v.hgt * (SKI_RACKS[skiRackOf(b)].roof ? 1 : 0.76) + dR + Lg); }
   const hitchLbs = (b.hitch || 'none') !== 'none' ? ((HITCHES[b.hitch] || {}).lbs || 0) + ((HITCH_INSERTS[b.hitchIn] || {}).lbs || 0) : 0, bikeLbs = ((BED_BIKES[b.bedBikes] || {}).lbs || 0) + ((BED_MTB[b.bedMtb] || {}).lbs || 0) + ((BED_SLED[b.bedSled] || {}).lbs || 0) + gunLbs(b);
@@ -10883,6 +10917,8 @@ const BED_SLED = {
 // hard it holds a turn, R = tightest turn, fl = float in deep snow, pop, spin
 const SKI_RACKS = {
   none: { label: 'No ski rack or storage', price: 0, lbs: 0 },
+  capbox: { label: 'Cargo box on the topper', price: 890, lbs: 54, roof: true, bed: true, cap: true, desc: 'The same long, low hard-shell box, clamped to crossbars on the topper\'s own roof rails, so the cab roof stays free.' },
+  capclamp: { label: 'Ski rack on the topper · clamp arms', price: 320, lbs: 16, roof: true, bed: true, cap: true, desc: 'Two long clamp arms with rubber pads on the topper\'s crossbars: skis and board lie flat in the open, over the bed.' },
   box: { label: 'Roof cargo box', price: 890, lbs: 54, roof: true, desc: 'A long, low hard-shell box on the roof that opens from the side, with the skis and board strapped down inside. Takes them off the rack and out of the wind. Brings its own crossbars if there\'s no roof rack.' },
   clamp: { label: 'Roof ski rack · clamp arms', price: 320, lbs: 16, roof: true, desc: 'Two long clamp arms with rubber pads and big push-button handles: skis and board lie flat in the open on the roof. Brings its own crossbars if there\'s no roof rack.' },
   bedbox: { label: 'Cargo box over the bed', price: 1180, lbs: 68, bed: true, desc: 'A big hard case on two crossbars clamped to the bed rails, above the bed, so the bed underneath stays free. The bed cover can stay on. Takes the place of a shell, bed rack or toys in the bed.' },
@@ -10908,14 +10944,37 @@ const SNOW_COLS = { ember: ['#17181c', '#e0301e', '#ffb21f', 'Black / ember'], g
   navy: ['#101f45', '#f7c600', '#ffffff', 'Navy / yellow'], bone: ['#e8dfcb', '#2a2622', '#c8502b', 'Bone / rust'], red: ['#c8101c', '#f2f4f7', '#111214', 'Red / white'], mono: ['#121316', '#3a3d42', '#c9ccd1', 'Stealth gray'] };
 const SKI_BOX_COLS = { black: ['#101113', 'Black'], white: ['#eef0f2', 'White'], silver: ['#9da2a8', 'Silver'], match: [null, 'Matched to the truck'] };
 // which rack is really on (a car or an SUV has no bed, a sand rail no roof)
-const skiRackOf = (b) => { const r = SKI_RACKS[(b || {}).skiRack] ? b.skiRack : 'none'; return r === 'none' || b.rail || (b.car && !SKI_RACKS[r].roof) ? 'none' : r; };
+const skiRackOf = (b) => { const r = SKI_RACKS[(b || {}).skiRack] ? b.skiRack : 'none'; return r === 'none' || b.rail || (b.car && !SKI_RACKS[r].roof) || (SKI_RACKS[r].cap && !capOn(b)) ? 'none' : r; };
 const snowOn = (b) => { const r = skiRackOf(b); return { rack: r, ski: r !== 'none' && SNOW_SKIS[b.snowSki] ? b.snowSki : 'none', board: r !== 'none' && SNOW_BOARDS[b.snowBoard] ? b.snowBoard : 'none' }; };
-const snowPrice = (b) => { const s = snowOn(b); return SKI_RACKS[s.rack].price + (SKI_RACKS[s.rack].roof && (b.roofRack || 'none') === 'none' ? CARGO.roofRack.crossbars.price : 0) + SNOW_SKIS[s.ski].price + SNOW_BOARDS[s.board].price; };
+const snowPrice = (b) => { const s = snowOn(b); return SKI_RACKS[s.rack].price + (SKI_RACKS[s.rack].roof && !SKI_RACKS[s.rack].cap && (b.roofRack || 'none') === 'none' ? CARGO.roofRack.crossbars.price : 0) + SNOW_SKIS[s.ski].price + SNOW_BOARDS[s.board].price; };
 const snowLbs = (b) => { const s = snowOn(b); return SKI_RACKS[s.rack].lbs + SNOW_SKIS[s.ski].lbs + SNOW_BOARDS[s.board].lbs; };
 // what can't be there with it: a roof tent or an outside cage where the box / clamps go, anything standing in the bed under the big case,
 // a wall rack without a hard shell round it. The one just picked stays
+// --- what goes on a topper's roof. Needs rails, and those need a hard shell: take either away and what it carried comes off with it
+const capFit = (n, p) => { const q = p || {}, on = (k) => (n[k] || 'none') !== 'none', old = /^(are-cx|rebel)-bars$/.exec(n.topper || ''); let m = n; const set = (o) => { m = m === n ? { ...n, ...o } : Object.assign(m, o); };
+  if (old) { set({ topper: old[1], capRails: 'rails', capRack: n.capRack && n.capRack !== 'none' ? n.capRack : 'crossbars' }); return m; } if (!on('capRails') && !on('capRack') && !on('capTent') && !on('capGear') && !(SKI_RACKS[n.skiRack] || {}).cap && !n.hatchOpen) return n;
+  if (!capHard(m)) set({ hatchOpen: false }); if (!capOn(m)) { set({ capRails: 'none', capRack: 'none', capTent: 'none', capGear: 'none', capTentOpen: false, capAwnOpen: false }); if ((SKI_RACKS[m.skiRack] || {}).cap) m.skiRack = 'none'; return m; }
+  const is = (k) => (m[k] || 'none') !== 'none', ski = () => !!(SKI_RACKS[m.skiRack] || {}).cap; if (is('capTent') && ski()) set(q.capTent ? { skiRack: 'none' } : { capTent: 'none', capTentOpen: false });
+  if (q.capRack === 'none') { set({ capTent: 'none', capGear: 'none', capTentOpen: false, capAwnOpen: false }); if (ski()) m.skiRack = 'none'; } else if ((is('capTent') || is('capGear') || ski()) && !is('capRack')) set({ capRack: 'crossbars' });
+  if (!is('capTent') && m.capTentOpen) set({ capTentOpen: false }); if (m.capGear !== 'awning' && m.capAwnOpen) set({ capAwnOpen: false }); return m; };
+// (why something can't go up there, for the menu — '' when it can)
+const capWhy = (b, k, id) => { if (!id || id === 'none') return ''; const is = (q) => (b[q] || 'none') !== 'none', soft = /^softopper/.test(b.topper || ''), sk = b.skiRack || 'none';
+  if (k === 'roofTent') return id === 'cvt' && capOn(b) && (is('capTent') || (SKI_RACKS[sk] || {}).cap) ? 'It folds out backward, over what\'s on the topper.' : '';
+  if (k === 'skiRack' && !(SKI_RACKS[id] || {}).cap) return (id === 'box' || id === 'clamp') && capOn(b) ? 'It reaches back over the topper\'s roof rails. Use the one on the topper.' : '';
+  if (soft) return 'A soft topper\'s cloth can\'t hold roof gear.'; if (!capHard(b)) return 'Needs a hard topper.'; if (k === 'capRails') return sk === 'box' || sk === 'clamp' ? 'The ski rack on the cab roof reaches back over the topper. Take it off first.' : ''; if (!capOn(b)) return 'Requires roof rails.';
+  if (k === 'capTent' && (SKI_RACKS[sk] || {}).cap) return 'The ski rack takes that space.'; if (k === 'skiRack' && is('capTent')) return 'The tent takes that space.'; if ((k === 'capTent' || k === 'skiRack') && b.roofTent === 'cvt') return 'The tent on the cab folds out backward, over this spot.'; return ''; };
+// the topper's roof as if it were a cab's: the rack, tent, awning and ski builders work on either one
+const capView = (b) => (capOn(b) ? { ...b, roofRack: b.capRack || 'none', roofTent: b.capTent || 'none', rackGear: b.capGear || 'none', rackGearSide: b.capGearSide, awnOpen: !!b.capAwnOpen, tentOpen: !!b.capTentOpen, roofBar: 'none', bedRack: 'none', camp: false, skiRack: (SKI_RACKS[b.skiRack] || {}).cap ? b.skiRack.slice(3) : 'none' } : null);
+const capInfo = (info) => { const t = info && info.top3d, r = t && t.meta.rails; if (!r) return null; const y = info.railY, x = info.x0; return { ...info, cap: true, rackX1: x + r.xa, roofFront: x + r.xb + 0.12, roofRw: r.zr, roofTop: y + t.meta.top, roofCrown: null, roofFeet: [y + r.topF, y + r.topF, y + r.topR, y + r.topR], rackY: y + r.barY - 0.01, barX: r.barX.map((v) => x + v), gearF: x + t.meta.frontTop - 0.03, gearR: x + t.meta.backTop + 0.02 }; };
+// how much more air it all pushes (a share of the truck's own drag), and the pounds
+const GEAR_AIR = { roofRack: { uptop: 0.05, frontrunner: 0.05, prinsu: 0.05, crossbars: 0.03 }, roofTent: { skycamp: 0.13, roofnest: 0.11, cvt: 0.14, falcon: 0.07, basin: 0.06 }, rackGear: { awning: 0.03, tube: 0.02, bag: 0.03 }, ski: { box: 0.07, clamp: 0.05, capbox: 0.06, capclamp: 0.04 } }, GEAR_LBS = { roofRack: { uptop: 65, frontrunner: 45, prinsu: 40, crossbars: 15 }, roofTent: { skycamp: 160, roofnest: 130, cvt: 110, falcon: 135, basin: 125 }, rackGear: { awning: 28, tube: 48, bag: 20 } };
+const gearAir = (b) => { const g = (o, k) => GEAR_AIR[k][o[k]] || 0, c = capView(b); return g(b, 'roofRack') + g(b, 'roofTent') + g(b, 'rackGear') + (c ? 0.01 + (g(c, 'roofRack') + g(c, 'roofTent') + g(c, 'rackGear')) * 0.85 : 0) + (GEAR_AIR.ski[skiRackOf(b)] || 0); };
+const TOP_LBS = (id) => ({ soft: 45, leer: 190, rebel: 175, cx: 180 }[topStyle(id)] || (/^gfc/.test(id || '') ? 275 : 0)); // (the topper by itself)
+const gearWind = (b) => { if (gearWind.b !== b) { gearWind.b = b; gearWind.v = b ? gearAir(b) : 0; } return gearWind.v; }; // (kept for the build it was worked out for: drag, and the sound of the wind in it, ask every frame)
+const gearLbs = (b) => (GEAR_LBS.roofRack[b.roofRack] || ((b.roofTent || 'none') !== 'none' ? 15 : 0)) + (GEAR_LBS.roofTent[b.roofTent] || 0) + (GEAR_LBS.rackGear[b.rackGear] || 0);
 const snowFit = (n, p) => { const q = p || {}, r = n.skiRack || 'none', pick = q.skiRack !== undefined, on = (k) => (n[k] || 'none') !== 'none', clr = (ks) => ks.forEach((k) => { n[k] = 'none'; }); if (r === 'none') return n;
   if (r === 'box' || r === 'clamp') { if (on('roofTent') || n.cage === 'exo') { if (!pick) n.skiRack = 'none'; else { n.roofTent = 'none'; n.tentOpen = false; if (n.cage === 'exo') n.cage = 'full'; } } }
+  else if ((SKI_RACKS[r] || {}).cap) { if (!capOn(n)) n.skiRack = 'none'; }
   else if (r === 'high' || r === 'wall' || (!pick && ((r === 'bedbox' && (on('bedSled') || on('bedBikes') || on('bedMtb'))) || (r === 'cap' && on('bedSled'))))) { // (those two make room for what's in the bed — and a box over the bed or a shell's rack turns into one when a sled goes in)
     const sled = on('bedSled'), hard = /^(rebel|are|leer)/.test(n.topper || ''); if (r === 'bedbox') n.skiRack = 'high'; if (r === 'cap') n.skiRack = 'wall'; if (n.skiRack === 'wall' && !pick && !sled && hard) { n.skiRack = 'cap'; return snowFit(n, { skiRack: 'cap' }); }
     const own = n.skiRack === 'wall' && sled ? ['bedSpare'] : ['topper', 'bedRack', 'bedTent', 'bedSpare'], bad = own.some(on) || n.bedStyle === 'trophy' || bedCage(n); if (bad && !pick) n.skiRack = 'none'; else if (bad) { clr(own); if (n.bedStyle === 'trophy') n.bedStyle = 'stock'; if (bedCage(n)) n.cage = 'cab'; } }
@@ -10957,7 +11016,8 @@ const bedCargo = (b, P, info) => { if (!info || info.floorY === undefined || b.b
   for (let i = 0; i < Math.min(2 - Math.min(2, nx), nm); i++) L.push({ id: 'mtb' + i, k: 'mtb', x: bikeX('mtb', info), z: two ? (i || nx ? -0.425 : 0.425) : 0.12, h: 0.55, kg: BED_MTB.one.lbs * 0.4536 }); return L; };
 const isBike = (id) => /^m(x|tb)\d/.test(id), mtbHexOf = (id, b) => { const c = (b || {}).mtbColor || 'grey', h = (MTB_COLORS[c] || MTB_COLORS.grey)[0]; return /[13]$/.test(id) ? (c === 'black' ? MTB_COLORS.grey[0] : MTB_COLORS.black[0]) : h; }; // (the second bike in a contrasting color)
 // why something doesn't go in with what's already there ('' — it does)
-const cargoWhy = (b, k, id) => { const [nx, nm] = bedBikesN(b), sled = (b.bedSled || 'none') !== 'none', n = { one: 1, two: 2 }[id] || 0; if (!n && k !== 'hitchIn') return '';
+const cargoWhy = (b, k, id, v) => { const [nx, nm] = bedBikesN(b), sled = (b.bedSled || 'none') !== 'none', n = { one: 1, two: 2 }[id] || 0; if (!n && k !== 'hitchIn') return '';
+  if (k !== 'hitchIn') { const w = k === 'bedSled' && SLED_HOOP(b) ? '' : roomWhy(b, k === 'bedBikes' ? 'mx' : k === 'bedMtb' ? 'mtb' : b.sledShield === 'tall' ? 'tall' : 'sled', v); if (w) return w + (k === 'bedSled' ? ' Take the topper off, or fit the low windshield.' : ' Take the topper off, or carry it on a trailer.'); }
   if (k === 'bedSled') return nx + nm ? `Doesn't fit next to the ${nx + nm > 1 ? 'bikes' : 'bike'} in the bed: its skis take the full width. Take ${nx + nm > 1 ? 'them' : 'it'} out first, or put the bikes on a trailer.` : '';
   if (k === 'hitchIn') return (id === 'bikes' || id === 'jetski') && (sled || nx + nm) ? `The tailgate lies open for ${sled ? 'the snowmobile' : 'the bikes'} in the bed, right where this would stand. A trailer fits behind it.` : '';
   if (sled) return 'Doesn\'t fit next to the snowmobile: its skis take the full width of the bed. Take it out first, or carry the bikes on a trailer.';
@@ -11559,14 +11619,17 @@ function skiClamps(dx, gap) {
 }
 // the whole lot on the truck. at: each thing's spot in the truck's frame (middle of its base), side: where you stand to take it
 function buildSnowGear(M, P, b, info) {
+  if ((SKI_RACKS[skiRackOf(b)] || {}).cap) { const cv = capView(b), ci = capInfo(info); return ci ? buildSnowGear(M, P, cv, ci) : { group: new THREE.Group(), items: [], lid: null }; } // (on the topper's roof)
   const g = new THREE.Group(), s = snowOn(b), items = [], out = { group: g, items, lid: null }, R = s.rack; if (R === 'none' || !info) return out; const put = (o, part = 'body') => { tag(o, part); g.add(o); return o; }, bar = pmat('#17181b', 0.42, 0.35), foot = pmat('#101113', 0.6, 0.1);
   const stow = (id, x, y, z, th = 0, side = 1) => { const m = snowStowed(id, b); m.position.set(x, y, z); m.rotation.z = th; tag(m, 'body'); m.name = 'bedtoy-' + id; g.add(m); items.push({ id, g: m, x, y, z, side }); return m; }, gear = [s.ski !== 'none' && 'ski', s.board !== 'none' && 'board'].filter(Boolean), Lmax = Math.max(1.62, ...gear.map((id) => (id === 'ski' ? SNOW_SKIS[s.ski] : SNOW_BOARDS[s.board]).L)), boxHex = (SKI_BOX_COLS[b.skiBoxCol] || SKI_BOX_COLS.black)[0] || b.color || '#101113';
   if (R === 'box' || R === 'clamp') {
-    const rg = roofRackGeom(info, P, b), { rx0, rx1, rw, feet } = rg, own = !rg.on, ry = rg.ry, at = (t) => rx1 + (rx0 - rx1) * t; // (no roof rack: crossbars of its own)
+    const rg = roofRackGeom(info, P, b), { rx0, rx1, rw, feet } = rg, own = !rg.on && !info.cap, ry = rg.ry, at = (t) => rx1 + (rx0 - rx1) * t; // (no roof rack: crossbars of its own)
     if (own) [0.24, 0.76].forEach((t, i) => { const x = at(t), f = i ? feet : feet.slice(2); put(rbox(x - 0.035, x + 0.035, ry - 0.02, ry + 0.012, -rw - 0.07, rw + 0.07, bar, 0.014)); [1, -1].forEach((q) => { const fy = f[q > 0 ? 0 : 1]; put(rbox(x - 0.055, x + 0.055, (Number.isFinite(fy) ? fy : info.roofTop) - 0.012, ry - 0.014, q * rw - 0.04, q * rw + 0.04, foot, 0.014)); }); });
-    const back = (b.topper || '').startsWith('gfc') ? Math.max(rx1 - 0.3, (info.x0 || rx1) + 0.03) : rx1 - 0.62, front = rx0 + ((b.roofBar || 'none') !== 'none' ? -0.12 : 0.3), top = ry + 0.012;
+    const back = info.cap ? info.gearR : (b.topper || '').startsWith('gfc') ? Math.max(rx1 - 0.3, (info.x0 || rx1) + 0.03) : rx1 - 0.62, front = info.cap ? info.gearF : rx0 + ((b.roofBar || 'none') !== 'none' ? -0.12 : 0.3), top = ry + 0.012;
+    const cb = info.cap && rg.type === 'crossbars' ? info.barX : null, cbm = cb && (Math.min(...cb) + Math.max(...cb)) / 2; // (a topper's crossbars: the clamp rack's two long rails lie across all of them)
+    (cb ? (R === 'box' ? cb.filter((x) => Math.abs(x - cbm) < 0.84) : cb) : own ? [0.24, 0.76].map(at) : rg.type === 'crossbars' ? [0.28, 0.72].map(at) : []).forEach((x) => [1, -1].forEach((q) => { const z = q * (R === 'box' ? 0.3 : 0.24); put(rbox(x - 0.046, x + 0.046, ry - 0.036, ry - 0.026, z - 0.032, z + 0.032, foot, 0.003)); [-0.04, 0.04].forEach((dx) => put(rbox(x + dx - 0.006, x + dx + 0.006, ry - 0.04, top + 0.016, z - 0.006, z + 0.006, pmat('#b4b9be', 0.32, 0.85), 0.002))); })); // (U-clamps round the bars)
     if (R === 'box') { const L = Math.min(1.98, Math.max(Lmax + 0.13, front - back)), cx = Math.min(front - L / 2, Math.max(back + L / 2, (rx0 + rx1) / 2 - 0.06)), B = snowBox({ L, W: 0.86, tray: 0.1, lid: 0.27, hex: boxHex, style: 'box' }); if ((b.skiBoxCol || 'black') === 'match') B.traverse((o) => { if (o.material && o.material.map) o.material.userData.own = 1; }); B.position.set(cx, top + 0.1, 0); put(B); out.lid = B.userData.lid; const y = top + 0.1 + B.userData.floor; gear.forEach((id) => stow(id, cx - 0.05, y + 0.012, id === 'ski' ? -0.2 : 0.2)); [0.4, -0.42].forEach((k) => put(rbox(cx - 0.05 + k - 0.02, cx - 0.05 + k + 0.02, y, y + 0.012, -0.37, 0.37, foot, 0.003))); }
-    else { const dx = 0.43, cx = Math.min(front - 0.5, Math.max(back + 0.5, (rx0 + rx1) / 2)), C = skiClamps(dx, 0.024); [1, -1].forEach((q) => put(rbox(cx - 0.5, cx + 0.5, top, top + 0.02, q * 0.24 - 0.02, q * 0.24 + 0.02, bar, 0.006))); C.position.set(cx, top + 0.02, 0); put(bakeProp(C)).position.copy(C.position); gear.forEach((id) => stow(id, cx, top + 0.02 + C.userData.y, id === 'ski' ? -0.19 : 0.17)); }
+    else { const dx = 0.43, cx = cb ? cbm : Math.min(front - 0.5, Math.max(back + 0.5, (rx0 + rx1) / 2)), C = skiClamps(dx, 0.024), hl = cb ? Math.max(0.5, (Math.max(...cb) - Math.min(...cb)) / 2 + 0.06) : 0.5; [1, -1].forEach((q) => put(rbox(cx - hl, cx + hl, top, top + 0.02, q * 0.24 - 0.02, q * 0.24 + 0.02, bar, 0.006))); C.position.set(cx, top + 0.02, 0); put(bakeProp(C)).position.copy(C.position); gear.forEach((id) => stow(id, cx, top + 0.02 + C.userData.y, id === 'ski' ? -0.19 : 0.17)); }
   } else if (R === 'bedbox' && info.railY !== undefined) {
     const rail = info.railY, rh = Math.min(info.halfW, info.railHalf || info.halfW) - 0.02, front = info.x0 - 0.07, L = Math.min(1.94, Math.max(Lmax + 0.12, front - info.x1 - 0.1)), cx = front - L / 2, W = Math.min(1.12, rh * 2 - 0.12), y0 = rail + 0.095 + (b.bedCover === 'open' ? 0 : 0.02);
     [front - 0.34, Math.max(info.x1 + 0.2, front - 1.24)].forEach((x) => { put(rbox(x - 0.04, x + 0.04, y0 - 0.034, y0, -rh - 0.02, rh + 0.02, bar, 0.014)); [1, -1].forEach((q) => { put(rbox(x - 0.06, x + 0.06, rail - 0.004, rail + 0.022, q * rh - 0.045, q * rh + 0.045, foot, 0.008)); put(rbox(x - 0.045, x + 0.045, rail + 0.014, y0 - 0.02, q * rh - 0.03, q * rh + 0.03, foot, 0.012)); }); });
@@ -12554,7 +12617,7 @@ function recessBox(P, b) {
 // clears the crown). on: a rack is fitted (or implied by a rooftop tent that isn't on the bed rack).
 // the roof rack's deck height: ~4.5 cm of clearance over the roof skin's crown (low, like a real platform on short feet) —
 // over the measured skin, not roofTop (on an SUV that's the top of its factory rails)
-const rackDeckY = (info, feet) => (info.roofCrown != null ? Math.max(info.roofCrown + 0.045, Math.max(...feet) + 0.04) : Math.max(info.roofTop + 0.035, Math.max(...feet) + 0.07));
+const rackDeckY = (info, feet) => (info.rackY != null ? info.rackY : info.roofCrown != null ? Math.max(info.roofCrown + 0.045, Math.max(...feet) + 0.04) : Math.max(info.roofTop + 0.035, Math.max(...feet) + 0.07));
 function roofRackGeom(info, P, b) {
   const rr = b.roofRack || 'none', rt = b.roofTent || 'none', rack = b.bedRack || 'none';
   const rx1 = info.rackX1 ?? info.cabRear + 0.14, rx0 = info.roofFront - 0.12, rw = info.roofRw || P.halfW - 0.16, feet = info.roofFeet || [info.roofTop, info.roofTop, info.roofTop, info.roofTop];
@@ -12846,8 +12909,9 @@ function extraTex(key, w, h, draw, rep) {
 const finishPhys = (hex, finish) => { const f = FINISH_PBR[finish] || FINISH_PBR.gloss; return new THREE.MeshPhysicalMaterial({ color: hex, metalness: f.metalness, roughness: f.roughness, clearcoat: f.clearcoat, clearcoatRoughness: f.clearcoatRoughness, side: THREE.DoubleSide }); };
 function ladder(M, top, bottom, put) { // aluminium ladder from a tent edge to the ground
   const d = V3e(bottom.x - top.x, bottom.y - top.y, bottom.z - top.z), len = d.length(), n = Math.floor(len / 0.3);
-  [-0.2, 0.2].forEach((o) => put(tubeMesh([[top.x, top.y, top.z + o], [bottom.x, bottom.y, bottom.z + o]], 0.016, M.spacer, 4)));
-  for (let i = 1; i < n; i++) { const t = i / n; put(tubeMesh([[top.x + d.x * t, top.y + d.y * t, top.z + d.z * t - 0.2], [top.x + d.x * t, top.y + d.y * t, top.z + d.z * t + 0.2]], 0.012, M.spacer, 2)); }
+  const sx = Math.abs(d.z) > Math.abs(d.x) ? 1 : 0, sz = 1 - sx; // (its two rails side by side as you face it: along the truck when it leans on the truck's side)
+  [-0.2, 0.2].forEach((o) => put(tubeMesh([[top.x + o * sx, top.y, top.z + o * sz], [bottom.x + o * sx, bottom.y, bottom.z + o * sz]], 0.016, M.spacer, 4)));
+  for (let i = 1; i < n; i++) { const t = i / n; put(tubeMesh([[top.x + d.x * t - 0.2 * sx, top.y + d.y * t, top.z + d.z * t - 0.2 * sz], [top.x + d.x * t + 0.2 * sx, top.y + d.y * t, top.z + d.z * t + 0.2 * sz]], 0.012, M.spacer, 2)); }
 }
 const V3e = (x, y, z) => new THREE.Vector3(x, y, z);
 // Softopper-style soft topper: an aluminium frame on clamp rails along the bed rails — roof bows across the top, pivoting X
@@ -12855,9 +12919,44 @@ const V3e = (x, y, z) => new THREE.Vector3(x, y, z);
 // the bows and sags a little between them, with dark piping along the roof edges, snaps along the hem, webbing straps at the
 // corners and a zip-out roll-up vinyl rear window. Safari mode: the sides, front and rear are rolled up into strapped rolls
 // under the roof edges, so the roof is a canopy over the open frame.
+// The Blender toppers put on: each part gets the game's own material for it. Cloth: a twill weave with fine wrinkles in its normal
+// map, stitched seams, zipper teeth — and it shivers with the wind over it (CLOTH; how much, where: the 'flut' attribute)
+const CLOTH = { uClT: { value: 0 }, uClK: { value: 0 } };
+const clothNormal = () => { if (clothNormal.t) return clothNormal.t; const N = 512, mm = 320 / N, H = new Float32Array(N * N), w = (2 * Math.PI) / N, P = [[3, 1, 0.5, 0.3], [5, -2, 0.34, 1.9], [-4, 6, 0.26, 4.1], [8, 3, 0.16, 2.2], [2, -9, 0.15, 0.7], [11, -6, 0.09, 5.2]];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const wx = x + 14 * Math.sin(y * w * 2 + 1), wy = y + 14 * Math.sin(x * w * 3); let h = 0; for (const [a, b, k, f] of P) h += k * Math.sin((wx * a + wy * b) * w + f); H[y * N + x] = h * 0.55 + (((x + y) & 7) < 4 ? 0.16 : 0) + (((x - y) & 3) < 2 ? 0.05 : 0); }
+  const d = new Uint8Array(N * N * 4); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = H[y * N + ((x + 1) % N)] - H[y * N + ((x + N - 1) % N)], b = H[((y + 1) % N) * N + x] - H[((y + N - 1) % N) * N + x], nx = -a / (2 * mm), ny = -b / (2 * mm), l = Math.hypot(nx, ny, 1), i = (y * N + x) * 4; d[i] = 127.5 + (127.5 * nx) / l; d[i + 1] = 127.5 + (127.5 * ny) / l; d[i + 2] = 127.5 + 127.5 / l; d[i + 3] = 255; }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3.125, 3.125); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return (clothNormal.t = t); };
+const clothMat = (o) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.55, ...o }); m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, CLOTH); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 flut; uniform float uClT, uClK;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float q = uClT * 41.0 + position.x * 7.0 + position.z * 4.0; transformed += objectNormal * flut.x * uClK * (sin(q) * 0.6 + sin(q * 1.71 + position.y * 9.0) * 0.4 - 0.25); }'); }; m.customProgramCacheKey = () => 'cloth'; return m; };
+function topMats(M, b, soft, paint, glassOp) {
+  const std = (c, r, m = 0, x = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...x }), T = { Rubber: std(0x0b0c0d, 0.88), Black: std(0x141517, 0.5, 0.45), Steel: std(0xb4b9be, 0.34, 0.85), Alu: std(0xc4c9cf, 0.3, 0.85), Rail: std(0x17181b, 0.42, 0.55), Bar: std(0xb9bdc3, 0.32, 0.85), Lamp: M.tailLamp };
+  if (!soft) return Object.assign(T, { Paint: paint, Liner: std(0x3a3c40, 1, 0, { envMapIntensity: 0.35 }), Glass: new THREE.MeshPhysicalMaterial({ color: 0x07080a, transparent: true, opacity: glassOp, roughness: 0.04, clearcoat: 1, envMapIntensity: 0.9 }), Frit: new THREE.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.07, clearcoat: 1, envMapIntensity: 0.9 }) });
+  const tan = b.topper === 'softopper-tan', nm = clothNormal(), ns = new THREE.Vector2(1, 1), line = (key, w, h, draw, u, v = 1) => extraTex(key, w, h, draw, [u, v]);
+  const weave = extraTex('sailcloth', 128, 128, (x, w, h) => { x.fillStyle = '#f0f0f0'; x.fillRect(0, 0, w, h); x.strokeStyle = '#dcdcdc'; for (let i = -128; i < 256; i += 4) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 128, 128); x.stroke(); } }, [12, 12]);
+  const seam = line(tan ? 'seamTan' : 'seamBlk', 64, 64, (x, w, h) => { x.fillStyle = '#e6e6e6'; x.fillRect(0, 0, w, h); x.fillStyle = tan ? '#8d7a58' : '#ffffff'; [13, 46].forEach((y) => { x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(0, y - 1, w, 7); x.fillStyle = tan ? '#f6ecd4' : '#ffffff'; x.fillRect(8, y, 46, 4); }); }, 125), zip = line('zipTeeth', 32, 64, (x, w, h) => { x.fillStyle = '#4a4a4a'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c1c1c'; x.fillRect(0, 22, w, 20); x.fillStyle = '#ffffff'; x.fillRect(2, 24, 11, 9); x.fillRect(18, 31, 11, 9); }, 180);
+  return Object.assign(T, { Fabric: clothMat({ color: tan ? 0xc8ac7c : 0x24262a, map: weave, normalMap: nm, normalScale: ns }), Seam: clothMat({ color: tan ? 0xb89a69 : 0x33363b, map: seam }), Zip: clothMat({ color: 0x8a8d92, roughness: 0.5, metalness: 0.35, map: zip }), Web: clothMat({ color: tan ? 0x2a2620 : 0x0e0e0f, roughness: 0.86 }), Hem: std(tan ? 0xbfa274 : 0x1d1f22, 0.94), Piping: std(tan ? 0x9c8762 : 0x0b0b0c, 0.72),
+    Vinyl: (() => { const v = new THREE.MeshPhysicalMaterial({ color: 0x8fa0aa, transparent: true, opacity: 0.3, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3, side: THREE.DoubleSide, depthWrite: false }), c = clothMat({}); v.onBeforeCompile = c.onBeforeCompile; v.customProgramCacheKey = () => 'vinyl'; return v; })() });
+}
+const hatchHeld = (b) => (b.bedSled || 'none') !== 'none' || (b.skiRack === 'cap' && !!b.skiBoxOpen) || !!b.hatchOpen; // (the rear window up: over a sled's tail, or because you opened it)
+// (a part of a shape: only the triangles that fn(x, |z|, how much they face along the truck) wants)
+const triPick = (g, fn) => { const q = g.clone(), p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, out = [], v = [V3e(0, 0, 0), V3e(0, 0, 0), V3e(0, 0, 0)], e = V3e(0, 0, 0), f = V3e(0, 0, 0); for (let i = 0; i < n; i += 3) { const t = [0, 1, 2].map((k) => (ix ? ix.getX(i + k) : i + k)); t.forEach((k, j) => v[j].fromBufferAttribute(p, k)); e.subVectors(v[1], v[0]).cross(f.subVectors(v[2], v[0])).normalize(); if (fn((v[0].x + v[1].x + v[2].x) / 3, Math.max(Math.abs(v[0].z), Math.abs(v[1].z), Math.abs(v[2].z)), Math.abs(e.x))) out.push(...t); } q.setIndex(out); return q; };
+function topper3D({ M, b, info, put, paint, P }) {
+  const D = info.top3d, mt = D.meta, soft = mt.style === 'soft', safari = soft && !!b.topperSafari, x0 = info.x0, rail = info.railY, T = topMats(M, b, soft, paint, 0.86), out = {}, rails = capOn(b), bars = rails && ((b.capRack || 'none') === 'crossbars' || ((b.capRack || 'none') === 'none' && ((b.capTent || 'none') !== 'none' || (b.capGear || 'none') !== 'none' || !!(SKI_RACKS[b.skiRack] || {}).cap)));
+  const ST = soft ? { r: rail, h: mt.top, x0: x0 + mt.xr, x1: x0 + mt.xf, w: mt.half, nb: mt.bays } : null, H = new THREE.Group(); if (mt.hinge) H.position.set(x0 + mt.hinge[0], rail + mt.hinge[1], 0);
+  const up = soft && !safari && (b.bedSled || 'none') !== 'none', mid = (mt.xr + mt.xf) / 2; let zs = 9; // (a sled's tail sticks out the back: the rear curtain is rolled up over it, the sides stay)
+  if (up) D.parts.forEach((p) => { if (p.n !== 'rolls') return; const a = p.geo.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i) - mid) < 0.3) zs = Math.min(zs, Math.abs(a.getZ(i))); });
+  D.parts.forEach((p0) => { let p = p0; if (up && /^(ends|win|rolls)$/.test(p.n)) { const geo = triPick(p.geo, p.n === 'ends' ? (x) => x > mid : p.n === 'win' ? (x, z, nx) => x > mid || nx < 0.6 : (x, z) => x < mid && z < zs - 0.005); if (!geo.index.count) return; p = { ...p0, geo }; }
+    if ((p.n === 'rails' && !rails) || (p.n === 'bars' && !bars) || (p.n === 'rolls' && !safari && !up) || (safari && /^(sides|ends|win)$/.test(p.n) && p.mat !== 'Hem')) return; const m = mk(p.geo.clone(), T[p.mat] || T.Black); m.name = 'top3d-' + p.n;
+    if (soft) { m.userData.soft = p.mat === 'Vinyl' ? 'win' : p.n === 'frame' ? 'frame' : 'skin'; m.userData.softT = ST; } else if (p.mat === 'Glass') m.userData.pane = p.n === 'hatch' ? 'hatch' : 'top'; if (p.mat === 'Vinyl' || p.mat === 'Glass') m.castShadow = false;
+    if (p.n === 'hatch') { m.userData.rollK = 'cap'; tag(m, 'body'); H.add(m); } else { m.position.set(x0, rail, 0); put(m, p.mat === 'Lamp' ? 'lights' : 'body'); } });
+  if (mt.hinge) { // the rear window on its hinges, held by two gas struts that stretch as it goes up
+    put(H, 'body'); const A = mt.strutA, B = mt.strutB, h = V3e(0, 0, 0), rods = []; [1, -1].forEach((s) => { const a = V3e(x0 + A[0], rail + A[1], s * A[2]), r1 = mk(new THREE.CylinderGeometry(0.0095, 0.0095, 1, 10), T.Black), r2 = mk(new THREE.CylinderGeometry(0.0045, 0.0045, 1, 8), T.Steel); r1.name = r2.name = 'top3d-strut'; put(r1, 'body'); put(r2, 'body'); rods.push({ a, s, r1, r2 }); });
+    const L0 = Math.hypot(mt.hinge[0] + B[0] - A[0], mt.hinge[1] + B[1] - A[1]), lay = (o, p, q) => { o.position.copy(p).add(q).multiplyScalar(0.5); o.scale.set(1, p.distanceTo(q), 1); o.quaternion.setFromUnitVectors(V3e(0, 1, 0), h.copy(q).sub(p).normalize()); }; let sh = -1;
+    out.hatch = { group: H, set: (k) => { if (k === sh) return; sh = k; const th = -1.62 * k; H.rotation.z = th; rods.forEach(({ a, s, r1, r2 }) => { const e = V3e(B[0] * Math.cos(th) - B[1] * Math.sin(th), B[0] * Math.sin(th) + B[1] * Math.cos(th), s * B[2]).add(V3e(H.position.x, H.position.y, 0)), d = e.clone().sub(a).normalize(); lay(r1, a, a.clone().addScaledVector(d, L0 * 0.8)); lay(r2, a.clone().addScaledVector(d, L0 * 0.7), e); }); } }; out.hatch.set(hatchHeld(b) ? 1 : 0); }
+  return out;
+}
 // the model's bed cover comes off for anything that needs the bed open: the cover option itself, a bed tent, a Safari-mode
 // topper, the trophy bed, spares standing / lying in the bed, or a cage running back through it
-const bedOpenFor = (b) => b.bedCover === 'open' || (b.bedTent || 'none') !== 'none' || safariOpen(b) || b.bedStyle === 'trophy' || (b.bedSpare || 'none') !== 'none' || bedCage(b) || (b.bedBikes || 'none') !== 'none' || (b.bedMtb || 'none') !== 'none' || (b.bedSled || 'none') !== 'none' || (b.skiRack === 'wall' && ((b.snowSki || 'none') !== 'none' || (b.snowBoard || 'none') !== 'none'));
+const bedOpenFor = (b) => b.bedCover === 'open' || !!topStyle(b.topper) || (b.bedTent || 'none') !== 'none' || safariOpen(b) || b.bedStyle === 'trophy' || (b.bedSpare || 'none') !== 'none' || bedCage(b) || (b.bedBikes || 'none') !== 'none' || (b.bedMtb || 'none') !== 'none' || (b.bedSled || 'none') !== 'none' || (b.skiRack === 'wall' && ((b.snowSki || 'none') !== 'none' || (b.snowBoard || 'none') !== 'none'));
 const safariOpen = (b) => !!b.topperSafari && (b.topper || '').startsWith('softopper'); // (Safari: the bed's open to view — no cover)
 // a flat shape cut into small triangles, so it can be laid on something curved (a window with vertices only round its edge spans
 // the bow of the side like a board, and the side pokes through the middle of it)
@@ -13445,7 +13544,10 @@ function buildExtras(M, P, b, info, gBox) {
       put(loftMesh([[x1g + 0.02, rail + h - 0.03, -bwg + 0.01], [tipX, tipY - 0.03, -bwg + 0.01], [tipX + 0.01, tipY - 0.03, -bwg + 0.02]], [[x1g + 0.02, rail + h - 0.03, bwg - 0.01], [tipX, tipY - 0.03, bwg - 0.01], [tipX + 0.01, tipY - 0.03, bwg - 0.02]], fab), 'body');
     }
   }
-  if (topper !== 'none' && !topper.startsWith('gfc')) {
+  const rigs = {}; if (info.top3d && topStyle(topper)) {
+    const pm = topStyle(topper) === 'soft' ? null : finishPhys(b.topperColor || (zc.fiber ? zc.fiber.hex : b.color), FINISH_PBR[b.finish] ? b.finish : 'gloss'); if (pm) { pm.envMapIntensity = b.finish === 'matte' ? 0.8 : b.finish === 'metallic' ? 2.3 : b.finish === 'gloss' ? 1.9 : 1.2; if (!b.topperColor && !zc.fiber) pm.userData.matchPaint = true; }
+    Object.assign(rigs, topper3D({ M, b, info, put, paint: pm, P }));
+  } else if (topper !== 'none' && !topper.startsWith('gfc') && !info.topWait) { // (a truck there's no fitted one for — a model of your own — or the file didn't come: this plain one)
     // the shell sits on the bed rails: inside their outer edge, and its rear stops on top of the closed tailgate (no overhang)
     // (a ~1" gap to the cab's back face at every height — see cabClear — and the base sits ON the bed rails, centred on
     // their tops, instead of out at their outer edge)
@@ -13597,56 +13699,61 @@ function buildExtras(M, P, b, info, gBox) {
     put(loftMesh([[xs0, wy, -bw - 0.06], [xs0, ry, 0], [xs0, wy, bw + 0.06]], [[xs1, wy, -bw - 0.06], [xs1, ry, 0], [xs1, wy, bw + 0.06]], fly), 'body');
     put(rbox(xs1 - 0.005, xs1 + 0.004, rail + 0.05, wy - 0.05, -0.32, 0.32, new THREE.MeshStandardMaterial({ color: 0x2d3033, roughness: 0.9 }), 0.01), 'body'); // door panel
   }
-  const rigs = {}, gy = (x) => (P.gnd ? P.gnd(x) : 0); // (what opens smoothly: the tent, the awning · where the ground is under the truck at x)
+  const gy = (x) => (P.gnd ? P.gnd(x) : 0); // (what opens smoothly: the tent, the awning · where the ground is under the truck at x)
   // roof rack (over the cab) + rooftop tent (on the roof rack or the cab-height bed rack)
+  // (once for the cab's roof, once for a topper's: see capView)
+  const roofSet = (b, info, sfx) => { const cap = !!info.cap, rk = (k) => { rollK = cap ? 'cap' : k; };
   const rr = b.roofRack || 'none', rt = b.roofTent || 'none';
   const rx1 = info.rackX1 ?? info.cabRear + 0.14, rx0 = info.roofFront - 0.12, rw = info.roofRw || P.halfW - 0.16, feet = info.roofFeet || [info.roofTop, info.roofTop, info.roofTop, info.roofTop];
   const ry = rackDeckY(info, feet); // platform just clears the roof crown
   const rackMat = new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.5, metalness: 0.45 });
-  rollK = 'rack'; const roofRackOn = rr !== 'none' || (rt !== 'none' && rack !== 'overland' && rack !== 'cage');
+  rk('rack'); const roofRackOn = rr !== 'none' || (rt !== 'none' && rack !== 'overland' && rack !== 'cage');
   const rrType = rr !== 'none' ? rr : 'crossbars';
   if (roofRackOn) {
     const cb = rrType === 'crossbars', fxA = cb ? rx1 + (rx0 - rx1) * 0.72 : rx0 - 0.05, fxB = cb ? rx1 + (rx0 - rx1) * 0.28 : rx1 + 0.05; // (crossbars: a foot under each bar's ends)
-    [[fxA, 1], [fxA, -1], [fxB, 1], [fxB, -1]].forEach(([x, s], i) => put(rbox(x - 0.045, x + 0.045, feet[i] - 0.012, ry - 0.02, s * rw - 0.035, s * rw + 0.035, rackMat, 0.008))); // feet sit on the roof
-    if (rrType === 'crossbars') [0.28, 0.72].forEach((t) => { const x = rx1 + (rx0 - rx1) * t; put(rbox(x - 0.04, x + 0.04, ry - 0.025, ry + 0.01, -rw - 0.08, rw + 0.08, M.spacer, 0.015)); });
+    if (!(cap && cb)) [[fxA, 1], [fxA, -1], [fxB, 1], [fxB, -1]].forEach(([x, s], i) => put(rbox(x - 0.045, x + 0.045, feet[i] - 0.012, ry - 0.02, s * rw - 0.035, s * rw + 0.035, rackMat, 0.008))); // feet sit on the roof
+    if (rrType === 'crossbars') { if (!cap) [0.28, 0.72].forEach((t) => { const x = rx1 + (rx0 - rx1) * t; put(rbox(x - 0.04, x + 0.04, ry - 0.025, ry + 0.01, -rw - 0.08, rw + 0.08, M.spacer, 0.015)); }); }
     else {
       [1, -1].forEach((s) => put(rbox(rx1, rx0, ry - 0.03, ry + 0.01, s * rw - 0.018, s * rw + 0.018, rackMat, 0.006)));
       [rx1, rx0].forEach((x) => put(rbox(x - 0.018, x + 0.018, ry - 0.03, ry + 0.01, -rw, rw, rackMat, 0.006)));
       const pitch = rrType === 'frontrunner' ? 0.11 : rrType === 'prinsu' ? 0.16 : 0.13;
       for (let x = rx1 + pitch; x < rx0 - 0.04; x += pitch) put(rbox(x - 0.016, x + 0.016, ry - 0.022, ry + 0.004, -rw + 0.02, rw - 0.02, rackMat, 0.004));
-      if (rrType === 'uptop' || rrType === 'frontrunner') put(loftMesh([[rx0 + 0.02, ry - 0.03, -rw], [rx0 + 0.12, ry - 0.06, -rw], [rx0 + 0.02, ry + 0.03, -rw]], [[rx0 + 0.02, ry - 0.03, rw], [rx0 + 0.12, ry - 0.06, rw], [rx0 + 0.02, ry + 0.03, rw]], rackMat)); // wind fairing
+      if (rrType === 'uptop' || rrType === 'frontrunner') put(loftMesh([[rx0 + 0.02, ry - 0.03, -rw], [rx0 + (cap ? 0.06 : 0.12), ry - (cap ? 0.03 : 0.06), -rw], [rx0 + 0.02, ry + 0.03, -rw]], [[rx0 + 0.02, ry - 0.03, rw], [rx0 + (cap ? 0.06 : 0.12), ry - (cap ? 0.03 : 0.06), rw], [rx0 + 0.02, ry + 0.03, rw]], rackMat)); // wind fairing
     }
   }
-  rollK = 'tent'; if (rt !== 'none') {
+  rk('tent'); if (rt !== 'none') {
     const onBed = (rack === 'overland' || rack === 'cage') && topper === 'none' && rr === 'none';
     // sized to the platform it sits on (the real tents are ~1.2–2.1 m; on a cab rack they barely overhang it)
     const platL = onBed ? x0 - x1 : rx0 - rx1, TL = Math.min(rt === 'cvt' ? 1.25 : 2.13, platL + 0.22), barUp = !onBed && (b.roofBar || 'none') !== 'none'; // a rack-front light bar: slide the tent back so it clears the bar
-    const baseY = onBed ? rackTop + 0.01 : ry + 0.015, cxT = onBed ? (x0 + x1) / 2 : barUp ? Math.min((rx0 + rx1) / 2, rx0 - 0.1 - TL / 2) : (rx0 + rx1) / 2, TW = Math.min(1.37, P.halfW * 2 - 0.2, onBed ? 2 * bw : 2 * rw + 0.12), dep = !!b.tentOpen;
+    const baseY = onBed ? rackTop + 0.01 : ry + 0.015, cxT = onBed ? (x0 + x1) / 2 : barUp ? Math.min((rx0 + rx1) / 2, rx0 - 0.1 - TL / 2) : (rx0 + rx1) / 2 - (cap && (rt === 'falcon' || rt === 'basin') ? 0.045 : 0) /* (its lid tips forward as it opens: clear of a tent on the cab) */, TW = Math.min(1.37, P.halfW * 2 - 0.2, onBed ? 2 * bw : 2 * rw + (cap ? 0.3 : 0.12)), dep = !!b.tentOpen;
+    const bedBack = cxT - TL / 2 > P.rear + 0.9, sideL = cap || bedBack || towing(b) || tailgateDownFor(b, info), sdL = b.rackGearSide === 'pass' ? -1 : 1; // (a ladder off the back would stand in the bed, on the trailer or in an open rear window: down the side it goes)
+    if (!onBed) (cap && rrType === 'crossbars' ? info.barX : rrType === 'crossbars' ? [0.28, 0.72].map((t) => rx1 + (rx0 - rx1) * t) : [rx1 + 0.22, rx0 - 0.22]).forEach((x) => { if (x < cxT - TL / 2 + 0.03 || x > cxT + TL / 2 - 0.03) return; [1, -1].forEach((s) => { const z = s * (Math.min(rw, TW / 2) - 0.13); put(rbox(x - 0.048, x + 0.048, ry - 0.036, ry - 0.026, z - 0.03, z + 0.03, rackMat, 0.003)); [-0.041, 0.041].forEach((dx) => { put(rbox(x + dx - 0.006, x + dx + 0.006, ry - 0.042, baseY + 0.012, z - 0.006, z + 0.006, M.chrome, 0.002)); put(rbox(x + dx - 0.01, x + dx + 0.01, ry - 0.046, ry - 0.036, z - 0.01, z + 0.01, M.chrome, 0.002)); }); put(rbox(x - 0.055, x + 0.055, baseY - 0.006, baseY + 0.006, z - 0.026, z + 0.026, rackMat, 0.002)); }); }); // (clamped round the bars)
     const shell = rt === 'skycamp' ? new THREE.MeshStandardMaterial({ color: 0x6e7378, roughness: 0.45, metalness: 0.2 }) : new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.55, metalness: 0.15 });
     const canvas = new THREE.MeshStandardMaterial({ color: rt === 'skycamp' ? 0x8b8e8a : 0x9a9a92, roughness: 0.95, side: THREE.DoubleSide });
     const xa = cxT - TL / 2, xb = cxT + TL / 2;
     if (rt === 'cvt') {
       if (!dep) put(rbox(xa, xb, baseY, baseY + 0.32, -TW / 2, TW / 2, shell, 0.04));
-      else { const xo = xa - 1.2; put(rbox(xo, xb, baseY, baseY + 0.05, -TW / 2, TW / 2, shell, 0.01)); put(rbox(xo + 0.02, xb - 0.02, baseY + 0.05, baseY + 1.2, -TW / 2 + 0.02, TW / 2 - 0.02, canvas, 0.06)); put(loftMesh([[xo - 0.1, baseY + 1.15, -TW / 2 - 0.12], [xo - 0.1, baseY + 1.45, 0], [xo - 0.1, baseY + 1.15, TW / 2 + 0.12]], [[xb + 0.1, baseY + 1.15, -TW / 2 - 0.12], [xb + 0.1, baseY + 1.45, 0], [xb + 0.1, baseY + 1.15, TW / 2 + 0.12]], new THREE.MeshStandardMaterial({ color: 0x2f3a2c, roughness: 0.9, side: THREE.DoubleSide }))); ladder(M, V3e(xo + 0.1, baseY, 0), V3e(xo - 0.75, gy(xo - 0.75), 0), put); }
+      else { const xo = xa - 1.2; put(rbox(xo, xb, baseY, baseY + 0.05, -TW / 2, TW / 2, shell, 0.01)); put(rbox(xo + 0.02, xb - 0.02, baseY + 0.05, baseY + 1.2, -TW / 2 + 0.02, TW / 2 - 0.02, canvas, 0.06)); put(loftMesh([[xo - 0.1, baseY + 1.15, -TW / 2 - 0.12], [xo - 0.1, baseY + 1.45, 0], [xo - 0.1, baseY + 1.15, TW / 2 + 0.12]], [[xb + 0.1, baseY + 1.15, -TW / 2 - 0.12], [xb + 0.1, baseY + 1.45, 0], [xb + 0.1, baseY + 1.15, TW / 2 + 0.12]], new THREE.MeshStandardMaterial({ color: 0x2f3a2c, roughness: 0.9, side: THREE.DoubleSide }))); if (towing(b) || tailgateDownFor(b, info)) ladder(M, V3e(xo + 0.3, baseY + 0.03, sdL * TW / 2), V3e(xo + 0.3, gy(xo + 0.3), sdL * (TW / 2 + 0.95)), put); else ladder(M, V3e(xo + 0.1, baseY, 0), V3e(xo - 0.75, gy(xo - 0.75), 0), put); }
     } else if (rt === 'basin' || rt === 'falcon') { // a slim clamshell, hinged at the front (its ladder at the back, or down the side when something's on the bumper / hitch)
-      const busy = ((b.hitch || 'none') !== 'none' && ['bikes', 'jetski'].includes(b.hitchIn)) || P.spareBack != null || b.rearSpare || xa > P.rear + 0.9 /* (a pickup: its bed is back there) */, sd = b.rackGearSide === 'pass' ? -1 : 1;
-      rigs.tent = wedgeTent(M, { xa, xb, baseY, TW, slim: rt === 'falcon', aero: rt === 'basin', canvasHex: rt === 'falcon' ? 0xa8987a : 0x8f9290, ladderAt: busy ? [xa + 0.42, sd * TW / 2, 0, sd] : [xa, 0, -1, 0], gy }); put(rigs.tent.group);
+      const busy = ((b.hitch || 'none') !== 'none' && ['bikes', 'jetski'].includes(b.hitchIn)) || P.spareBack != null || b.rearSpare || sideL, sd = sdL;
+      rigs['tent' + sfx] = wedgeTent(M, { xa, xb, baseY, TW, slim: rt === 'falcon', aero: rt === 'basin', canvasHex: rt === 'falcon' ? 0xa8987a : 0x8f9290, ladderAt: busy ? [xa + 0.42, sd * TW / 2, 0, sd] : [xa, 0, -1, 0], gy }); put(rigs['tent' + sfx].group);
     } else {
       const slim = rt === 'falcon', tray = slim ? 0.05 : 0.1;
       put(rbox(xa, xb, baseY, baseY + tray, -TW / 2, TW / 2, new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.6 }), slim ? 0.02 : 0.03)); // base tray
       const lid = new THREE.Group(), lh = rt === 'skycamp' ? 0.2 : slim ? 0.08 : 0.11;
       lid.add(rbox(xa, xb, 0, lh, -TW / 2, TW / 2, shell, slim ? 0.035 : 0.06));
       if (!dep) { lid.position.y = baseY + tray; put(lid); }
-      else if (rt === 'roofnest') { lid.position.y = baseY + 1.05; put(lid); put(rbox(xa + 0.03, xb - 0.03, baseY + 0.1, baseY + 1.05, -TW / 2 + 0.03, TW / 2 - 0.03, canvas, 0.02)); ladder(M, V3e(xa, baseY + 0.05, 0), V3e(xa - 0.9, gy(xa - 0.9), 0), put); }
+      else if (rt === 'roofnest') { lid.position.y = baseY + 1.05; put(lid); put(rbox(xa + 0.03, xb - 0.03, baseY + 0.1, baseY + 1.05, -TW / 2 + 0.03, TW / 2 - 0.03, canvas, 0.02)); if (sideL) ladder(M, V3e(xa + 0.4, baseY + 0.05, sdL * TW / 2), V3e(xa + 0.4, gy(xa + 0.4), sdL * Math.max(TW / 2 + 0.95, P.halfW + 0.55)), put); else ladder(M, V3e(xa, baseY + 0.05, 0), V3e(xa - 0.9, gy(xa - 0.9), 0), put); }
       else { // Skycamp: clamshell opens from one side into a triangle
-        const piv = new THREE.Group(); piv.position.set(0, baseY + tray, -TW / 2); lid.position.set(0, 0, TW / 2); piv.add(lid); piv.rotation.x = -1.15; put(piv);
-        const top = new THREE.Vector3(0, lh, TW).applyAxisAngle(XAXIS_E, -1.15).add(piv.position);
-        put(loftMesh([[xa + 0.02, baseY + tray, -TW / 2], [xa + 0.02, top.y, top.z], [xa + 0.02, baseY + tray, TW / 2]], [[xb - 0.02, baseY + tray, -TW / 2], [xb - 0.02, top.y, top.z], [xb - 0.02, baseY + tray, TW / 2]], canvas));
-        ladder(M, V3e(cxT, baseY + 0.05, TW / 2), V3e(cxT, gy(cxT), TW / 2 + 0.95), put);
+        const piv = new THREE.Group(); piv.position.set(0, baseY + tray, -sdL * TW / 2); lid.position.set(0, 0, sdL * TW / 2); piv.add(lid); piv.rotation.x = -sdL * 1.15; put(piv); // (its door and ladder on the side away from the awning)
+        const top = new THREE.Vector3(0, lh, sdL * TW).applyAxisAngle(XAXIS_E, -sdL * 1.15).add(piv.position);
+        put(loftMesh([[xa + 0.02, baseY + tray, -sdL * TW / 2], [xa + 0.02, top.y, top.z], [xa + 0.02, baseY + tray, sdL * TW / 2]], [[xb - 0.02, baseY + tray, -sdL * TW / 2], [xb - 0.02, top.y, top.z], [xb - 0.02, baseY + tray, sdL * TW / 2]], canvas));
+        ladder(M, V3e(cxT, baseY + 0.05, sdL * TW / 2), V3e(cxT, gy(cxT), sdL * Math.max(TW / 2 + (cap ? 1.1 : 0.95), P.halfW + 0.55)), put);
       }
     }
   }
-  rollK = 'gear'; Object.assign(rigs, buildCampGear(M, P, b, { on: roofRackOn, rx0, rx1, rw, ry }, put)); rollK = null;
+  rk('gear'); { const cg = buildCampGear(M, P, b, { on: roofRackOn, rx0, rx1, rw, ry, ...(cap ? { zo: Math.max(rw + 0.085, Math.min(1.37, P.halfW * 2 - 0.2, 2 * rw + 0.3) / 2 + 0.015), bx: rrType === 'crossbars' ? info.barX : null } : {}) }, put); Object.keys(cg).forEach((k) => { rigs[k + sfx] = cg[k]; }); } rollK = null; };
+  roofSet(b, info, ''); { const cv = capView(b), ci = cv && capInfo(info); if (ci) roofSet(cv, ci, '2'); }
   raceParts(M, P, b, info, put);
   // --- snorkel (passenger side): its body comes out of the fender ahead of the A-pillar, the 3.5" riser climbs the pillar's
   // outside on two brackets, and the ram head sits up at the roof line facing forward (black UV-stable poly, like the real ones)
@@ -13969,7 +14076,9 @@ function campFire() {
 }
 // the rack's side gear & the camp beside the truck (extras' own space). → { awn }
 function buildCampGear(M, P, b, R, put) {
-  const kind = b.rackGear || 'none', s = b.rackGearSide === 'pass' ? 1 : -1, gy = (x) => (P.gnd ? P.gnd(x) : 0), hex = (AWN_COLORS[b.awnColor] || AWN_COLORS.tan)[0], out = {}, len = Math.min(R.rx0 - R.rx1 - 0.04, 2.1), xm = (R.rx0 + R.rx1) / 2, x0 = xm - len / 2, x1 = xm + len / 2, zo = R.rw;
+  const kind = b.rackGear || 'none', s = b.rackGearSide === 'pass' ? 1 : -1, gy = (x) => (P.gnd ? P.gnd(x) : 0), hex = (AWN_COLORS[b.awnColor] || AWN_COLORS.tan)[0], out = {}, len = Math.min(R.rx0 - R.rx1 - 0.04, 2.1), xm = (R.rx0 + R.rx1) / 2, x0 = xm - len / 2, x1 = xm + len / 2, zo = R.zo || R.rw;
+  // (on a topper it hangs farther out, past the roof's rounded shoulder, on arms from the crossbars)
+  if (R.on && R.zo && (kind === 'awning' || kind === 'tube')) (R.bx || [x0 + len * 0.1, xm, x1 - len * 0.1]).forEach((x) => put(rbox(x - 0.02, x + 0.02, R.ry - 0.02, R.ry + 0.006, Math.min(s * (R.rw - 0.03), s * (zo + 0.1)), Math.max(s * (R.rw - 0.03), s * (zo + 0.1)), pmat('#141517', 0.5, 0.45), 0.003)));
   if (R.on && kind === 'awning') { const a = pullAwning(M, { x0, x1, y: R.ry, z0: zo, s, gy, hex }); put(a.group); out.awn = a; }
   if (R.on && kind === 'tube') { // a pressurized water tube: black aluminum, threaded cap at one end, tap & coiled hose at the other
     const blk = pmat('#101113', 0.35, 0.55), L = Math.min(len, 1.75), z = s * (zo + 0.105), y = R.ry - 0.055, xA = xm - L / 2, xB = xm + L / 2; put(cylAxis(0.064, L, blk, 'x', 32).translateX(xm).translateY(y).translateZ(z)); [xA, xB].forEach((x, i) => put(cylAxis(0.07, 0.05, pmat('#1c1d20', 0.55, 0.3), 'x', 24).translateX(x + (i ? 0.012 : -0.012)).translateY(y).translateZ(z)));
@@ -13977,7 +14086,7 @@ function buildCampGear(M, P, b, R, put) {
     const hz = []; for (let i = 0; i <= 60; i++) { const t = (i / 60) * Math.PI * 8; hz.push([xA + 0.1 + (i / 60) * 0.16, y - 0.0 + Math.cos(t) * 0.076, z + Math.sin(t) * 0.076]); } put(tubeMesh(hz, 0.0075, pmat('#2f5fae', 0.6, 0), 180)); [0.2, 0.8].forEach((t) => { const x = xA + L * t; put(rbox(x - 0.02, x + 0.02, y - 0.072, y + 0.072, z - 0.072, z + 0.072, pmat('#1f2124', 0.6, 0.35), 0.068)); put(rbox(x - 0.02, x + 0.02, R.ry - 0.016, R.ry + 0.002, Math.min(s * (zo - 0.02), z), Math.max(s * (zo - 0.02), z), pmat('#141517', 0.5, 0.45), 0.003)); }); } // hose wrapped round it, clamps & brackets
   if (R.on && kind === 'bag') { // a soft gear bag strapped to the side rail and hanging down over the glass
     const cl = pmat('#22241f', 0.95, 0), st = pmat('#111214', 0.8, 0), L = 0.62, xc = R.rx1 + 0.42, yT = R.ry - 0.02, zi = zo + 0.03, H = 0.3; const bag = new THREE.Group(); bag.add(rbox(-L / 2, L / 2, -H, -0.02, -0.065, 0.065, cl, 0.055)); bag.add(rbox(-L / 2 - 0.004, L / 2 + 0.004, -0.09, -0.008, -0.074, 0.074, cl, 0.04)); bag.add(rbox(-0.2, 0.2, -H + 0.03, -0.12, s > 0 ? 0.055 : -0.092, s > 0 ? 0.092 : -0.055, cl, 0.022)); // body, roll-over lid, front pocket
-    [-0.2, 0.2].forEach((x) => { bag.add(rbox(x - 0.015, x + 0.015, -H - 0.004, 0.008, -0.078, 0.078, st, 0.05)); bag.add(rbox(x - 0.02, x + 0.02, -0.135, -0.1, s > 0 ? 0.076 : -0.09, s > 0 ? 0.09 : -0.076, pmat('#2c2e31', 0.45, 0.1), 0.004)); bag.add(rbox(x - 0.015, x + 0.015, -0.004, 0.028, Math.min(0, -s * 0.12), Math.max(0, -s * 0.12), st, 0.003)); }); bag.position.set(xc, yT, s * (zi + 0.075)); bag.rotation.x = s * 0.06; put(bag); }
+    [-0.2, 0.2].forEach((x) => { bag.add(rbox(x - 0.015, x + 0.015, -H - 0.004, 0.008, -0.078, 0.078, st, 0.05)); bag.add(rbox(x - 0.02, x + 0.02, -0.135, -0.1, s > 0 ? 0.076 : -0.09, s > 0 ? 0.09 : -0.076, pmat('#2c2e31', 0.45, 0.1), 0.004)); bag.add(rbox(x - 0.015, x + 0.015, -0.004, 0.028, Math.min(0, -s * 0.12), Math.max(0, -s * 0.12), st, 0.003)); }); bag.position.set(xc, yT, s * (zi + 0.075)); bag.rotation.x = s * (R.zo ? -0.36 : 0.06); put(bag); if (R.zo) [-0.2, 0.2].forEach((x) => put(rbox(xc + x - 0.015, xc + x + 0.015, R.ry - 0.012, R.ry + 0.002, Math.min(s * (R.rw - 0.02), s * (zi + 0.08)), Math.max(s * (R.rw - 0.02), s * (zi + 0.08)), st, 0.003))); } // (leaning with a topper's side)
   if (b.camp) { // two chairs, a table with breakfast on it, a cooler and a fire, on the awning's side
     const zA = s * (zo + 0.1), at = (o, x, z, ry) => { o.position.set(x, gy(x), z); o.rotation.y = ry; put(o); return o; }, xc = xm - 0.15;
     at(campTable(M), xc - 0.95, zA + s * 1.35, 0.12); at(campCooler(), xc - 1.02, zA + s * 0.86, 0.05); at(campChair('#5b6047'), xc + 0.12, zA + s * 1.75, s > 0 ? -1.25 : 1.15); at(campChair('#7b3b2c'), xc - 0.72, zA + s * 2.15, s > 0 ? -1.0 : 0.95); at(campFire(), xc + 0.2, zA + s * 3.35, 0);
@@ -14593,10 +14702,11 @@ const tunePrice = (b) => { const t = b.tn; if (!t || typeof t !== 'object') retu
 // what it does on a flat road, worked out with the numbers driveStep drives on: 0–60, the quarter mile, the top speed, revs at 70 in
 // top gear, and how fast each gear goes at its shift point
 const DRV_J = 0.08; // (kg·m²: what the engine, flywheel & gearbox add to the turning of the wheels, times the gearing squared)
+const rideLbs = (b) => { const cv = capView(b); return (b.car ? 0 : TOP_LBS(b.topper) + (cv ? 12 + gearLbs(cv) : 0) + ((BED_BIKES[b.bedBikes] || {}).lbs || 0) + ((BED_MTB[b.bedMtb] || {}).lbs || 0) + ((BED_SLED[b.bedSled] || {}).lbs || 0)) + gearLbs(b) + snowLbs(b) + gunLbs(b) + (portalOf(b) ? portalOf(b).lbs : 0) + (rearSteerOf(b) ? rearSteerOf(b).lbs : 0); }; // (everything it carries on top of itself)
 const driveSim = (v, b) => { const D = tunedDL(baseDLOf(v, b), b), car = isCarV(v), rail = isRailV(v), RS = rail ? railSpecOf(b, v) : null, bo = engineBoost(b);
-  const hp = (rail ? RS.E.hp : v.hp + bo.hp) * (D.hpK || 1), tq = (rail ? RS.E.tq : v.tq + bo.tq) * (D.tqK || 1), m = (v.curb + 250 - (car ? carWeightOf(b) : 0) + (rail ? RS.curbAdj - 70 : 0)) * 0.4536;
+  const hp = (rail ? RS.E.hp : v.hp + bo.hp) * (D.hpK || 1), tq = (rail ? RS.E.tq : v.tq + bo.tq) * (D.tqK || 1), m = (v.curb + 250 - (car ? carWeightOf(b) : 0) + (rail ? RS.curbAdj - 70 : rideLbs(b))) * 0.4536;
   const Rw = Math.max(0.2, ((rail ? parseTire(b.railTireR || RAIL_PARTS_DEFAULT.railTireR) : tireOf(b, v, 'R')).dia / 2) * INCH), fin = car ? b.finalCar || D.final : rail ? D.final : (b.gearR || D.final) * portalRatio(b), four = /4x4|4wd|awd/i.test(v.drive || '') && (car || (TRANSFER[b.xfer] || TRANSFER['4h']).fourWD);
-  const grip = car ? (four ? 1.9 : v.drive === 'FWD' ? 0.9 : 1.15) : rail ? 0.86 : four ? 1.25 : 0.72, k60 = 60 / (2 * Math.PI), dt = 0.02, c = car ? 0.26 : rail ? 0.6 : 0.24; let u = 0, x = 0, t = 0, g = 0, sh = 0, s60 = null, qt = null, qv = 0, still = 0;
+  const grip = car ? (four ? 1.9 : v.drive === 'FWD' ? 0.9 : 1.15) : rail ? 0.86 : four ? 1.25 : 0.72, k60 = 60 / (2 * Math.PI), dt = 0.02, c = (car ? 0.26 : rail ? 0.6 : 0.24) * (1 + (rail ? 0 : gearAir(b))); let u = 0, x = 0, t = 0, g = 0, sh = 0, s60 = null, qt = null, qv = 0, still = 0;
   for (; t < 90 && (still < 1.5 || qt === null); t += dt) { const G = D.gears[g] * fin, rpm = Math.max(900, (u / Rw) * k60 * G); sh = Math.max(0, sh - dt); if (sh <= 0 && rpm > D.up && g < D.gears.length - 1) { g++; sh = D.shiftT; }
     const over = D.red0 && rpm > D.red0 ? 1 - 0.5 * Math.min(1, (rpm - D.red0) / 1200) : 1, cut = sh > 0 ? 0.3 : rpm >= D.redline - 10 ? 0.15 : 1, F = Math.min(grip * m * 9.81, Math.min((tq * 1.356 * D.power * over * G) / Rw, (hp * 745.7 * D.power * over) / Math.max(2, u)) * cut);
     const a = (F - c * u * u - 0.012 * m * 9.81) / (m + (DRV_J * Math.min(400, G * G)) / (Rw * Rw) + (car ? 61 : rail ? 83 : 77 + 11 * Math.max(0, Rw / 0.0127 - 28))), u1 = Math.min(D.vmax, u + a * dt); still = u1 - u < 0.03 * dt ? still + dt : 0; u = u1; x += u * dt; if (s60 === null && u * 2.237 >= 60) s60 = t; if (qt === null && x >= 402.3) { qt = t; qv = u * 2.237; } }
@@ -17021,7 +17131,9 @@ function setLights(on, sw) {
   const ZAXIS = new THREE.Vector3(0, 0, 1);
   const effStyle = (b) => (b.wheelStyle && b.wheelStyle !== 'model' && WHEEL_DESIGNS[b.wheelStyle] ? b.wheelStyle : WHEEL_DESIGNS[base.vehicle.factoryWheel] ? base.vehicle.factoryWheel : 'factory-alloy16');
   // The model's own wheels stay unless tire size / brand / wheel design change (or the model had none, is a stand-in, or we're driving).
-  const campK = { tent: 0, awn: 0, lid: 0, lidTo: 0 }; // (how far open the tent & the awning are)
+  const campK = { tent: 0, awn: 0, tent2: 0, awn2: 0, hatch: 0, lid: 0, lidTo: 0 };
+  TOP3D.on = (f) => { remotes.forEach((r) => { if (r.topF === f && r.g && !r.npc) r.fitWas = null; }); // (a topper's file came down: on it goes — on the move it waits till you stop)
+    const go = () => { if (!(build && model && model.kind === 'stock' && TOP3D.file(base.vehicle, build) === f)) return; if (drive.on && !PREP.on && Math.abs(drive.u || 0) > 0.5) { setTimeout(go, 800); return; } applyBuild(build, {}, true); }; go(); }; // (how far open the tent & the awning are)
   let snapDriving = false; // (copying another player's truck: it's driving, so it gets the rolling wheels)
   // (a car with camber or spacers shows its own wheels on the hubs too — tilted / pushed out)
   const swapActive = () => !!(model && model.wheelFit && ((model.prof && model.wheelFit.meshes.length) /* (a lineup model's own wheels: parked they're the same copies on the hubs as when it drives, molded sidewalls and all) */ || model.wheelFit.synthetic || model.reference || drive.on || snapDriving || !ownWheels(build) || portalOf(build) || rearSteerOf(build) || (build.car && (build.camberF || build.camberR || build.spacerF || build.spacerR))));
@@ -17075,6 +17187,10 @@ function setLights(on, sw) {
     const v = { kg: 0, kx: 0, ky: 0, kz: 0 }, add = (kg, x, y, z) => { v.kg += kg; v.kx += kg * x; v.ky += kg * y; v.kz += kg * z; };
     bedCargo(b, P, bi).forEach((q) => { if (n < 1 || !TOY.out.has(q.id)) add(q.kg, q.x, bi.floorY + q.h, q.z); });
     if ((b.hitch || 'none') !== 'none') { const k = (HITCH_INSERTS[b.hitchIn] || {}).lbs || 0; if (k > 20) add(k * 0.4536, P.rear - 0.48, 0.75, 0); }
+    if (bi && bi.railY !== undefined) { // the topper, and everything up on the two roofs: pounds carried high, so it leans more and stops later
+      const K = 0.4536, xb = (bi.x0 + bi.x1) / 2, tp = b.topper || 'none', yT = bi.railY + (bi.top3d ? bi.top3d.meta.top : 0.52), cv = capView(b), xr = ((bi.rackX1 != null ? bi.rackX1 : bi.cabRear + 0.1) + (bi.roofFront != null ? bi.roofFront : bi.cabRear + 1.3)) / 2, rk = b.bedRack || 'none', onBed = (rk === 'overland' || rk === 'cage') && tp === 'none' && (b.roofRack || 'none') === 'none', sr = SKI_RACKS[skiRackOf(b)] || {}, sl = snowLbs(b);
+      if (TOP_LBS(tp)) add(TOP_LBS(tp) * K, xb, bi.railY + (yT - bi.railY) * 0.62, 0); if (cv) add((12 + gearLbs(cv)) * K, xb, yT + 0.14, 0); const rl = gearLbs(b); if (rl) add(rl * K, onBed ? xb : xr, (onBed ? bi.railY + 0.5 : bi.roofTop) + 0.14, 0);
+      if (sl) add(sl * K, sr.cap || !sr.roof ? xb : xr, (sr.cap ? yT : sr.roof ? bi.roofTop : bi.railY) + 0.14, 0); } else if (bi && bi.roofTop) { const rl = gearLbs(b) + snowLbs(b); if (rl) add(rl * 0.4536, ((bi.rackX1 || 0) + (bi.roofFront || 0)) / 2, bi.roofTop + 0.14, 0); }
     const S = tongue && towing(b); if (S) { let M = S.m0, X = S.m0 * (-S.tongue - S.L * 0.52); S.items.forEach((q) => { M += q.kg; X += q.kg * q.x; }); const t = Math.max(0, (X - M * S.axc) / -S.axc); add(t, hx || P.rear - 0.25, 0.5, 0); }
     Object.assign(cgL, { b, n, bi, P, t: tongue, hx, v }); return v;
   }
@@ -19749,7 +19865,7 @@ rideGauge(dt); dashStep(dt);
     if (model && model.prof && model.prof.suv) b = suvBuild(b); // (nor an SUV bed gear: the trucks share one build)
     if (model && model.prof && model.prof.rail && !b.rail) b = railBuild(b); // (a rail: its own parts — a truck's never fit a tube frame)
     build = b; refitAt = performance.now();
-    if ((b.tentOpen || b.awnOpen || b.camp || b.skiBoxOpen) && (drive.on || snapDriving)) b = { ...b, tentOpen: false, awnOpen: false, camp: false, skiBoxOpen: false }; // (camp's packed up to drive — it's still there when you're back)
+    if ((b.tentOpen || b.awnOpen || b.camp || b.skiBoxOpen || b.capTentOpen || b.capAwnOpen || b.hatchOpen) && (drive.on || snapDriving)) b = { ...b, tentOpen: false, awnOpen: false, camp: false, skiBoxOpen: false, capTentOpen: false, capAwnOpen: false, hatchOpen: false }; // (camp's packed up to drive — it's still there when you're back)
     const P = base.P; if (!P) return;
     TRIM_COL.value.set(headlinerHex(b)); // (interior pillar trim follows the headliner)
     // (the lining sits in the roof's shadow with only the cabin's bounce light on it: a soft glow of its own colour, or a red
@@ -19821,8 +19937,9 @@ rideGauge(dt); dashStep(dt);
         lightsKey = ''; if (cutHere()) return;
       }
       // (how far the ground is under the parked truck, for what stands on it: a ladder's feet, the awning's legs, the camp)
-      const gndKey = (() => { const Pg = base.P, sw = swapActive() ? rig.wy - model.wheelFit.R : 0, ga = sw + (b.lift + portalIn(b)) * INCH, gc = sw + (rearLiftOf(b) + portalIn(b)) * INCH, gm = (Pg.xF + Pg.xR) / 2, gs = (ga - gc) / Math.max(0.5, Pg.xF - Pg.xR); Pg.gnd = (x) => -((ga + gc) / 2 + gs * (x - gm)); return (b.roofTent || 'none') !== 'none' || (b.rackGear || 'none') !== 'none' || b.camp ? ga.toFixed(3) + gc.toFixed(3) : 0; })();
-      const ek = JSON.stringify([b.grille, b.grilleLetters, b.bugShield, (b.zoneColors || {}).grille, (b.zoneColors || {}).fiber, b.fiberF, b.fiberR, b.trimR, b.snorkel, b.color, b.finish, b.bedCover, b.topper, b.topperColor, b.topperSafari, b.cage, b.cageFinish, b.cageExt, b.bedStyle, b.bedSpare, (b.bedSpare || 'none') !== 'none' ? wheelKey : '', b.bedRack, b.bedTent, b.roofRack, b.roofTent, b.tentOpen, b.rackGear, b.rackGearSide, b.awnColor, b.camp, b.skiRack === 'cap' && !!b.skiBoxOpen, gndKey, ['bikes', 'jetski'].includes(b.hitchIn) && b.hitch, base.P.spareBack, b.rearSpare, b.roofBar, b.subs, b.intColor, b.dashTrim, b.sunroof, b.headliner, b.starlight, b.badges, b.oem, b.decal && [b.decal.id, b.decal.where, b.decal.size], b.bedBikes, b.bedMtb, b.bedSled]);
+      const gndKey = (() => { const Pg = base.P, sw = swapActive() ? rig.wy - model.wheelFit.R : 0, ga = sw + (b.lift + portalIn(b)) * INCH, gc = sw + (rearLiftOf(b) + portalIn(b)) * INCH, gm = (Pg.xF + Pg.xR) / 2, gs = (ga - gc) / Math.max(0.5, Pg.xF - Pg.xR); Pg.gnd = (x) => -((ga + gc) / 2 + gs * (x - gm)); return (b.roofTent || 'none') !== 'none' || (b.rackGear || 'none') !== 'none' || (b.capTent || 'none') !== 'none' || (b.capGear || 'none') !== 'none' || b.camp ? ga.toFixed(3) + gc.toFixed(3) : 0; })();
+      const topF = model.kind === 'stock' ? TOP3D.file(base.vehicle, b) : null; if (model.bedInfo) { model.bedInfo.top3d = TOP3D.get(topF); model.bedInfo.topWait = TOP3D.wait(topF); }
+      const ek = JSON.stringify([topF, topF && TOP3D.wait(topF), hatchHeld(b) && !b.hatchOpen && (b.bedSled || 'none') !== 'none', b.capRails, b.capRack, b.capTent, b.capTentOpen, b.capGear, b.capGearSide, !!(SKI_RACKS[b.skiRack] || {}).cap, (b.capTent || 'none') !== 'none' && [hatchHeld(b), !!towing(b), tailgateDownFor(b, model.bedInfo)], b.grille, b.grilleLetters, b.bugShield, (b.zoneColors || {}).grille, (b.zoneColors || {}).fiber, b.fiberF, b.fiberR, b.trimR, b.snorkel, b.color, b.finish, b.bedCover, b.topper, b.topperColor, b.topperSafari, b.cage, b.cageFinish, b.cageExt, b.bedStyle, b.bedSpare, (b.bedSpare || 'none') !== 'none' ? wheelKey : '', b.bedRack, b.bedTent, b.roofRack, b.roofTent, b.tentOpen, b.rackGear, b.rackGearSide, b.awnColor, b.camp, b.skiRack === 'cap' && !!b.skiBoxOpen, gndKey, ['bikes', 'jetski'].includes(b.hitchIn) && b.hitch, base.P.spareBack, b.rearSpare, b.roofBar, b.subs, b.intColor, b.dashTrim, b.sunroof, b.headliner, b.starlight, b.badges, b.oem, b.decal && [b.decal.id, b.decal.where, b.decal.size], b.bedBikes, b.bedMtb, b.bedSled]);
       if (ek !== extrasKey || !extras) {
         extrasKey = ek;
         if (extras) { model.holder.remove(extras.group); extras.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
@@ -19834,12 +19951,12 @@ rideGauge(dt); dashStep(dt);
         model.holder.add(extras.group); if (cutHere()) return;
       }
       // a tent or an awning opens / packs up in one smooth move
-      ['tent', 'awn'].forEach((k) => { const rg = extras[k], to = (k === 'tent' ? b.tentOpen : b.awnOpen) ? 1 : 0; if (!rg) { gsap.killTweensOf(campK, k); campK[k] = 0; return; } if (rg.goal === to && campK[k] === to) return;
+      ['tent', 'awn', 'tent2', 'awn2', 'hatch'].forEach((k) => { const rg = extras[k], to = (k === 'tent' ? b.tentOpen : k === 'awn' ? b.awnOpen : k === 'tent2' ? b.capTentOpen : k === 'awn2' ? b.capAwnOpen : hatchHeld(b)) ? 1 : 0; if (!rg) { gsap.killTweensOf(campK, k); campK[k] = 0; return; } if (rg.goal === to && campK[k] === to) return;
         const go = rg.goal !== to || !gsap.isTweening(campK); rg.goal = to; if (!go) return; gsap.killTweensOf(campK, k); if (instant || drive.on || snapDriving) { campK[k] = to; rg.set(to); return; }
-        rg.set(campK[k]); gsap.to(campK, { [k]: to, duration: k === 'tent' ? 2 : 2.4, ease: 'power2.inOut', onUpdate: () => { if (extras && extras[k]) extras[k].set(campK[k]); } }); });
+        rg.set(campK[k]); gsap.to(campK, { [k]: to, duration: k === 'hatch' ? 0.9 : k.startsWith('tent') ? 2 : 2.4, ease: 'power2.inOut', onUpdate: () => { if (extras && extras[k]) extras[k].set(campK[k]); } }); });
       // tow hitch + what's in it, and the dirt bikes in the bed (buildHitch)
       const tbY = towing(b) ? (() => { const wd = swapActive() ? rig.wy - model.wheelFit.R : 0, f = (b.lift + portalIn(b)) * INCH + wd, r = (rearLiftOf(b) + portalIn(b)) * INCH + wd, PP = base.P; return Math.round((towing(b).Hc - r - ((f - r) / Math.max(0.5, PP.xF - PP.xR)) * (PP.rear - 0.2 - PP.xR)) * 100) / 100; })() : null; // (the ball's height that has the trailer ride level behind this truck as it sits)
-      const hkey = JSON.stringify([tbY, b.skiRack === 'wall', b.cage === 'full', b.bedSled, b.sledColor, b.sledKit, b.sledAcc, b.sledSki, b.sledSpr, b.sledShield, (b.bedSled || 'none') !== 'none' && [b.bypassR, b.rearLink, b.cage, base.P.xR], b.hitch, b.hitchIn, b.bedBikes, b.bedMtb, !!towing(b), b.mxColor, b.mtbColor, b.skiColor, b.bedStyle, b.color, b.rearBumper, base.P.rear, base.P.rearBumperY, base.P.spareBack, b.bedCover, skiRackOf(b) !== 'none' && [snowOn(b), b.snowSkiCol, b.snowBoardCol, b.skiBoxCol, b.roofRack, b.roofTent, b.bedRack, b.roofBar, b.topper]]);
+      const hkey = JSON.stringify([tbY, b.skiRack === 'wall', b.cage === 'full', b.bedSled, b.sledColor, b.sledKit, b.sledAcc, b.sledSki, b.sledSpr, b.sledShield, (b.bedSled || 'none') !== 'none' && [b.bypassR, b.rearLink, b.cage, base.P.xR], b.hitch, b.hitchIn, b.bedBikes, b.bedMtb, !!towing(b), b.mxColor, b.mtbColor, b.skiColor, b.bedStyle, b.color, b.rearBumper, base.P.rear, base.P.rearBumperY, base.P.spareBack, b.bedCover, skiRackOf(b) !== 'none' && [snowOn(b), b.snowSkiCol, b.snowBoardCol, b.skiBoxCol, b.roofRack, b.roofTent, b.bedRack, b.roofBar, b.topper, b.capRack, !!(model.bedInfo && model.bedInfo.top3d)]]);
       if (hkey !== hitchKey || !hitch) {
         hitchKey = hkey;
         if (hitch) { model.holder.remove(hitch.group); hitch.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
@@ -22454,7 +22571,9 @@ function setCabinView(on) {
   // stage's own build back — on this truck (a player in the same vehicle as you) or inside their own vehicle's context
   let snapPal = 0; let snapStill = false; // (a copy that'll only ever stand there: no moving suspension, no seats)
   const SHADE_M = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
-  function* dress(b) { for (let k = 0; k < 16; k++) { sliceHit = false; snapDriving = true; try { applyBuild(b, {}, true); } finally { snapDriving = false; } if (!sliceHit) break; yield; } } // (their build put on a part at a time, ahead of the copy)
+  // (their topper's file is still on its way: their truck is put together once it's here, or after six seconds without)
+  const topLate = (r, v, now) => { const f = TOP3D.file(v, r.want); if (!f) return false; if (r.topF !== f) { r.topF = f; r.topT = now; TOP3D.pre(f); } return TOP3D.wait(f) && now - r.topT < 6000; };
+  function* dress(b) { { const f = TOP3D.file(base.vehicle, b), t0 = performance.now(); if (f) { TOP3D.pre(f); while (TOP3D.wait(f) && performance.now() - t0 < 6000) yield 'wait'; } } for (let k = 0; k < 16; k++) { sliceHit = false; snapDriving = true; try { applyBuild(b, {}, true); } finally { snapDriving = false; } if (!sliceHit) break; yield; } } // (their build put on a part at a time, ahead of the copy)
   function copyWithBuild(b) {
     const cut0 = cutaway; let out = null;
     try { cutaway = false; snapDriving = true; applyBuild(b, {}, true); applyWindowsAt(winTarget); out = cloneForRemote();
@@ -22529,7 +22648,7 @@ function setCabinView(on) {
   function stepJobs(dt) { if (!drive.on && !everyone.length && performance.now() - touched < 900) return; /* (in the garage it waits while you're doing something) */ // (W: how much of this frame it gets, in ms: a bigger bite where frames are long anyway, so a friend's car doesn't take half a minute on a slow computer)
     if (drive.on && !PREP.on && vjobs.length && !TFC.open) { const need = (c) => [...remotes.values()].some((r) => r.vk === c.key), i = vjobs.findIndex((q) => q.c.dead || need(q.c)); if (i < 0) return; if (i) vjobs.unshift(vjobs.splice(i, 1)[0]); } // (nobody here needs it now: it's finished the next time you're in the garage or a map loads)
     const j = vjobs[0], W = PREP.on ? 120 : [...remotes.values()].some((r) => !r.npc) ? Math.min(22, Math.max(9, dt * 350)) : 7; /* (nobody's waiting on traffic: small bites) */ if (!j) return; if (j.c.dead) { vjobs.shift(); j.res(); return; } const t0 = performance.now(); let q = null;
-    try { atRest(() => asYours(() => withVehicle(j.c, () => { if (j.tp) { truck.position.copy(j.tp); truck.quaternion.copy(j.tq); truck.updateMatrixWorld(true); } do { slicing = true; try { q = j.g.next(); } finally { slicing = false; } } while (!q.done && performance.now() - t0 < (q.value === true ? W * 0.4 : W)); j.tp = truck.position.clone(); j.tq = truck.quaternion.clone(); }))); } catch (e) { vjobs.shift(); j.rej(e); return; }
+    try { atRest(() => asYours(() => withVehicle(j.c, () => { if (j.tp) { truck.position.copy(j.tp); truck.quaternion.copy(j.tq); truck.updateMatrixWorld(true); } do { slicing = true; try { q = j.g.next(); } finally { slicing = false; } } while (!q.done && q.value !== 'wait' && performance.now() - t0 < (q.value === true ? W * 0.4 : W)); j.tp = truck.position.clone(); j.tq = truck.quaternion.clone(); }))); } catch (e) { vjobs.shift(); j.rej(e); return; }
     if (q && q.done) { vjobs.shift(); j.res(); }
   }
   async function loadVehCtx(c) {
@@ -23063,7 +23182,7 @@ if (now < tReact) return; tReact = now + 200; const cs = GM.sirens(), zs = GM.on
       // up as a giant, warped stand-in that stayed. A copy of a body that's since been replaced is made again.
         const src = made || (r.npc && !vc) ? null : vc ? (vc.ready ? vc.model : null) : veiled || !same ? null : model;
       if (src && r.npc && vc && vc.ready && wantBk && !r.g && r.dressK !== wantBk) { if (!r.dressing) { r.dressing = true; const k = wantBk, end = () => { r.dressing = false; r.dressK = k; }; vjobs.push({ c: vc, g: dress(remoteBuild(r.want || {})), res: end, rej: end }); } }
-      else if (src && wantBk && ((r.fit !== r.fitWas) || !r.g || r.src !== src) && (!r.g || r.src !== src || now - (r.wantT || 0) > 700) && now - lastSnap > (PREP.on ? 0 : 800)) {
+      else if (src && wantBk && !topLate(r, veh, now) && ((r.fit !== r.fitWas) || !r.g || r.src !== src) && (!r.g || r.src !== src || now - (r.wantT || 0) > 700) && now - lastSnap > (PREP.on ? 0 : 800)) {
           const had = !!r.g; let snap = null; ART_N = r.npc ? 3 : 5; try { snap = vc && vc.ready ? snapshotOther(vc, r.want || {}) : snapshotTruck(r.want || {}); } finally { ART_N = 5; }
           if (snap) { lastSnap = now; disposeRemoteTruck(r); Object.assign(r, snap, { bk: wantBk, fitWas: r.fit, src, tag: null, tagName: null, liveK: null, toyKey: null }); scene.add(r.g); BAT.add(r.g); carry(r.g); if (PREP.on) BAT.flush(r.g); /* (its thousand parts put together into a few, here instead of a bit a frame while you drive) */ if (!had && !(ctl.mode === 'ride' && ctl.host === r.id)) SHW.start(r); if (ctl.mode === 'ride' && ctl.host === r.id) cabinSides(r, true); }
       }
@@ -27012,7 +27131,7 @@ const sa = f ? (tanS ? Math.atan(tanS / Math.max(0.35, 1 + (0.6 * w.z * tanS) / 
     T.cR = capOf(diff, VT.diffR); T.cF = lockF ? 1e6 : capOf('open', VT.diffF); T.cC = hand ? 40 : VT.lockC !== null ? (VT.lockC >= 0.98 ? 1e6 : 100 + VT.lockC * (500 + Tax)) : car ? 260 + 0.35 * Tax : pavedN ? 500 + 0.3 * Tax : 1e6;
     // (wheelspin: traction control holds it at what the ground gives; on the keys the driver's foot lets it spin a little on loose ground, not run away. On a trigger, nobody does)
     if (d.dropT > 0) T.tcK = 1; T.slipT = d.dropT > 0 ? 0 : burn || d.inRev || crawl ? (crawl ? 1.2 : 0) : tcs ? 1.15 : slick && !analogThr && AID.foot ? 1.9 : 0;
-    T.cd = (car ? 0.26 : rail ? 0.6 : 0.24) * VT.drag; T.hill = m * g * Math.sin(rail ? pitchG : d.pitch); T.bank = m * g * Math.sin(rollG) * 0.9 - Math.sign(d.vz) * d.bite * biteG * m * g; // (a rail: an open cage & paddles — a brick in the wind · bank: the ground's own side slope: a berm holds you in, an off-camber pulls you down the hill)
+    T.cd = (car ? 0.26 : rail ? 0.6 : 0.24) * VT.drag * (1 + (rail ? 0 : gearWind(build))); // (racks, tents and boxes up in the wind) T.hill = m * g * Math.sin(rail ? pitchG : d.pitch); T.bank = m * g * Math.sin(rollG) * 0.9 - Math.sign(d.vz) * d.bite * biteG * m * g; // (a rail: an open cage & paddles — a brick in the wind · bank: the ground's own side slope: a berm holds you in, an off-camber pulls you down the hill)
     T.res = (DMG.roll + (paved ? 0.016 * soft : 0.05 * mudW * (1 + 0.5 * hard - 0.3 * soft)) + (A.sink ? A.sink(d.x, d.z) * 0.32 : 0)) * m * g + d.axDrag + (SK && !d.air ? SK.res : 0);
     T.My = DMG.yaw * m * g * clp(d.u / 5, -1, 1) + (d.air ? 0 : resA * clp(d.u / 0.6, -1, 1)); // (one side in deeper than the other: it pulls that way)
     // (the helping hand, prefs.aid: slides settle so they can be caught, and a truck that's sideways on dirt swings back in line with where it's going.
@@ -28004,6 +28123,7 @@ house.position.copy(model.holder.worldToLocal(truck.localToWorld(new T.Vector3()
       if (on !== strobeWas) { strobeWas = on; setLights(on, lightSw(build)); }
     } else if (strobeWas !== null) { strobeWas = null; if (lights) setLights(!!build.lightsOn, lightSw(build)); }
     if (scanFx) scanFx.pts.material.uniforms.uTime.value = t;
+    { const sp = drive.on ? Math.hypot(drive.u || 0, drive.vz || 0) : 0; CLOTH.uClT.value = t % 1000; CLOTH.uClK.value = drive.on ? 0.0005 + 0.0075 * Math.min(1, sp / 36) ** 1.4 * (0.8 + 0.2 * Math.sin(t * 1.3)) : 0.0004; } // (a soft topper's cloth shivers, more the faster you go)
     markers.forEach((m, i) => { const s = 1 + 0.3 * Math.sin(t * 4 + i); m.scale.set(s, s, s); });
     if (hoverDirty && !down && !pickPaint && !drive.on && !cutMode && !veiled) {
       hoverDirty = false;
@@ -31057,7 +31177,7 @@ crack() { burst(0.55, 'bandpass', 2100, 1.4, 0.035); setTimeout(() => burst(0.4,
       set(nodes.breeze, (0.05 + (p.wooded ? 0.02 : 0)) * (walk ? 1.7 : 1)); set(nodes.leaves, (p.inside ? 0.25 : 1) * (v > 12 && !walk ? 0.3 : 1) * wood * 0.05 * (0.55 + 2.2 * Math.abs(gust)), 0.5);
       // (wind: rising sooner and gusting, its pitch climbing with speed — at speed it's a roar that makes the pace felt)
       gust += (Math.random() - 0.5) * 0.12; gust *= 0.96;
-      set(nodes.wind, walk ? 0.02 * (1 + 2 * gust) : Math.min(0.7, (v / 30) ** 2 * 0.5) * (1 + gust), 0.08); if (nodes.wind) nodes.wind.f.frequency.setTargetAtTime(480 + v * 16, ctx.currentTime, 0.3);
+      const gw = walk ? 0 : Math.min(0.6, (gearWind.v || 0) * 1.7); /* (racks, tents and boxes on the roof catch it) */ set(nodes.wind, walk ? 0.02 * (1 + 2 * gust) : Math.min(0.7, (v / 30) ** 2 * 0.5) * (1 + gust) * (1 + gw), 0.08); if (nodes.wind) nodes.wind.f.frequency.setTargetAtTime(480 + v * 16, ctx.currentTime, 0.3);
       set(nodes.buffet, walk ? 0 : Math.min(0.35, Math.max(0, v - 12) / 40) * (p.inside ? Math.pow(p.open, 0.8) : 0.5) * (0.8 + 2 * Math.abs(gust)), 0.06); // (the low thrum through an open window)
       { const q = p.ski, cv = q ? q[1] * Math.min(1, q[0] / 6) : 0; set(nodes.carve, cv > 0.12 && !q[2] ? Math.min(0.9, cv * 1.1) * (0.35 + 1.3 * Math.abs(crunch)) : 0, 0.03); /* (an edge biting into snow: a low crunch under the hiss) */ set(nodes.ski, q && q[0] > 0.3 ? Math.min(0.3, 0.012 + q[0] * 0.0038 + q[1] * Math.min(1, q[0] / 7) * 0.19) * (0.8 + 0.7 * Math.abs(crunch)) : 0, 0.05); if (nodes.ski && q) nodes.ski.f.frequency.setTargetAtTime(q[2] ? 700 : 900 + q[0] * 38 + q[1] * 900, ctx.currentTime, 0.08); } // (skis & boards: a hiss running straight, a scrape on edge)
       set(nodes.rain, p.weather === 'rain' ? 0.16 : 0, 0.5);
@@ -31368,7 +31488,7 @@ const infoShown = wide ? infoOn : telemetryOpen, flipInfo = () => { UISound.sele
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(null);
 
-  const effective = useMemo(() => turClear(snowFit(towClear(sledClear({ ...applied, ...(preview || {}) }, preview), preview), preview), preview), [applied, preview]);
+  const effective = useMemo(() => capFit(turClear(snowFit(capFit(towClear(sledClear({ ...applied, ...(preview || {}) }, preview), preview), preview), preview), preview)), [applied, preview]);
   const impact = useMemo(() => { if (!preview) return null; try { return impactOf(computeTelemetry(applied, vehicle, geom), computeTelemetry(effective, vehicle, geom)); } catch (e) { return null; } }, [applied, effective, preview, vehicle, geom]);
 const xrayOn = xray && (category === 'suspension' || (category === null && view === 'suspension'));
   const modalOpen = vehicleModal || scanModal;
@@ -31383,7 +31503,8 @@ const xrayOn = xray && (category === 'suspension' || (category === null && view 
     if (id === 'interior') setDoorsOpen(true); // (the doors swing open so you can see the cabin)
   }, [goView]);
   const back = useCallback(() => openCategory(null), [openCategory]);
-  const applyPatch = useCallback((q) => { const p = bedRules(q); setApplied((a) => { const n = turClear(snowFit(towClear(sledClear({ ...a, ...p }, p), p), p), q); if (n.hitchInClear) { if (n.hitchIn === 'bikes' || n.hitchIn === 'jetski') n.hitchIn = 'none'; delete n.hitchInClear; } if (n.cageOff) { if (bedCage(n)) n.cage = 'cab'; delete n.cageOff; } if (n.exoOff) { if (n.cage === 'exo') n.cage = 'full'; delete n.exoOff; } return n; }); setPreview(null); }, []);
+  useEffect(() => { if (/-bars$/.test(applied.topper || '')) setApplied((a) => capFit(a)); }, [applied.topper]); // (a build saved when a cap and its crossbars were one part)
+  const applyPatch = useCallback((q) => { const p = bedRules(q); setApplied((a) => { const n = capFit(turClear(snowFit(capFit(towClear(sledClear({ ...a, ...p }, p), p), p), p), q)); if (n.hitchInClear) { if (n.hitchIn === 'bikes' || n.hitchIn === 'jetski') n.hitchIn = 'none'; delete n.hitchInClear; } if (n.cageOff) { if (bedCage(n)) n.cage = 'cab'; delete n.cageOff; } if (n.exoOff) { if (n.cage === 'exo') n.cage = 'full'; delete n.exoOff; } return n; }); setPreview(null); }, []);
   // (character options carry { __char: {...} } instead of a truck patch)
   const onApply = useCallback((it) => { if (it.patch && it.patch.__char) { setCharSpec((c) => ({ ...c, ...it.patch.__char })); setCharPreview(null); } else if (it.patch) applyPatch(it.patch); if (it.action) it.action(); }, [applyPatch]);
   const onPreview = useCallback((p) => { if (p && p.__char) { setCharPreview(p.__char); setPreview(null); } else { setPreview(bedRules(p)); setCharPreview(null); } }, []);
@@ -33166,10 +33287,11 @@ if (RD) items = [
     const group = (key, label, icon) => [{ kind: 'header', label }, ...Object.entries(CARGO[key]).map(([id, o]) => ({ kind: 'item', icon, label: o.brand ? `${o.brand} ${o.label}` : o.label, price: o.price, installed: (applied[key] || Object.keys(CARGO[key])[0]) === id, patch: { [key]: id }, desc: o.desc || o.label }))];
     items = [
       ...group('bedCover', 'Bed Cover', 'PanelTop'),
-      ...group('topper', 'Toppers & Shells', 'Truck'),
+        ...group('topper', 'Toppers & Shells', 'Truck').map((r) => (r.patch ? { ...r, lock: topWhy(applied, r.patch.topper, vehicle) } : r)),
       ...(() => { const onSoft = (applied.topper || '').startsWith('softopper'), on = onSoft && !!applied.topperSafari; // (always listed: picking it fits a Softopper first)
         return [{ kind: 'item', icon: 'Sun', label: 'Softopper Safari mode (sides rolled up)', price: onSoft ? 0 : CARGO.topper.softopper.price, installed: on, right: <span className={`hud font-bold text-[13px] ${on ? 'text-amber-300' : 'text-white/45'}`}>{on ? 'On' : 'Off'}</span>, patch: onSoft ? { topperSafari: !applied.topperSafari } : { topper: 'softopper', topperSafari: true }, desc: 'Rolls the Softopper\'s sides, front and rear up under the roof edge and straps them: a shade canopy over the open X-strut frame. Works in either color.' }]; })(),
-      ...(['rebel', 'rebel-bars', 'are-cx', 'are-cx-bars', 'leer'].includes(applied.topper) ? [{ kind: 'custom', render: () => ( // hard-shell colour: matched to the truck, or your pick
+        ...capMenu(applied),
+        ...(['rebel', 'are-cx', 'leer'].includes(applied.topper) ? [{ kind: 'custom', render: () => ( // hard-shell colour: matched to the truck, or your pick
         <div>
           <div className="hud text-[12px] text-white/55 mb-1.5">Shell color</div>
           <div className="flex flex-wrap gap-1.5">
@@ -33185,7 +33307,7 @@ if (RD) items = [
         const rk = (g, lbl) => [{ kind: 'header', label: lbl }, ...LIGHT_KITS[g].map((k) => ({ kind: 'item', icon: k.id === 'none' ? 'Ban' : 'Lightbulb', label: k.brand ? `${k.brand} ${k.label}` : k.label, price: k.price, installed: applied[g] === k.id, patch: { [g]: k.id, ...(k.id !== 'none' ? { lightsOn: true } : {}) }, desc: k.desc || 'Nothing fitted.' }))];
         return [...rk('roofBar', 'Roof Rack Lights · front light bar'), ...rk('rackSide', 'Roof Rack Lights · side scene lights'), ...rk('rackRear', 'Roof Rack Lights · rear bed lights')];
       })() : []),
-      ...group('roofTent', 'Rooftop Tents', 'Tent'),
+      ...group('roofTent', 'Rooftop Tents', 'Tent').map((r) => (r.patch ? { ...r, lock: capWhy(applied, 'roofTent', r.patch.roofTent) } : r)),
       ...((applied.roofTent || 'none') !== 'none' || (applied.topper || '').startsWith('gfc') ? [{ kind: 'item', icon: 'Tent', label: applied.tentOpen ? 'Pack the tent up' : 'Deploy the tent', right: <span className={`hud font-bold text-[13px] ${applied.tentOpen ? 'text-amber-300' : 'text-white/45'}`}>{applied.tentOpen ? 'Open' : 'Closed'}</span>, patch: { tentOpen: !applied.tentOpen }, desc: 'Opens the rooftop tent with its ladder down.' }] : []),
       { kind: 'custom', render: () => <Tip className="text-[12px] text-white/50 leading-snug">Rooftop tents mount on a roof rack (crossbars are added automatically) or on the cab-height overland bed rack. Bed tents need the cover off and no topper; a topper replaces a bed rack.</Tip> },
       ...roofGearMenu(applied),
@@ -33198,16 +33320,16 @@ if (RD) items = [
       ...((applied.hitch || 'none') !== 'none' && applied.hitchIn === 'bikes' ? [{ kind: 'header', label: 'Trail bike color' }, ...Object.entries(MTB_COLORS).map(([id, [hex, n]]) => ({ kind: 'item', label: n, swatch: hex, price: 0, installed: (applied.mtbColor || 'grey') === id, patch: { mtbColor: id }, desc: 'The first bike\'s frame color (the second one rides along in a contrasting color).' }))] : []),
       ...((applied.hitch || 'none') !== 'none' && applied.hitchIn === 'jetski' ? [{ kind: 'header', label: 'Jet ski colors' }, ...Object.entries(SKI_COLORS).map(([id, [, hex, n]]) => ({ kind: 'item', label: n, swatch: hex, price: 0, installed: (applied.skiColor || 'blue') === id, patch: { skiColor: id }, desc: 'Hull & deck graphics.' }))] : []),
       { kind: 'header', label: 'Snowmobile in the bed' },
-      ...Object.entries(BED_SLED).map(([id, x]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : 'Snowflake', label: x.label, price: x.price, installed: (applied.bedSled || 'none') === id, patch: { bedSled: id }, desc: x.desc || 'No snowmobile in the bed.', lock: cargoWhy(applied, 'bedSled', id) })),
+      ...Object.entries(BED_SLED).map(([id, x]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : 'Snowflake', label: x.label, price: x.price, installed: (applied.bedSled || 'none') === id, patch: { bedSled: id }, desc: x.desc || 'No snowmobile in the bed.', lock: cargoWhy(applied, 'bedSled', id, vehicle) })),
       ...((applied.bedSled || 'none') !== 'none' ? Object.entries(SLED_COLORS).map(([id, [hex, , n]]) => ({ kind: 'item', label: `Snowmobile colors · ${n}`, swatch: hex, price: 0, installed: (applied.sledColor || 'lime') === id, patch: { sledColor: id }, desc: 'Hood, side panels and graphics.' })).concat(
         [{ kind: 'header', label: 'Snowmobile graphics' }], Object.entries(SLED_KITS).map(([id, n]) => ({ kind: 'item', icon: 'Paintbrush', label: n, price: 0, installed: (applied.sledKit || 'slash') === id, patch: { sledKit: id }, desc: 'The wrap on its hood & side panels.' })),
         ...[['sledAcc', 'Snowmobile second color', 'The color the graphics are drawn in.'], ['sledSki', 'Snowmobile skis', 'The skis themselves; the loops & rails follow the springs.'], ['sledSpr', 'Snowmobile springs & trim', 'Shock springs, ski loops, hand guards and rail trim.']].map(([k, hd, desc]) => [{ kind: 'header', label: hd }, { kind: 'item', icon: 'Ban', label: 'As it comes', price: 0, installed: !TOY_PAINTS[applied[k]], patch: { [k]: 'match' }, desc }].concat(Object.entries(TOY_PAINTS).map(([id, [hex, n]]) => ({ kind: 'item', label: n, swatch: hex, price: 0, installed: applied[k] === id, patch: { [k]: id }, desc })))),
         [{ kind: 'header', label: 'Snowmobile windshield' }], Object.entries(SLED_SHIELDS).map(([id, n]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : 'Shield', label: n, price: 0, installed: (applied.sledShield || 'smoke') === id, patch: { sledShield: id }, desc: 'Clipped to the hood in front of the bars.' }))) : []),
       { kind: 'header', label: 'Dirt bikes in the bed' },
-      ...Object.entries(BED_BIKES).map(([id, x]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : 'Bike', label: x.label, price: x.price, installed: (applied.bedBikes || 'none') === id, patch: { bedBikes: id }, desc: x.desc || 'No dirt bikes in the bed.', lock: cargoWhy(applied, 'bedBikes', id) })),
+      ...Object.entries(BED_BIKES).map(([id, x]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : 'Bike', label: x.label, price: x.price, installed: (applied.bedBikes || 'none') === id, patch: { bedBikes: id }, desc: x.desc || 'No dirt bikes in the bed.', lock: cargoWhy(applied, 'bedBikes', id, vehicle) })),
       ...((applied.bedBikes || 'none') !== 'none' ? Object.entries(MX_COLORS).map(([id, [hex, , n]]) => ({ kind: 'item', label: `Bike colors · ${n}`, swatch: hex, price: 0, installed: (applied.mxColor || 'orange') === id, patch: { mxColor: id }, desc: 'Plastics, seat stripe and number plates.' })) : []),
         { kind: 'header', label: 'Mountain bikes in the bed' },
-        ...Object.entries(BED_MTB).map(([id, x]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : 'Bike', label: x.label, price: x.price, installed: (applied.bedMtb || 'none') === id, patch: { bedMtb: id }, desc: x.desc || 'No mountain bikes in the bed.', lock: cargoWhy(applied, 'bedMtb', id) })),
+        ...Object.entries(BED_MTB).map(([id, x]) => ({ kind: 'item', icon: id === 'none' ? 'Ban' : 'Bike', label: x.label, price: x.price, installed: (applied.bedMtb || 'none') === id, patch: { bedMtb: id }, desc: x.desc || 'No mountain bikes in the bed.', lock: cargoWhy(applied, 'bedMtb', id, vehicle) })),
         ...((applied.bedMtb || 'none') !== 'none' ? Object.entries(MTB_COLORS).map(([id, [hex, n]]) => ({ kind: 'item', label: `Mountain bike color · ${n}`, swatch: hex, price: 0, installed: (applied.mtbColor || 'grey') === id, patch: { mtbColor: id }, desc: 'The first bike\'s frame color. A second one comes in a contrasting color.' })) : []),
     ];
   } else if (category === 'engine') {

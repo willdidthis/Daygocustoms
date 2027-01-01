@@ -1134,9 +1134,6 @@ function polyDoors(C) {
 // The Dundra's hood: its real shut line (the groove down the fender tops), front to back as [x, distance from the middle]. The hood is cut along it
 const DUNDRA_HOOD = [[1.25, 0.8055], [1.35, 0.807], [1.42, 0.8083], [1.49, 0.8096], [1.7, 0.8098], [1.77, 0.8083], [1.84, 0.8068], [1.91, 0.8053], [1.98, 0.8038], [2.05, 0.8023], [2.12, 0.7993], [2.19, 0.796], [2.26, 0.7918], [2.33, 0.7858], [2.4, 0.7753], [2.5, 0.763]];
 const dundraDoors = { fog: [0.57, 0.68, 0.056], hoodSeam: DUNDRA_HOOD, slices: [{ mats: /^2___Default$/, planes: [{ axis: 'seam', pts: DUNDRA_HOOD, at: 0, box: { x: [1.28, 2.46], y: [1.02, 1.38], az: [0.66, 0.92] } }] }], coverSkirt: true, doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.92, parts: (s) => { if (s.minAz < 0.62 || s.min.y < 0.46 || s.max.y > 1.98) return null; const sd = s.c.z > 0 ? 'r' : 'l'; if (s.min.x > -0.06 && s.max.x < 1.3) return 'door_f' + sd; if (s.min.x > -0.9 && s.max.x < 0.3) return 'door_r' + sd; return null; } }; // (its inner card & lower moulding reach 9 cm ahead of the skin, under the B-pillar)
-// the 13th Gen Daptor names its doors on groups above its meshes: the driver's front door hangs under another group, and the glass
-// under window_* groups of its own
-const daptorDoorOf = (o, path, c) => { const sd = c.z > 0 ? 'r' : 'l'; if (/door_pside_r|window_rr/.test(path)) return 'rr'; if (/door_dside_r|window_lr/.test(path)) return 'rl'; if (/door_pside_f|window_rf/.test(path)) return 'f' + sd; if (/Object_126_222/.test(path)) return 'fl'; if (/window_lf/.test(path)) return 'fl'; return null; };
 // the Dacoma is built by tools/build-dacoma.js with every piece named for where it goes: part[_fl…]__z_<zone>
 function dacomaZone(name, mat, t) {
   const m = name.match(/__z_([A-Za-z0-9]+)/); if (!m) return undefined; const z = m[1];
@@ -1222,6 +1219,15 @@ function dacomaFix(obj) { { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.
   decal('gate_badge__z_none', [['DOYODA', '700 92px Arial, sans-serif', 0.25], ['DACOMA', '800 170px Arial, sans-serif', 0.68]], 0.3, 0.09, xTail - 0.0175, 0.945, 0.48, -Math.PI / 2, '#d6d9dd');
   decal('gate_badge2__z_none', [['V6', '800 400px Arial, sans-serif', 0.5]], 0.08, 0.045, xTail - 0.0175, 0.945, -0.54, -Math.PI / 2, '#d6d9dd');
   return null; }
+// (the 13th Gen Daptor, built from scratch: tools/build-daptor.js: live gauges, its lettering drawn on the thin sheets that lie on the bedsides & the tailgate)
+function daptorFix(obj) { isdFix(obj); const gm = obj.children[obj.children.length - 1]; gm.position.set(0.8105, 1.359, -0.42); gm.scale.setScalar(1.08); obj.updateMatrixWorld(true);
+  const word = (w, h, fn) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; fn(cv.getContext('2d')); const tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 8; return tx; };
+  const mat = (tx, o) => new THREE.MeshStandardMaterial({ name: 'Decal', map: tx, transparent: true, alphaTest: 0.2, roughness: 0.9, metalness: 0, envMapIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, ...o });
+  const side = mat(word(1024, 200, (c) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 900 150px "Arial Black", Arial, sans-serif'; const w = c.measureText('DAPTOR').width; c.translate(512, 104); c.scale(930 / w, 1); c.lineJoin = 'round'; c.lineWidth = 8; c.strokeStyle = '#c3c7cc'; c.strokeText('DAPTOR', 0, 0); c.fillStyle = '#191b1e'; c.fillText('DAPTOR', 0, 0); }));
+  const small = (t) => mat(word(512, 88, (c) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 900 70px "Arial Black", Arial, sans-serif'; c.fillStyle = '#d6d9dd'; c.fillText(t, 256, 46, 490); }), { metalness: 0.8, roughness: 0.3 }), use = { DecalBed: side, DecalGateR: small('DAPTOR'), DecalGateL: small('D-D50') };
+  obj.traverse((o) => { if (!o.isMesh || !o.material) return; if (o.material.name === 'LampAmber') o.material.userData.glowHex = 0xff8a12; if (/^(LampRed|StopRed|TailGuide|Tail3)$/.test(o.material.name)) { o.material.emissive.setHex({ LampRed: 0x6a0803, StopRed: 0xd01006 }[o.material.name] || 0xff1c10); o.material.emissiveIntensity = 0; } /* (the light guide shines brightest) */ const m = use[o.material.name]; if (!m) return; const g = o.geometry.toNonIndexed(), a = g.attributes.position, gate = o.material !== undefined && /^gate/.test(o.name), ax = gate ? 2 : 0, b = new THREE.Box3().setFromBufferAttribute(a), lo = ax ? b.min.z : b.min.x, sp = (ax ? b.max.z : b.max.x) - lo, left = /_l__/.test(o.name) && !gate, uv = new Float32Array(a.count * 2);
+    for (let i = 0; i < a.count; i++) { const k = ((ax ? a.getZ(i) : a.getX(i)) - lo) / sp; uv[i * 2] = left ? 1 - k : k; uv[i * 2 + 1] = (a.getY(i) - b.min.y) / (b.max.y - b.min.y); } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); o.geometry = g; o.material = m; o.castShadow = false; });
+  return null; }
 const DACOMA_PROF = { fog: [0.7, 0.76, 0.044], engine3d: true, plateRearAt: [0.021, 0.146], /* (in the bumper's recess: it hung behind it, out of sight) */ fix: dacomaFix, detailed: true, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone, badges: /^badge_/,
   doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.925, // (hinged on the skin: the mirror on the front door reaches out past it)
   slider: { hw: 0.162, y: [-0.1, 1.1] }, frameUp: -0.075, frameKick: 0.1, // (its frame tucked under the floor and its kick-up under the bed)
@@ -1255,22 +1261,9 @@ const STOCK_MODELS = {
     zoneDefaults: { frontBumper: { hex: '#d9dcdf', finish: 'chrome' }, rearBumper: { hex: '#d9dcdf', finish: 'chrome' }, fbLower: { hex: '#18191b', finish: 'matte' } }, // (+ the black lower air dam)
     // (the chrome bumper's bottom edge cut straight, so the black air dam under it meets it cleanly instead of in a sawtooth)
     slices: [{ mats: /^Material_\d$/, planes: [{ axis: 'y', at: 0.64, box: { x: [2.1, 2.9], az: [0, 1.0] } }, { axis: 'y', at: 1.0, box: { x: [2.3, 2.9], az: [0, 1.0] } }] }] } }, // (and its top edge)
-  'Dord|D-D50|13th Gen Daptor': { url: 'models/dord-d50-13-daptor.glb', ident: { cab: 'crew' }, prof: { engine3d: true, onTop: /^b55\.004$/, ownMirror: true, slider: { hw: 0.187, y: [0.05, 0.7] }, doorOf: daptorDoorOf, doorHingeZ: 0.95, rearBumperBox: { dx: 0.45, top: 0.795, padTop: 0.845, padDx: 0.19 }, // (+ its diamond-plate step pads, just above, further back than the tailgate)
-    hoodMesh: /^Object_61$/, tireFrom: 0.55, ownSide: true, /* (molded sidewalls of its own) */ paint: /smallspecmap__PAINT_1_/, detailed: true, cluster: [0, -0.082, -0.012, 0.33, 0.13, -0.1], wheels: /\bhub_|\| vehicle_generic_tyrewall/, hide: /\bsuspension_\d/, // (its tyres are only named by their material: left behind when new wheels went on)
-    texFill: [{ mat: /^vehiclelights\.010$/, size: 100, rects: [[56, 5, 98, 24, '#000']] }, { mat: /^symbols\.001$/, size: 100, slots: ['emissiveMap'], rects: [[0, 37, 44, 47, '#000'], [28, 25, 98, 39, '#000'], [0, 0, 75, 13, '#000']] }],
-    badges: /\| (Black|for_badge\.001)$|\bObject_52\b[^|]*\| crome\.011$/, // (grille & tailgate lettering, the steering-wheel badge, the tailgate's chrome model names)
-    plug: [...[[0.38003, 0.82712], [-0.79869, -0.35159]].map(([x0, x1]) => ({ mat: /smallspecmap__PAINT_1_/, axis: 'z', min: [x0, 1.0611, 3.04259], max: [x1, 1.14239, 3.13404] })), // (the model names' pockets in the tailgate skin, both corners)
-      { mat: /^(b55\.004|bw00a\.002|Black)$/, fill: /^b55\.004$/, grid: true, axis: 'z', min: [-0.4635, 1.02757, -2.79], max: [0.4919, 1.13121, -2.62742] }], // (the grille's centre bar: the letters are moulded into it)
-    police: /\b(extra_\d|radar|siren_glass|misc_stuff)/, policeTrim: /Pursuit/, // (hidden LED strobes, radar, in-car computer & camera: the Pursuit trim)
-    fix: (obj) => { // the front-left tyre was modelled steered: swapped for a mirror image of the front-right one
-      let bad = null, good = null; const c = new THREE.Vector3();
-      obj.traverse((o) => { if (!o.isMesh || !o.material) return; if (o.material.name === 'vehicle_generic_tyrewallblack.002') bad = o; else if (o.material.name === 'vehicle_generic_tyrewallblack.001') { new THREE.Box3().setFromObject(o).getCenter(c); if (c.z < 0) good = o; } });
-      if (!bad || !good) return null;
-      const g = good.geometry.clone(); g.applyMatrix4(good.matrixWorld); g.scale(-1, 1, 1);
-      if (g.index) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.index.needsUpdate = true; }
-      const m = new THREE.Mesh(g, good.material); m.name = 'wheel_lf_tyre'; obj.add(m); bad.parent.remove(bad);
-      return 'Straightened the front-left tyre (it was modelled turned).';
-    } } },
+  // (built from scratch: tools/build-daptor.js & build-daptor2.js; its strobes, radar & computer, popo_*, show on the Pursuit trim only)
+  'Dord|D-D50|13th Gen Daptor': { url: 'models/dord-d50-13-daptor-2.glb', ident: { cab: 'crew' }, prof: { engine3d: true, detailed: true, fix: daptorFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+    doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.98, slider: { hw: 0.2, y: [0.05, 0.9] }, plateRearAt: [0.022, 0.146], colorKeep: { grille: /^(GrilleMesh|MeshBlack|LampAmber|GlossBlack|SkidSilver)$/, frontBumper: /^(GrilleMesh|MeshBlack|SkidSilver|LampAmber)$/, trim: /^(MeshBlack|BedLiner|Satin)$/, steps: /^(TrimBlack|Under)$/ }, police: /\bpopo_/, policeTrim: /Pursuit/ } },
   'Dord|D-D50|14th Gen': { url: 'models/dord-d50-14.glb', ident: { cab: 'crew' }, prof: { ownSide: true, ownMirror: true, slider: { hw: 0.183, y: [0.05, 0.76] },
     paint: /Paaint/i, notPaint: /grid|caalb/i, detailed: true, cluster: [-0.04, -0.065, -0.066, 0.335, 0.128, 0.2], hide: /SK_Suspension/, // (the model's own arms, axle & links: the 3D suspension replaces them)
     // the maker's name: grille letters, tailgate letters & badges, the bedside lettering graphic
@@ -18818,7 +18811,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
         (Z[id] || []).forEach((m) => setMat(m, (bm) => (isPaint(bm) ? (zc ? zf(bm) : bm) : zc && zc.match && b.rearBumperAll ? zf(bm) : finishMat(bm, plastic.hex, plastic.finish))));
         return;
       }
-      (Z[id] || []).forEach((m) => setMat(m, (bm) => (zc ? zf(bm) : bm)));
+      const kp = own.colorKeep && own.colorKeep[id]; (Z[id] || []).forEach((m) => setMat(m, (bm) => (zc && !(kp && kp.test(bm.name || '')) ? zf(bm) : bm))); // (colorKeep: what stays as it is behind a colored frame, e.g. a grille's honeycomb)
     });
     (Z.mirrorGlass || []).forEach((m) => setMat(m, (bm) => finishMat(bm, '#cdd5dc', 'chrome')));
     (Z.hoodInner || []).forEach((m) => setMat(m, (bm) => finishMat(bm, b.color, b.finish === 'matte' ? 'matte' : 'satin'))); // hood inner frame: body color

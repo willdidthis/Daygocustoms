@@ -32257,11 +32257,12 @@ else if (k === 'map') setMapBig((v) => !v);
   // Outdoor scene
   useEffect(() => {
     if (!ready) return;
-    lsSet('apex-out-env2', envId); lsSet('apex-env-hd', envHD ? '1' : '0');
+    lsSet('apex-env-hd', envHD ? '1' : '0');
     let live = true;
     setEnvStatus(envId === 'procedural' ? null : { loading: true });
-    stageRef.current.setEnvironment(envId, envHD ? '4k' : '2k')
-      .then(() => { if (live) setEnvStatus(null); })
+    // (a map that can't be built mustn't take the whole game with it, now or on every visit after: back to the backroads, and it's remembered once it works)
+    let p; try { p = stageRef.current.setEnvironment(envId, envHD ? '4k' : '2k'); lsSet('apex-out-env2', envId); } catch (e) { (window.reportError || console.error)(e); if (envId === 'backroads') { setEnvStatus({ error: e.message }); return; } const E = ENVIRONMENTS.find((q) => q.id === envId); setEnvId('backroads'); say(`${E ? E.label : 'That map'} couldn't be loaded, so you're back on the backroads.`, 6000); return; }
+    p.then(() => { if (live) setEnvStatus(null); })
       .catch((e) => { if (live) setEnvStatus({ error: e.message }); });
     return () => { live = false; };
   }, [ready, envId, envHD]);

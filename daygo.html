@@ -1251,7 +1251,7 @@ const STOCK_MODELS = {
     // the oval's chrome surround & the model badges (tailgate, both front fenders) — model inches
     cut: [[134.5, 51, -335, 149.5, 57.5, -331.6], [161.5, 51.5, -335, 179.5, 57.5, -331.6], [99, 58.5, -141.5, 102.9, 63.5, -122], [181.4, 58.5, -141.5, 185.3, 63.5, -122], [135.5, 49.5, -77.6, 148.8, 57, -73.8]]
       .map(([x0, y0, z0, x1, y1, z1]) => ({ node: /./, mat: /^(Color_00[0237]|Color_008|Color_A01_3)$/, min: [x0, y0, z0], max: [x1, y1, z1], badge: true, snug: [2, 2, 40] })).concat([{ node: /./, mat: /^Metal_Steel_Textured$/, min: [133, 50, -336], max: [151, 58.5, -329], badge: true }, { node: /./, min: [139.4, 19, -345.5], max: [144.6, 28.4, -335.8] }]) } }, // (+ the oval's thin steel rim; the last: the model's own tow ball & drawbar, which passed for the back of the truck: a ball is an option) // (snug: not the grille's bars, which run on past the oval — they were left with a bite out of the middle)
-  'Dord|D-D50|13th Gen': { url: 'models/dord-d50-13.glb', ident: { cab: 'super' }, prof: { engine3d: true, lampBox: { y: [0.885, 1.29], z: [0.46, 0.935], scrap: /^Object_15_/, proj: [[1.175, 0.715, 0.034], [0.985, 0.715, 0.034]], drl: [[1.225, 0.62], [1.232, 0.72], [1.228, 0.8], [1.2, 0.835], [1.1, 0.84], [1.0, 0.838], [0.95, 0.815], [0.938, 0.72], [0.94, 0.62]], amber: [[1.17, 0.868], [1.08, 0.872], [1.0, 0.87]] }, bayShelf: /^Material_3$/, /* (a flat chrome shelf behind the grille, a mirror with the hood open) */ ownMirror: true, slider: { hw: 0.195, y: [0.2, 0.57] }, ...polyDoors({ az: 0.68, rearHinged: true, F: [[-0.2, 0.62], [0.98, 0.62], [1.06, 0.72], [1.06, 1.5], [0.98, 1.55], [0.58, 2.0], [-0.2, 2.02]], R: [[-0.82, 0.62], [-0.2, 0.62], [-0.2, 2.02], [-0.72, 2.02], [-0.84, 1.6]] }), doorHingeZ: 0.95,
+  'Dord|D-D50|13th Gen': { url: 'models/dord-d50-13.glb', ident: { cab: 'super' }, prof: { engine3d: true, wellTubs: 'F', /* (its front wells are open to the engine: the 38" wheels it came on hid that) */ lampBox: { y: [0.885, 1.29], z: [0.46, 0.935], scrap: /^Object_15_/, proj: [[1.175, 0.715, 0.034], [0.985, 0.715, 0.034]], drl: [[1.225, 0.62], [1.232, 0.72], [1.228, 0.8], [1.2, 0.835], [1.1, 0.84], [1.0, 0.838], [0.95, 0.815], [0.938, 0.72], [0.94, 0.62]], amber: [[1.17, 0.868], [1.08, 0.872], [1.0, 0.87]] }, bayShelf: /^Material_3$/, /* (a flat chrome shelf behind the grille, a mirror with the hood open) */ ownMirror: true, slider: { hw: 0.195, y: [0.2, 0.57] }, ...polyDoors({ az: 0.68, rearHinged: true, F: [[-0.2, 0.62], [0.98, 0.62], [1.06, 0.72], [1.06, 1.5], [0.98, 1.55], [0.58, 2.0], [-0.2, 2.02]], R: [[-0.82, 0.62], [-0.2, 0.62], [-0.2, 2.02], [-0.72, 2.02], [-0.84, 1.6]] }), doorHingeZ: 0.95,
     // the maker's ovals & model badges are painted into the atlases: those triangles become dev-mode badges; the wheels'
     // centre caps are painted plain silver
     uvCut: [{ mat: /^Material_1$/, size: 1024, rects: [[4, 408, 170, 482], [2, 482, 242, 550], [686, 474, 1020, 509]] }, { mat: /^Material_3$/, size: 1024, rects: [[930, 126, 1024, 182]] }],
@@ -2919,6 +2919,9 @@ const PADDLES = {
   drag:  { label: '12 paddle · 2 1/4" sand-drag', n: 12, h: 0.09, k: 1.38, price: 880, desc: 'Giant cupped paddles for hill shots and sand drags. Rough everywhere else.' },
 };
 const padOf = (b) => PADDLES[b.padStyle] || PADDLES.std;
+// the speedometer counts turns of the driveshaft: with taller tires each turn goes farther and it reads low, with portals it reads high — until it's recalibrated (Tuning)
+const speedoCal = (b) => !!(b.tn && b.tn.spd === 'cal');
+const speedoK = (b, v) => { if (speedoCal(b) || !v.stockDia) return 1; const k = (v.stockDia / tireOf(b, v, 'R').dia) * portalRatio(b); return Number.isFinite(k) && k > 0 ? k : 1; };
 const tireOf = (b, v, axle = 'F') => (b.car && isCarV(v) ? carTires(b, v)[axle] : isRailV(v) ? railTires(b)[axle === 'R' ? 'R' : 'F'] : { ...tireSpec(b.tire, v, b.rimD), pad: padOf(b).k }); // (a rail: its own fronts & rears)
 const damageCost = (dmg) => dmg.reduce((s, d) => s + d.cost, 0);
 
@@ -3032,8 +3035,11 @@ function computeTelemetry(b, v, g) {
   const sh = SHOCKS[b.shock] || SHOCKS.stock;
 
   // Ground clearance: axles only gain tire radius; frame/body gain radius + lift.
-  const axleClr = v.clearance + dR + pI;
-  const frameClr = g.frameClr0 + dR + Lg;
+  // (a truck's: what it really has here, measured on the steel. A differential hangs 5.8" under the middle of its axle; the front crossmember 5.7" under the front
+  // hubs plus the lift, the plate under the transmission 3.1" — the stage's underOf has the same points. The published figure is under Factory spec)
+  const trk = !b.car && !isRailV(v) && !isCarV(v), Lb = L * 0.67 + rearLiftOf(b) * 0.33, xd = xmDropOf(b);
+  const axleClr = trk ? R - 5.79 + pI : v.clearance + dR + pI;
+  const frameClr = trk ? R + pI + Math.min(noArms(b) ? 99 : L - 5.71 - (xd ? xd + (CROSSMEMBERS[xmOf(b)].skid ? 1.93 : 0.79) : 0), Lb - 3.07) : g.frameClr0 + dR + Lg;
   const minClr = Math.min(axleClr, frameClr);
 
   // Geometry (rear lift from springs where fitted; leveling kits lift the front only)
@@ -3085,7 +3091,7 @@ function computeTelemetry(b, v, g) {
   // Drivetrain effects
   // (portals gear it down at the hubs: that makes up for bigger tires, and the speedometer, which counts turns of the driveshaft, reads higher)
   const ratio = (v.stockDia / t.dia) * pR;
-  const speedoAt60 = 60 * ratio;
+  const speedoAt60 = 60 * (speedoCal(b) ? 1 : ratio);
   const gearLoss = (1 - ratio) * 100;
   const regear = (1 / ratio - 1) * 100;
 
@@ -3142,7 +3148,7 @@ function computeTelemetry(b, v, g) {
     if (isTTB(b)) alerts.push({ lvl: 'info', text: 'Nobody sells portals for twin traction beams: the front boxes are a one-off, bolted to the knuckle at the end of each beam.' });
   }
   if (RW4) alerts.push({ lvl: 'info', text: b.rearSteer === 'lever' ? 'Rear steer is for low speed: it straightens itself as you speed up. The rear tires swing past the body when they turn, so mind the bedsides.' : 'Four-wheel steer: the rear tires swing out past the body in tight turns, so leave room beside the bed when you park.' });
-  if (Math.abs(gearLoss) > 3) alerts.push({ lvl: 'info', text: `Speedometer reads ${speedoAt60.toFixed(1)} mph at a true 60 — recalibrate.` });
+  if (Math.abs(speedoAt60 - 60) > 1.8) alerts.push({ lvl: 'info', text: `Speedometer reads ${speedoAt60.toFixed(1)} mph at a true 60. Recalibrate it under Tuning.` });
   if ((LCA_KITS[b.lca] || {}).lt) { const lk = LCA_KITS[b.lca]; alerts.push({ lvl: 'info', text: `Long-travel: track +${lk.track * 2}", ~${travelOf(b).front.toFixed(1)}" front wheel travel — needs extended CV axles, 2.5"+ coilovers (bypasses recommended) and fiberglass fenders or a big trim.` }); }
   if (isTTB(b)) alerts.push({ lvl: 'info', text: `Twin traction beams: ~${travelOf(b).front.toFixed(1)}" of front travel. The tires lean with the travel (in when it squats, out when it hangs), so expect the alignment to be set at ride height and the tires to wear faster on the street.` });
   if (L >= 3 && v.fs === 'ifs' && !hasUca && !noArms(b)) alerts.push({ lvl: 'warn', text: 'Aftermarket upper control arms recommended above ~2.5" to restore caster and ball-joint angle.' });
@@ -15388,6 +15394,8 @@ function buildChassis(M, P, opts) {
   // drivetrain under the cab
   const trans = mk(softGeo(geoAt(new THREE.LatheGeometry([[0, -0.4], [0.05, -0.4], [0.062, -0.36], [0.085, -0.22], [0.105, -0.2], [0.108, 0.1], [0.125, 0.16], [0.165, 0.33], [0.18, 0.34], [0.18, 0.375], [0, 0.375]].map(([a, b]) => new THREE.Vector2(a, b)), 32), 0, 0, 0, 0, 0, -Math.PI / 2), 40), M.engineDark); trans.position.set(P.xF - 1.0, fy + 0.12, 0); addF(trans); // bell housing, case, tailshaft
   addF(rbox(P.xF - 1.16, P.xF - 0.86, fy - 0.03, fy + 0.03, -0.11, 0.11, M.engineDark, 0.016)); // its pan
+  { const x0 = P.xF - 1.2, x1 = P.xF - 0.6, y = fy - 0.078; addF(rbox(x0, x1, y, y + 0.007, -0.2, 0.2, M.frame, 0.003)); addF(beam([x1, y + 0.0035, 0], [x1 + 0.09, y + 0.05, 0], 0.4, 0.007, M.frame)); // the crossmember it rests on: a skid plate under the bell housing & pan, its legs up to the rails
+    [x0 + 0.05, x1 - 0.06].forEach((x) => { addF(rbox(x - 0.03, x + 0.03, y + 0.007, y + 0.03, -0.2, 0.2, M.frame, 0.006)); [1, -1].forEach((s) => addF(beam([x, y + 0.018, s * 0.19], [x, railY(x) - 0.03, s * (RZ - 0.01)], 0.05, 0.022, M.frame))); }); }
   if (opts.fourWD) { addF(rbox(P.xF - 1.5, P.xF - 1.28, fy + 0.0, fy + 0.2, -0.11, 0.11, M.engineDark, 0.04)); // transfer case
     // the front diff: a ribbed cast housing with its bolted cover, side stubs to the CVs and the pinion snout
     const fd = new THREE.Group(), L2 = (pts, seg = 30) => new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), seg); { const c = new THREE.SphereGeometry(0.108, 28, 18); c.scale(1, 0.92, 0.86); fd.add(mk(c, M.axle)); [-0.045, 0, 0.045].forEach((z) => fd.add(mk(new THREE.TorusGeometry(Math.sqrt(0.108 ** 2 - (z / 0.86) ** 2) * 0.99, 0.0045, 6, 36).translate(0, 0, z), M.axle)));
@@ -15396,10 +15404,11 @@ function buildChassis(M, P, opts) {
     fd.position.set(P.xF + 0.02, fy - 0.01, 0); addF(fd); ifsOnly.push(fd); dropped.push([fd, fy - 0.01]); }
   const rack = cylAxis(0.025, 0.66, M.axle, 'z', 12); rack.position.set(P.xF - 0.17, fy - 0.04, 0); addF(rack); dropped.push([rack, fy - 0.04]);
   // (the underbody — pipes, muffler, tank — hangs just under the frame rails: a truck whose body sits high on its wheels carries them up with it instead of leaving them down at axle height, well below the floor)
-  const exY = SV ? P.rockerY - 0.05 : Math.max(fy, ry - 0.1), exX = (P.xF + P.xR) / 2;
+  // (the frame is the lowest thing under the body: pipes, muffler and tank tuck up between its rails, over their undersides and under the floor)
+  const railB = ry - 0.01 - (opts.railH || 0.16) / 2, cabF = (opts.bi && opts.bi() && opts.bi().cabFloor) || 9, exY = Math.min(railB + 0.086, cabF - 0.045), mufT = Math.min(railB + 0.15, cabF - 0.012), mufB = Math.min(railB + 0.003, mufT - 0.068), exS = Math.min(exY - 0.03, P.rockerY - 0.065), exX = (P.xF + P.xR) / 2; // (exS: a pipe that leaves under the rocker)
   const exPipes = [addF(tubeMesh([[P.xF - 0.7, exY + 0.0, -0.22], [P.xF - 1.6, exY - 0.02, -0.26], [exX + 0.1, exY - 0.02, -0.3]], 0.028, M.exhaust, 20)),
-    addF(rbox(exX + 0.1, exX + 0.75, exY - 0.08, exY + 0.07, -0.42, -0.24, M.exhaust, 0.03))]; // downpipe & muffler (take the exhaust coating color)
-  const tank = addF(rbox(P.xR + 0.45, P.xR + 1.15, exY - 0.02, exY + 0.2, 0.08, 0.4, M.frame, 0.03)), tankX = tank.position.x; // fuel tank (a link conversion moves it forward, clear of the links — see setShock)
+    addF(rbox(exX + 0.1, exX + 0.75, mufB, mufT, -0.405, -0.225, M.exhaust, 0.03))]; // downpipe & muffler (take the exhaust coating color)
+  const tank = addF(rbox(P.xR + 0.45, P.xR + 1.15, railB + 0.006, railB + 0.206, 0.08, 0.4, M.frame, 0.03)), tankX = tank.position.x; // fuel tank (a link conversion moves it forward, clear of the links — see setShock)
   // front: coilover towers & arm brackets
   [1, -1].forEach((s) => {
     // plates standing across the frame: an outline in (z, y), th thick, at x
@@ -15686,7 +15695,7 @@ function buildChassis(M, P, opts) {
     exM = EC.color !== undefined ? new THREE.MeshStandardMaterial({ color: EC.color, metalness: EC.metalness, roughness: EC.roughness }) : null;
     const pipeM = exM || M.exhaust;
     exPipes.forEach((o) => o.traverse((m) => { if (m.isMesh) m.material = pipeM; }));
-    { const fy = exY, xM = exX + 0.75; // (the tailpipes hug the frame, whatever the truck's ride height — see exY)
+    { const fy = exY, fo = Math.max((SV ? P.rockerY - 0.05 : Math.max(P.wheelY0, ry - 0.1)) + 0.22, exY + 0.04), xM = exX + 0.75; /* fo: where it goes over the axle, under the bed or load floor */ // (the tailpipes hug the frame, whatever the truck's ride height — see exY)
     const mkTip = (end, yaw, down, rBig) => { // tip built pointing −x at the origin, then turned toward its exit direction
       const tg = new THREE.Group();
       if ((tipStyle === 'turndown' || tipStyle === 'stock') && down) {
@@ -15706,23 +15715,23 @@ function buildChassis(M, P, opts) {
     } else if (exit === 'sideDual') { // dual side exits on BOTH sides: two tips side by side just ahead of each rear tire
       const ex0 = P.xR + P.R0 + 0.4;
       [-1, 1].forEach((zs) => [0, -0.11].forEach((dx, k) => {
-        tip.add(tubeMesh([[xM, fy - 0.01, zs * (0.3 + k * 0.04)], [P.xR + 1.2, fy - 0.03, zs * (0.32 + k * 0.05)], [ex0 + dx + 0.18, fy - 0.03 + k * 0.005, zs * 0.62], [ex0 + dx, fy - 0.03, zs * (zO - 0.1)]], T, pipeM, 24));
-        mkTip([ex0 + dx, fy - 0.03, zs * (zO - 0.12)], zs * Math.PI / 2, false, 0.04);
+        tip.add(tubeMesh([[xM, fy - 0.01, zs * (0.3 + k * 0.04)], [P.xR + 1.2, fy - 0.03, zs * (0.32 + k * 0.05)], [ex0 + dx + 0.18, exS + k * 0.005, zs * 0.62], [ex0 + dx, exS, zs * (zO - 0.1)]], T, pipeM, 24));
+        mkTip([ex0 + dx, exS, zs * (zO - 0.12)], zs * Math.PI / 2, false, 0.04);
       }));
-      tip.add(rbox(xM - 0.65, xM, fy - 0.08, fy + 0.07, 0.24, 0.42, pipeM, 0.03)); // second muffler for the other bank
+      tip.add(rbox(xM - 0.65, xM, mufB, mufT, 0.225, 0.405, pipeM, 0.03)); // second muffler for the other bank
     } else if (/^dual[FCR][PD]$/.test(exit)) { // dual tips on one side: ahead of the rear tire (F), under the cab (C) or behind it (R)
       const zs = exit.endsWith('D') ? -1 : 1, where = exit[4], zT = zs * (zO - 0.12);
       const ex0 = where === 'F' ? P.xR + P.R0 + 0.4 : where === 'C' ? P.xR + P.R0 + 1.05 : P.xR - P.R0 - 0.28;
       [0, -0.11].forEach((dx, k) => {
-        const x = ex0 + dx, y = fy - 0.03 + k * 0.004, zi = zs * (0.3 + k * 0.04);
+        const x = ex0 + dx, y = exS + k * 0.004, zi = zs * (0.3 + k * 0.04);
         const route = where === 'R'
-          ? [...head.map(([hx, hy, hz]) => [hx, hy, hz + k * 0.04]), [P.xR + 0.25, fy + 0.22, -0.36 + k * 0.04], [P.xR - 0.3, fy + 0.2, zs * 0.3], [x + 0.2, y, zs * 0.55], [x, y, zs * (zO - 0.1)]] // (over the axle like stock)
+          ? [...head.map(([hx, hy, hz]) => [hx, hy, hz + k * 0.04]), [P.xR + 0.25, fo, -0.36 + k * 0.04], [P.xR - 0.3, fo - 0.02, zs * 0.3], [x + 0.2, y, zs * 0.55], [x, y, zs * (zO - 0.1)]] // (over the axle like stock)
           : [[xM, fy - 0.01, zi], [Math.max(x + 0.5, P.xR + 1.2), fy - 0.03, zs * (0.32 + k * 0.05)], [x + 0.18, y, zs * 0.62], [x, y, zs * (zO - 0.1)]];
         tip.add(tubeMesh(route, T, pipeM, 28)); mkTip([x, y, zT], zs * Math.PI / 2, false, 0.04);
       });
     } else if (exit === 'side' || exit === 'sideD') { // passenger side (+z), or the driver side (−z; the steering wheel is on −z)
-      const zs = exit === 'sideD' ? -1 : 1, end = [P.xR + P.R0 + 0.3, fy - 0.03, zs * zO];
-      tip.add(tubeMesh([[xM, fy - 0.01, -0.32], [P.xR + 1.2, fy - 0.03, zs * 0.3], [P.xR + P.R0 + 0.45, fy - 0.02, zs * 0.62], [end[0] + 0.1, end[1], zs * (zO - 0.1)]], T, pipeM, 24));
+      const zs = exit === 'sideD' ? -1 : 1, end = [P.xR + P.R0 + 0.3, exS, zs * zO];
+      tip.add(tubeMesh([[xM, fy - 0.01, -0.32], [P.xR + 1.2, fy - 0.03, zs * 0.3], [P.xR + P.R0 + 0.45, exS + 0.01, zs * 0.62], [end[0] + 0.1, end[1], zs * (zO - 0.1)]], T, pipeM, 24));
       mkTip([end[0] + 0.1, end[1], zs * (zO - 0.12)], zs * Math.PI / 2, false);
     } else if (['bed', 'bedDual', 'bedD', 'bedTear', 'quarter'].includes(exit)) {
       // bedside exit ahead of the rear wheel (pre-runner style): the pipe climbs up behind the cab and turns out through a hole
@@ -15733,7 +15742,7 @@ function buildChassis(M, P, opts) {
       const zS = E ? E.z[zs > 0 ? 0 : 1] : P.halfW, dual = exit === 'bedDual', r = dual ? 0.042 : quarter ? 0.04 : 0.05;
       const xs = dual ? [ex0 + 0.055, ex0 - 0.055] : [ex0];
       xs.forEach((x, k) => {
-        const route = quarter ? [...head, [P.xR + 0.25, fy + 0.22, -0.36], [P.xR - 0.35, fy + 0.22, -0.4], [x + 0.25, ey, -(zS - 0.32)], [x + 0.05, ey, -(zS - 0.2)], [x, ey, -(zS - 0.12)]]
+        const route = quarter ? [...head, [P.xR + 0.25, fo, -0.36], [P.xR - 0.35, fo, -0.4], [x + 0.25, ey, -(zS - 0.32)], [x + 0.05, ey, -(zS - 0.2)], [x, ey, -(zS - 0.12)]]
           : [k ? [xM, fy - 0.01, -0.29] : [xM, fy - 0.01, -0.32], [P.xR + 1.3, fy - 0.01, zs * (k ? 0.31 : 0.36)], [x + 0.3, ey - 0.24, zs * (zS - 0.38)], [x + 0.06, ey, zs * (zS - 0.24)], [x, ey, zs * (zS - 0.12)]];
         tip.add(tubeMesh(route, T, pipeM, 36));
         mkTip([x, ey, zs * (zS - 0.168)], zs * Math.PI / 2, false, r);
@@ -15757,11 +15766,11 @@ function buildChassis(M, P, opts) {
     } else if (exit === 'duals') { // true duals: a muffler and tailpipe per bank, out both rear corners
       [-1, 1].forEach((s) => {
         if (s > 0) tip.add(rbox(xM - 0.65, xM, fy - 0.08, fy + 0.07, 0.24, 0.42, pipeM, 0.03)); // second muffler
-        tip.add(tubeMesh([[xM, fy - 0.01, s * 0.32], [P.xR + 0.6, fy - 0.01, s * 0.34], [P.xR + 0.25, fy + 0.22, s * 0.36], [P.xR - 0.35, fy + 0.22, s * 0.36], [P.xR - 0.62, fy + 0.04, s * 0.42], [P.rear + 0.42, fy, s * 0.66]], T, pipeM, 40));
+        tip.add(tubeMesh([[xM, fy - 0.01, s * 0.32], [P.xR + 0.6, fy - 0.01, s * 0.34], [P.xR + 0.25, fo, s * 0.36], [P.xR - 0.35, fo, s * 0.36], [P.xR - 0.62, fy + 0.04, s * 0.42], [P.rear + 0.42, fy, s * 0.66]], T, pipeM, 40));
         mkTip([P.rear + 0.42, fy, s * 0.66], 0, true);
       });
     } else {
-      tip.add(tubeMesh([...head, [P.xR + 0.25, fy + 0.22, -0.36], [P.xR - 0.35, fy + 0.22, -0.36], [P.xR - 0.62, fy + 0.04, -0.4], [P.rear + 0.55, fy + 0.0, -0.62]], T, pipeM, 40));
+      tip.add(tubeMesh([...head, [P.xR + 0.25, fo, -0.36], [P.xR - 0.35, fo, -0.36], [P.xR - 0.62, fy + 0.04, -0.4], [P.rear + 0.55, fy + 0.0, -0.62]], T, pipeM, 40));
       mkTip([P.rear + 0.55, fy, -0.62], 0, true);
     }
     }
@@ -16034,7 +16043,7 @@ function buildChassis(M, P, opts) {
     });
   }
   const update0 = update;
-  return { frame, links, railY, update: (st) => { update0(st); updateHoses(st); return hubPose; }, setShock, parts: () => ({ sas, front, rear, ttb, portals, rs4, mode: frontMode }) };
+  return { frame, links, railY, rail, railH: opts.railH || 0.16, fwd: !!opts.fourWD, drop: () => xmD, update: (st) => { update0(st); updateHoses(st); return hubPose; }, setShock, parts: () => ({ sas, front, rear, ttb, portals, rs4, mode: frontMode }) };
 }
 const ZEE = new THREE.Vector3(0, 0, 1);
 function orientCoilTo(c, a, b) { const d = b.clone().sub(a), len = d.length(); c.position.copy(a); c.quaternion.setFromUnitVectors(UP, d.normalize()); c.userData.update(len); }
@@ -17320,7 +17329,7 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     // engine bay's sides have their own trim)
     if (model.prof && model.prof.wellTubs && chassis) {
       const inM = deep.clone(); inM.side = THREE.BackSide; const wM = (s) => { const m = deep.clone(); m.side = s > 0 ? THREE.FrontSide : THREE.BackSide; return m; }, wm = { 1: wM(1), [-1]: wM(-1) }, RY = (x) => chassis.railY(x);
-      [['F', P.xF, b.trimF, b.fiberF], ['R', P.xR, b.trimR, b.fiberR]].forEach(([k, xc, t, f]) => { const Ra = archOpening(P, t, f), Rt = wellR(P, t, f), zo = Ra ? archCutZ(P, f) - 0.03 : 0.63;
+      [['F', P.xF, b.trimF, b.fiberF], ['R', P.xR, b.trimR, b.fiberR]].forEach(([k, xc, t, f]) => { if (typeof model.prof.wellTubs === 'string' && model.prof.wellTubs !== k) return; const Ra = archOpening(P, t, f), Rt = wellR(P, t, f), zo = Ra ? archCutZ(P, f) - 0.03 : 0.63;
         [1, -1].forEach((s) => { if (cutaway && s > 0) return;
           const tub = mk(new THREE.CylinderGeometry(Rt, Rt, zo - WELL_Z, 32, 1, true, -Math.PI / 2, Math.PI), inM); tub.rotation.x = -Math.PI / 2; tub.position.set(xc, P.wheelY0, s * (zo + WELL_Z) / 2); tub.userData.noScan = true; g.add(tub);
           const sh = new THREE.Shape(), n = 32; for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI, x = xc + Rt * Math.cos(a), y = Math.max(RY(x), P.wheelY0 + Rt * Math.sin(a)); i ? sh.lineTo(x, y) : sh.moveTo(x, y); }
@@ -17515,7 +17524,7 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     out.Rmax = Rmax || wf.R; out.zi = zi; model.ownWheelGeo[k] = out; return out;
   }
   // the rear tire: its radius & twice how far in it reaches from the middle of its hub (m), a factory one as the model has it
-  const rearTire = (b) => { const t = tireOf(b, base.vehicle, 'R'), R = (t.dia / 2) * INCH, w = t.width * INCH, own = ownWheels(b) && model && model.wheelFit && model.wheelFit.meshes.length ? ownWheelBase('BP') : null; return own ? { R: own.Rmax, w: Math.max(w, -2 * own.zi) } : { R, w }; };
+  const rearTire = (b) => { const t = tireOf(b, base.vehicle, 'R'), R = (t.dia / 2) * INCH, w = t.width * INCH, own = ownWheels(b) && model && model.wheelFit && model.wheelFit.meshes.length ? ownWheelBase('BP') : null; const k = own && !b.car ? R / own.Rmax : 1; return own ? { R: own.Rmax * k, w: Math.max(w, -2 * own.zi * k) } : { R, w }; };
   // a stock wheel's rim in another colour & finish: only the fragments inside the bead (the tire, often on the same texture sheet,
   // stays rubber) — the texture's light & dark (spoke edges, lug nuts, lettering) kept, the colour yours
   function ownRimMat(bm, rim, edge) {
@@ -17547,6 +17556,7 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     const P = base.P, k = (sp.x > (P.xF + P.xR) / 2 ? 'F' : 'B') + (sp.s > 0 ? 'P' : 'D'), w = new THREE.Group();
     const cal = new THREE.Group(); cal.name = 'calHolder'; w.add(cal);
     const base0 = ownWheelBase(k); if (!base0) return w;
+    const uni = rs && rs.uni ? rs.uni / base0.Rmax : 1; if (rs && rs.uni) rs = null; // (a truck's: the whole wheel at the size its tire really is)
     const R0 = base0.Rmax, f0 = rs && rs.f0, edge0 = rs ? Math.min(R0 * 0.92, ((f0.rim / 2) * INCH + 0.012) * (R0 / ((f0.dia / 2) * INCH))) : 0;
     const kRim = rs ? rs.t.rim / f0.rim : 1, kW = rs ? THREE.MathUtils.clamp(rs.t.width / f0.width, 0.7, 1.45) : 1, R1 = rs ? rs.R : R0, edge1 = edge0 * kRim;
     // (a wheel of another width: the rim's own, the tire's comes in from there. Another offset: the center and its spokes move in the barrel, toward the
@@ -17556,6 +17566,7 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     const remap = (r) => (r <= edge0 ? r * kRim : edge1 + ((r - edge0) * (R1 - edge1)) / Math.max(1e-4, R0 - edge0));
     base0.forEach(({ mat, cal: isCal, geo }) => {
       let g = geo;
+      if (Math.abs(uni - 1) > 1e-3) { g = geo.clone(); g.userData = {}; g.scale(uni, uni, uni); g.computeBoundingSphere(); }
       if (resized) { g = geo.clone(); g.userData = {}; const p = g.attributes.position;
         for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y), s = r > 1e-6 ? (isCal ? kRim : remap(r) / r) : 1, kz = isCal ? 1 : r <= edge0 ? kR : kR + (kW - kR) * Math.min(1, (r - edge0) / (0.5 * Math.max(1e-3, R0 - edge0))); p.setXYZ(i, x * s, y * s, p.getZ(i) * kz + dEt * (isCal ? 1 : 1 - THREE.MathUtils.smoothstep(r, edge0 * 0.78, edge0 * 0.95))); }
         p.needsUpdate = true; g.computeBoundingSphere(); }
@@ -17575,7 +17586,7 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     base.P.spots.forEach((sp) => {
       const { x, s, z } = sp, off = offOf(sp), front = isFrontSpot(sp), ts = front ? t : tR, Rx = axR(front); // (out by the hub's own shift, the offset and the spacer: see etOf)
       const cal = b.caliperColor && b.caliperColor !== 'factory' && CALIPER_COLORS[b.caliperColor] ? CALIPER_COLORS[b.caliperColor][1] : null;
-      const w = own ? ownWheel(sp, carT ? { t: ts, f0: front ? carT.f0 : carT.r0, R: Rx, rim: b.ownRim || null, cal, rimW: carT.rail ? 0 : rimWidthOf(b, ts, front ? 'F' : 'R'), dEt: carT.rail ? 0 : (etOf(b, front ? 'F' : 'R') - CAR_OE_OFFSET_MM) / 1000 } : null) : mergeStatic(buildWheel(M, specOf(ts, Rx, front)), (o) => o.name === 'calHolder');
+      const w = own ? ownWheel(sp, carT ? { t: ts, f0: front ? carT.f0 : carT.r0, R: Rx, rim: b.ownRim || null, cal, rimW: carT.rail ? 0 : rimWidthOf(b, ts, front ? 'F' : 'R'), dEt: carT.rail ? 0 : (etOf(b, front ? 'F' : 'R') - CAR_OE_OFFSET_MM) / 1000 } : { uni: Rx }) : mergeStatic(buildWheel(M, specOf(ts, Rx, front)), (o) => o.name === 'calHolder');
       { const pf = (model && model.prof) || {}, bead = own ? Math.max(Rx * (ts.rim / ts.dia) + 0.014, Rx * (pf.beadAt || pf.tireFrom || 0)) : (ts.rim / 2) * INCH + 0.012 + 0.012, sr = own && pf.ownSide ? null : sideRing(w, Rx, bead, own || !(TIRE_BRANDS[tireBrandId(b)] || TIRE_BRANDS.oem).text ? 'DAYGO' : '', own || !(TIRE_BRANDS[tireBrandId(b)] || TIRE_BRANDS.oem).text ? (carT ? 'SPORT TOURING ' : 'ALL TERRAIN ') + (ts.size || '') : '', own ? pf.sideTop || 0.12 : 0.26); if (sr) { tag(sr, 'wheel'); w.add(sr); } }
       w.userData.wy = Rx; w.userData.tw = ts.width * INCH;
       w.position.set(x, Rx, s * (z + off)); w.userData.p0 = w.position.clone();
@@ -18832,7 +18843,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
     // an open-well model (the D-runner): trimmed, the mud-flap bits behind the opening stood in the new opening, untouched by the
     // cut (they sit further inboard than it reaches) — they come out, and the liner band & tub close the opening instead. (The
     // bits are split off the one big trim mesh, once. The flares' tan inner returns go black — see the zone colours below)
-    if (model.prof && model.prof.wellTubs) {
+    if (model.prof && model.prof.wellTubs === true) {
       if ((tf !== 'none' || tr !== 'none') && !model.wellBits) {
         model.wellBits = { F: [], R: [] }; const P = base.P, Ra = P.R0 + 0.16;
         [['F', P.xF], ['R', P.xR]].forEach(([k, xc]) => (Z.trim || []).slice().forEach((m) => { m.updateMatrixWorld(true);
@@ -18979,7 +18990,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
     // an open-well model (the D-runner), trimmed: its flare pieces carry painted lip triangles too (hidden whole, they left a
     // stepped hole round the opening), so they stay — their plastic just loses the cabin's tan atlas texture for plain black
     // where the cut exposes its inner return
-    if (model.prof && model.prof.wellTubs) {
+    if (model.prof && model.prof.wellTubs === true) {
       const darkPl = model.wellPlastic || (model.wellPlastic = (() => { const m = new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.85, metalness: 0, side: THREE.DoubleSide }); ensureCut(m); return m; })());
       // (untrimmed too: that tan edge showed round every wheel opening)
       ['trimF1', 'trimF2', 'trimR1', 'trimR2'].forEach((id) => (Z[id] || []).forEach((m) => setMat(m, (bm) => (model.paintMats.includes(bm) ? bm : darkPl))));
@@ -19586,9 +19597,9 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
   }
   function dashStep(dt) {
     const d = drive, key = vehicleKey(base.vehicle), car = isCarV(base.vehicle), h = [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 99991, 7); let q = DV.by[key]; if (!q || !Number.isFinite(q.o)) q = DV.by[key] = { o: 8000 + h, f: 0.55 + (h % 40) / 100 }; if (q.t === undefined) q.t = 0.1;
-    const on = d.on && d.ign !== false, mph = d.on ? Math.hypot(d.u || 0, d.vz || 0) * 2.237 : 0, rpm = on ? d.rpm || 0 : 0; if (d.on && ctl.mode === 'drive' && !replay.on) { q.o += (mph * dt) / 3600; if (on) { q.f -= (dt / 3600) * ((0.6 + 15 * (d.throttle || 0) * (rpm / (DL.redline || 6000))) / (car ? 16 : 25)); if (q.f < 0.06) q.f = 0.95; } }
+    const on = d.on && d.ign !== false, mph = d.on ? Math.hypot(d.u || 0, d.vz || 0) * 2.237 : 0, spK = speedoK(build, base.vehicle), rpm = on ? d.rpm || 0 : 0; if (d.on && ctl.mode === 'drive' && !replay.on) { q.o += (mph * spK * dt) / 3600; if (on) { q.f -= (dt / 3600) * ((0.6 + 15 * (d.throttle || 0) * (rpm / (DL.redline || 6000))) / (car ? 16 : 25)); if (q.f < 0.06) q.f = 0.95; } }
     q.t += ((DMG.steam > 0 ? 0.97 : on ? 0.47 : 0.08) - q.t) * Math.min(1, dt / (DMG.steam > 0 ? 6 : on ? 28 : 160)); if ((DV.wT += dt) > 20 && d.on) { DV.wT = 0; try { localStorage.setItem('apex.odo', JSON.stringify(DV.by, (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v))); } catch (e) { /* private window */ } }
-    const G = DASHL; if (!G || !d.on) return; let m = mph, r = rpm, gear = d.inRev ? 'R' : `${d.manual ? 'M' : 'D'}${(d.gear || 0) + 1}`; if (!on || (mph < 0.4 && !(d.throttle > 0.02) && !d.manual && !d.inRev)) gear = 'P'; if (ctl.mode === 'ride') { const f = remotes.get(ctl.host), t = f && f.target; if (t) { m = Math.abs(t.u || 0) * 2.237; r = t.rpm || 900 + m * 38; gear = (t.u || 0) < -0.3 ? 'R' : 'D'; } }
+    const G = DASHL; if (!G || !d.on) return; let m = mph * spK, r = rpm, gear = d.inRev ? 'R' : `${d.manual ? 'M' : 'D'}${(d.gear || 0) + 1}`; if (!on || (mph < 0.4 && !(d.throttle > 0.02) && !d.manual && !d.inRev)) gear = 'P'; if (ctl.mode === 'ride') { const f = remotes.get(ctl.host), t = f && f.target; if (t) { m = Math.abs(t.u || 0) * 2.237; r = t.rpm || 900 + m * 38; gear = (t.u || 0) < -0.3 ? 'R' : 'D'; } }
     G.mph += (m - G.mph) * Math.min(1, dt * 14); G.rpm += (r - G.rpm) * Math.min(1, dt * 14); if ((G.t += dt) < 1 / 30 || !(d.cam === 3 || ctl.fp || !G.k)) return; G.t = 0; const b = build || {}, L = [];
     if (DMG.eng > 0 || DMG.steam > 0) L.push(['CHECK', '#ffb020']); if (DMG.flat.some((v) => v > 0)) L.push(['TIRE', '#ffb020']); if (b.head === 'high') L.push(['HIGH', '#5aa9ff']); else if (b.head === 'low') L.push(['LIGHTS', '#4ade80']); if (tcModeOf(b) === 'off') L.push(['TC OFF', '#ffb020']); else if (d.tcLit) L.push(['TRAC', '#ffb020']); if (keys[' ']) L.push(['BRAKE', '#ff4a3a']); if (TRL.on && !TRL.free) L.push(['TRAILER', '#4ade80']); if (DMG.steam > 0) L.push(['HOT', '#ff4a3a']);
     const lay = (envState.cfg || {}).layout, nt = Math.max(0, Math.min(1, ((TOD.lightK || 1) - 1) / 1.8)), st = { on, mph: G.mph, rpm: G.rpm, red: DL.redline || 6200, vmax: Math.max(100, Math.ceil((DL.vmax * 2.237) / 20) * 20), gear, range: car || (b.rail && 1) || !is4x4(base.vehicle) ? '' : (b.xfer || '4h').toUpperCase().replace('2H', '2WD'), fuel: q.f, temp: q.t, odo: q.o, out: Math.round((OUTF[lay] || 72) - 14 * nt), L, style: /^DMW/.test(key) ? 'dmw' : /^Dexus/.test(key) ? 'dexus' : /14th Gen/.test(key) ? 'digital' : /^Dunco/.test(key) ? 'rail' : 'truck' };
@@ -19688,7 +19699,7 @@ rideGauge(dt); dashStep(dt);
     const modelR = model && model.wheelFit && !model.wheelFit.synthetic && !model.reference ? model.wheelFit.R : null;
     // (a car: each axle's tire against its factory size, on the model's own measured wheels — so the body rides at the real height)
     const carK = carT ? (t.dia + tR.dia) / (carT.f0.dia + carT.r0.dia) : 1;
-    rig.wy = rT ? ((t.dia + tR.dia) / 4) * INCH : carT ? (modelR ? modelR * carK : ((t.dia + tR.dia) / 4) * INCH) : b.tire === 'stock' && modelR ? modelR : (t.dia / 2) * INCH;
+    rig.wy = rT ? ((t.dia + tR.dia) / 4) * INCH : carT ? (modelR ? modelR * carK : ((t.dia + tR.dia) / 4) * INCH) : b.tire === 'stock' && !b.rimD && modelR && !(model.prof && model.wheelFit.meshes.length) ? modelR : (t.dia / 2) * INCH; // (a truck's factory tires too are as tall as the size it's listed with: some models came on wheels inches bigger, so "bigger" tires set the truck down lower)
     rig.hubF = hubShiftIn(b, 'F') * INCH; rig.hubR = hubShiftIn(b, 'R') * INCH; rig.outF = wheelOutIn(b, 'F') * INCH; rig.outR = wheelOutIn(b, 'R') * INCH; rig.offF = rig.hubF + rig.outF; rig.offR = rig.hubR + rig.outR;
     rig.tw = rearSteerOf(b) ? Math.max(0.02, rearTire(b).w - 2 * rig.outR) : 0; // (twice how far in the tire reaches from the middle of its hub)
     // (a lineup model on its own wheels drives on them too — copies on the rolling hubs, not a stand-in factory design; a car's
@@ -26329,12 +26340,57 @@ function stopReplay() {
   // roof it stays — R puts it back. (It used to turn about a point at the bottom of the truck: like a weighted toy it pulled
   // itself upright or stuck on its side)
   const tbE = new THREE.Euler(0, 0, 0, 'YZX'), tbV = new THREE.Vector3(), TBK = { sand: 0.46, dirt: 0.44, paved: 0.4, snow: 0.28, w0: 5.2, w1: 7.4, bleed: 0.62, flat: 3 }; // (how hard the hull drags on each ground · turning, rad/s: where bent metal starts to hold it back, the most it ever does)
+  // ---- what can touch the ground besides the tires: the frame and the differentials, and nothing else. All of it sits on steel you can see: the undersides of
+  // the two rails, the front crossmember, and the frame's ends carried out to the bumpers bolted on them (never lower than the frame itself: a valance or a
+  // bumper's lip gives, the frame doesn't). pts ride with the body (truck rest space, before its ride height). ax: a differential hung on its axle — r below the
+  // axle's middle, k how much of it follows the wheels (a live axle all of it, a traction beam about a third)
+  const DIFF_R = 0.147; let UND = null;
+  function underOf() {
+    const P = base.P, b = build, HS = hitShape || P; const D = chassis && chassis.drop ? chassis.drop() : 0; if (UND && UND.b === b && UND.hs === hitShape && UND.ch === chassis && UND.P === P && UND.D === D) return UND;
+    const veh = base.vehicle, car = isCarV(veh), rail = isRailV(veh), FB = FRONT_BUMPERS[b.frontBumper] || FRONT_BUMPERS.stock, RB = REAR_BUMPERS[b.rearBumper] || REAR_BUMPERS.stock, pts = [], ax = [];
+    const add = (k, x, y, z) => { (z ? [z, -z] : [0]).forEach((q) => pts.push({ k, x, y, z: q })); };
+    const xN = Math.max(P.front - 0.14, HS.front - 0.08), xT = Math.min(P.rear + 0.12, HS.rear + 0.06), nose = hitShape && !FB.factory && hitShape.noseY !== null ? hitShape.noseY + 0.01 : P.bumperY - 0.04 + (FB.dy || 0) * INCH * 0.6;
+    const tail0 = P.rearBumperY - 0.03 + (RB.dy || 0) * INCH * 0.6, hT = hitShape && hitShape.tailY !== null ? hitShape.tailY + 0.01 : null, tail = hT !== null && (!['stock', 'oemBlack'].includes(b.rearBumper || 'stock') || hT < tail0) ? hT : tail0;
+    if (car || rail || !chassis) { const y = P.rockerY - (rail ? 0.02 : 0), z = Math.max(0.3, P.halfW - (rail ? 0.2 : 0.32)); add('end', xN, Math.max(nose, y - 0.03), 0.5); add('end', xT, Math.max(tail, y - 0.03), 0.5); (rail ? [(P.xF + P.xR) / 2] : [P.xF - 0.4, (P.xF + P.xR) / 2, P.xR + 0.4]).forEach((x) => add('frame', x, y, z)); }
+    else { const R = chassis.rail, hh = chassis.railH / 2, n = R.length - 1, lo = (i) => R[i][1] - hh;
+      add('end', xN, Math.max(nose, lo(0)), 0.5); add('end', xT, Math.max(tail, lo(n)), 0.5);
+      add('frame', R[0][0], lo(0), 0.43); add('frame', R[2][0], lo(2), 0.43); add('frame', (R[2][0] + R[3][0]) / 2, (lo(2) + lo(3)) / 2, 0.43); add('frame', R[3][0], lo(3), 0.43); add('frame', R[6][0], lo(6), 0.43); add('frame', R[n][0], lo(n), 0.43);
+      const fy = P.wheelY0; add('frame', P.xF - 0.6, fy - 0.078, 0.2); add('frame', P.xF - 1.2, fy - 0.078, 0.2);
+      if (!noArms(b)) { const y = fy - 0.11 - D - (D ? ((CROSSMEMBERS[xmOf(b)] || {}).skid ? 0.084 : 0.055) : 0.035); add('frame', P.xF + 0.2, y, 0.28); add('frame', P.xF - 0.22, y, 0.28); if (chassis.fwd) add('diffF', P.xF + 0.02, fy - 0.11 - D, 0); }
+      else if (isTTB(b)) { if (chassis.fwd) ax.push({ k: 'diffF', f: true, x: P.xF, z: -0.17, r: 0.131, w: 0.35 }); } else ax.push({ k: 'diffF', f: true, x: P.xF, z: 0.12, r: DIFF_R, w: 1 });
+      ax.push({ k: 'diffR', f: false, x: P.xR, z: 0, r: DIFF_R, w: 1 }); }
+    UND = { b, hs: hitShape, ch: chassis, P, D, pts, ax, belly: pts.find((p) => p.k === 'frame' && Math.abs(p.x) < 0.6 * P.xF) ? Math.min(...pts.filter((p) => p.k === 'frame' && Math.abs(p.x - (P.xF + P.xR) / 2) < 0.9).map((p) => p.y)) : P.rockerY - 0.05, low: Math.min(...pts.filter((p) => p.k === 'frame').map((p) => p.y)) }; return UND;
+  }
+  // (Settings, Gameplay: all of it drawn where it really is, with the clearance under each one. Green frame, orange differentials, white tires, blue: the box trees and
+  // walls meet, red: touching)
+  const CLR = { on: false, g: null, n: 0, live: null };
+  function clrStep() {
+    const ok = CLR.on && base && base.P && model && truck.visible; if (CLR.g) CLR.g.visible = !!ok; if (!ok) { CLR.live = null; return; }
+    if (!CLR.g) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9000), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(9000), 3)); const o = (CLR.g = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false }))); o.frustumCulled = false; o.renderOrder = 999; o.raycast = () => {}; Object.assign(o.userData, { noScan: true, noBat: true }); scene.add(o);
+      const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(180), 3)); pg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(180), 3)); const p = (CLR.dots = new THREE.Points(pg, new THREE.PointsMaterial({ size: 8, sizeAttenuation: false, vertexColors: true, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false }))); p.frustumCulled = false; p.renderOrder = 1000; p.raycast = () => {}; Object.assign(p.userData, { noScan: true, noBat: true }); o.add(p); }
+    const dp = CLR.dots.geometry.attributes.position, dc = CLR.dots.geometry.attributes.color; let nd = 0;
+    const U = underOf(), P = base.P, pos = CLR.g.geometry.attributes.position, col = CLR.g.geometry.attributes.color, d = drive, H = d.on && d.area ? d.area.H : () => truck.position.y, v = V(0, 0, 0), u = V(0, 0, 0), up = portalIn(build) * INCH, L = { frame: 99, diffF: 99, diffR: 99, hit: '' }; let n = 0;
+    const put = (p, c) => { if (n < 3000) { pos.setXYZ(n, p.x, p.y, p.z); col.setXYZ(n, c[0], c[1], c[2]); n++; } }, seg = (a, b, c) => { put(a, c); put(b, c); }, RED = [1, 0.12, 0.1], DIM = [0.75, 0.78, 0.82];
+    truck.updateMatrixWorld(true); const W = (x, y, z) => truck.localToWorld(V(x, y, z)), liftAt = (x) => { const t = THREE.MathUtils.clamp((x - P.xR) / Math.max(0.5, P.xF - P.xR), 0, 1); return (axleDY(true) * t + axleDY(false) * (1 - t)) || 0; };
+    const ring = (at, c, N = 28) => { let a = at(0), a0 = a.clone(); for (let i = 1; i <= N; i++) { const q = i === N ? a0 : at((i / N) * Math.PI * 2); seg(a, q, c); a = q; } };
+    const drop = (w, k, c) => { const g = H(w.x, w.z), gap = w.y - g, hit = gap < 0.004; if (k !== 'end') L[k] = Math.min(L[k], gap); if (hit) L.hit = k; const C = hit ? RED : c; if (nd < 60) { dp.setXYZ(nd, w.x, w.y, w.z); dc.setXYZ(nd++, C[0], C[1], C[2]); } seg(w, V(w.x, g, w.z), hit ? RED : DIM); const s = 0.035; seg(V(w.x - s, w.y, w.z), V(w.x + s, w.y, w.z), C); seg(V(w.x, w.y, w.z - s), V(w.x, w.y, w.z + s), C); return C; };
+    const G = [0.25, 1, 0.5], O = [1, 0.6, 0.1];
+    const fr = U.pts.map((p) => ({ p, w: W(p.x, p.y + liftAt(p.x), p.z) })); fr.forEach((q) => { q.c = drop(q.w, q.p.k, q.p.k === 'diffF' ? O : G); });
+    [1, -1].forEach((s) => { const side = fr.filter((q) => (q.p.k === 'end' || q.p.k === 'frame') && Math.sign(q.p.z) === s && Math.abs(q.p.z) > 0.29).sort((a, b) => a.p.x - b.p.x); for (let i = 1; i < side.length; i++) seg(side[i - 1].w, side[i].w, G); });
+    const cm = fr.filter((q) => q.p.z && Math.abs(q.p.z) < 0.29); for (let i = 0; i + 1 < cm.length; i += 2) seg(cm[i].w, cm[i + 1].w, G);
+    wheels.forEach((w) => { const R = w.userData.wy || rig.wy; w.updateMatrixWorld(true); ring((a) => V(Math.cos(a) * R, Math.sin(a) * R, 0).applyMatrix4(w.matrixWorld), [0.95, 0.97, 1]); });
+    U.ax.forEach((a) => { const q = wheels.filter((w) => (w.position.x > (P.xF + P.xR) / 2) === a.f), l = q.find((w) => w.position.z > 0), r = q.find((w) => w.position.z < 0); if (!l || !r) return; const t = (a.z - r.position.z) / Math.max(0.2, l.position.z - r.position.z), y = r.position.y + (l.position.y - r.position.y) * t + up, x = (l.position.x + r.position.x) / 2;
+      const c = drop(W(x, y - a.r, a.z), a.k, O); ring((h) => W(x + Math.cos(h) * a.r, y + Math.sin(h) * a.r, a.z), c, 20); ring((h) => W(x, y + Math.sin(h) * a.r, a.z + Math.cos(h) * a.r), c, 20); });
+    { const S = hitShape || P, hw = Math.max(0.85, S.halfW), r = 0.3, y = P.rockerY + 0.35 + liftAt(0), B = [0.3, 0.65, 1], k = [[S.front - r, hw - r, 0], [S.rear + r, hw - r, 1], [S.rear + r, -hw + r, 2], [S.front - r, -hw + r, 3]]; let a = null, a0 = null;
+      k.forEach(([x, z, i]) => { for (let j = 0; j <= 4; j++) { const h = ((i + j / 4) * Math.PI) / 2, q = W(x + Math.cos(h) * r, y, z + Math.sin(h) * r); if (a) seg(a, q, B); else a0 = q; a = q; } }); seg(a, a0, B); }
+    CLR.dots.geometry.setDrawRange(0, nd); dp.needsUpdate = dc.needsUpdate = true; CLR.g.geometry.setDrawRange(0, n); pos.needsUpdate = col.needsUpdate = true; const inch = (q) => (q > 90 ? null : q / INCH); CLR.live = { frame: inch(L.frame), diffF: inch(L.diffF), diffR: inch(L.diffR), hit: L.hit, R: rig.wy / INCH };
+  }
   function hullOf() { // the hull's contact points (truck rest space; this build's own ends where it has long bumpers)
     const P = base.P, bi = model && model.bedInfo, HS = hitShape || P, hw = Math.max(0.7, (P.halfW || 0.95) - 0.04), veh = base.vehicle, car = isCarV(veh), out = [];
     const liftX = (x) => { if (!model) return 0; const t = THREE.MathUtils.clamp((x - P.xR) / Math.max(0.5, P.xF - P.xR), 0, 1); return (axleDY(true) * t + axleDY(false) * (1 - t)) || 0; };
     const cabR = bi && bi.cabRear !== undefined ? bi.cabRear : P.xR + 0.9, roofF = bi && bi.roofFront != null ? bi.roofFront : P.cowlX - 0.5, railY = bi && bi.railY ? bi.railY : P.hoodY;
     const backY = car ? P.hoodY : isSuvV(veh) ? P.roofTop - 0.06 : railY, roofB = isSuvV(veh) ? P.rear + 0.35 : car ? cabR - 0.3 : cabR, rw = hw - (car ? 0.26 : 0.17); // (the cab leans in: its roof is narrower than the doors)
-    [[HS.front - 0.06, P.hoodY - 0.04, hw - 0.12], [roofF, P.roofTop, rw], [roofB, P.roofTop, rw], [HS.rear + 0.08, backY, isSuvV(veh) ? rw : hw - 0.05], [HS.front - 0.04, P.bumperY - 0.12, hw - 0.1], [(P.front + P.rear) / 2, P.rockerY - 0.06, hw - 0.06], [(P.front + P.rear) / 2 + 0.3, P.hoodY - 0.06, hw], [HS.rear + 0.06, P.rearBumperY - 0.1, hw - 0.08]]
+    [[HS.front - 0.06, P.hoodY - 0.04, hw - 0.12], [roofF, P.roofTop, rw], [roofB, P.roofTop, rw], [HS.rear + 0.08, backY, isSuvV(veh) ? rw : hw - 0.05], [HS.front - 0.04, P.bumperY + 0.02, hw - 0.1], [(P.front + P.rear) / 2, P.rockerY + 0.02, hw - 0.06], [(P.front + P.rear) / 2 + 0.3, P.hoodY - 0.06, hw], [HS.rear + 0.06, P.rearBumperY + 0.02, hw - 0.08]]
       .forEach(([x, y, w]) => [w, -w].forEach((z) => out.push([x, y + liftX(x), z])));
     out.push([(roofF + roofB) / 2, P.roofTop + liftX(roofB) + 0.02, 0], [P.cowlX - 0.1, P.hoodY + liftX(P.cowlX), 0], [HS.front - 0.02, P.bumperY + 0.1 + liftX(HS.front), 0], [HS.rear + 0.02, P.rearBumperY + 0.1 + liftX(HS.rear), 0]);
     return out;
@@ -26529,7 +26585,7 @@ function stopReplay() {
     out.lonF /= Math.max(1, cnt[0]); out.latF /= Math.max(1, cnt[0]); out.lonR /= Math.max(1, cnt[1]); out.latR /= Math.max(1, cnt[1]);
     out.w = kw; out.r = kr;
     // the underside: lying in it, pushing it along
-    if (!d.air && !d.tb) { const cy = Math.cos(d.yaw), sy = Math.sin(d.yaw), tp2 = Math.tan(d.pitch), xf = P.xF + Rt * 0.9, xr = P.xR - Rt * 0.6, yU = (x) => { const t = THREE.MathUtils.clamp((x - P.xR) / Math.max(0.5, P.xF - P.xR), 0, 1); return d.y + P.rockerY - 0.05 + tp2 * x + ((axleDY(true) * t + axleDY(false) * (1 - t)) || 0); }; let hd = 0; [xf, (xf + xr) / 2, xr].forEach((lx) => { const X = d.x + lx * cy, Z = d.z - lx * sy, D = A.mud(X, Z); hd += Math.min(D, Math.max(0, A.dig.base(X, Z) - yU(lx))) / 3; });
+    if (!d.air && !d.tb) { const cy = Math.cos(d.yaw), sy = Math.sin(d.yaw), tp2 = Math.tan(d.pitch), uLow = underOf().belly, xf = P.xF + Rt * 0.9, xr = P.xR - Rt * 0.6, yU = (x) => { const t = THREE.MathUtils.clamp((x - P.xR) / Math.max(0.5, P.xF - P.xR), 0, 1); return d.y + uLow + tp2 * x + ((axleDY(true) * t + axleDY(false) * (1 - t)) || 0); }; let hd = 0; [xf, (xf + xr) / 2, xr].forEach((lx) => { const X = d.x + lx * cy, Z = d.z - lx * sy, D = A.mud(X, Z); hd += Math.min(D, Math.max(0, A.dig.base(X, Z) - yU(lx))) / 3; });
       if (hd > 0.01) { out.hull = hd; const lx = dir > 0 ? xf + 0.35 : xr - 0.35, X = d.x + lx * cy, Z = d.z - lx * sy, been = 1 - 0.78 * Math.min(1, A.dig.under(X, Z) / (0.5 * hd + 0.02)); /* (back the way it came, in the trough it made: easy) */ out.res += Math.min(0.3, hd) * (MUDK.hull + 420 * v * v) * (m / 2500) * been; A.dig.plow(d.x, d.z, d.yaw, xf, xr, P.halfW - 0.08, yU(xf), yU(xr)); } }
     return out;
   }
@@ -26740,7 +26796,8 @@ function stopReplay() {
     // a live axle's diff hangs in the middle of it, lower than anything: a rock that passes between the tires but stands taller than what's
     // under the housing drags along it. Bigger tires lift it by half of what they add, portals by all of theirs. (Soft ground has its own
     // sums: there the whole belly ploughs)
-    d.axDrag = 0; if (!car && !rail && !d.air && !d.tb && (A.rock || !SK)) [false, true].forEach((f) => { if (f && !isSAS(b)) return; const x = f ? P.xF : P.xR, z = f ? 0.16 : 0, up = H(d.x + x * cy + z * sy, d.z - x * sy + z * cy) - (f ? hF : hR) - (rig.wy - sagT + portalIn(b) * INCH - (!f && ['lt-4link', 'trailing', 'cant'].includes(b.rearLink) ? 0.15 : 0.135)); if (up > 0) d.axDrag += 0.16 * m * g * Math.min(1, up / 0.14); });
+    // (a live axle's diff hangs in the middle of it, lower than anything: see underOf. What it's dragging over holds the truck back)
+    d.axDrag = d.air || d.tb ? 0 : (d.axN || 0) * (A.mud ? 0.1 : A.snow || A.sand ? 0.25 : A.rock ? 0.3 : 0.5);
     const hPs = avg(hs.filter((_, i) => P.spots[i].s > 0)), hDs = avg(hs.filter((_, i) => P.spots[i].s < 0));
     const midX = (P.xF + P.xR) / 2, pitchG = Math.atan2(hF - hR, L), rollG = -Math.atan2(hPs - hDs, 2 * P.track);
     const targetY = (hF + hR) / 2 - Math.tan(pitchG) * midX;
@@ -26955,18 +27012,16 @@ HUT.truck(d, hitShape || P, m); // (…and buildings)
     // into every trough. Scales with the shocks: none on factory twin-tubes (still thrown about), most on race coilovers + bypasses.
     d.gvF = hs.map((hh, i) => { const g0 = THREE.MathUtils.clamp((hh - hsPrev[i]) / Math.max(dt, 1e-3), -25, 25), p0 = d.gvF ? d.gvF[i] : g0; return p0 + (g0 - p0) * Math.min(1, dt / 0.6); });
     // the body's own low points — nose, front diff / skid, rockers, tail, hitch — which hit the dirt when the tires can't save it
-    const FBk = FRONT_BUMPERS[b.frontBumper] || FRONT_BUMPERS.stock, RBk = REAR_BUMPERS[b.rearBumper] || REAR_BUMPERS.stock;
+    const Un = underOf();
     const liftAt = (x) => { const t = THREE.MathUtils.clamp((x - P.xR) / Math.max(0.5, P.xF - P.xR), 0, 1); return (axleDY(true) * t + axleDY(false) * (1 - t)) || 0; };
-    // (nose & tail: the build's own low points where it has aftermarket parts out there — measureHit — else the factory bumpers)
-    const HSn = hitShape && !FBk.factory && hitShape.noseY !== null ? hitShape.noseY + 0.01 : null, HSt = hitShape && hitShape.tailY !== null ? hitShape.tailY + 0.01 : null;
-    const yNose = HSn ?? P.bumperY - 0.04 + (FBk.dy || 0) * INCH * 0.6, yTail0 = P.rearBumperY - 0.03 + (RBk.dy || 0) * INCH * 0.6, yTail = HSt !== null && (!['stock', 'oemBlack'].includes(b.rearBumper || 'stock') || HSt < yTail0) ? HSt : yTail0;
-    const xNose = Math.max(P.front - 0.14, (hitShape ? hitShape.front : P.front) - 0.08), xTail = Math.min(P.rear + 0.12, (hitShape ? hitShape.rear : P.rear) + 0.06);
-    const bodyC = [[xNose, yNose, 0.55], [xNose, yNose, -0.55], [P.xF - 0.05, P.wheelY0 - 0.15, 0], [(P.xF + P.xR) / 2, P.rockerY - 0.06, P.halfW - 0.2], [(P.xF + P.xR) / 2, P.rockerY - 0.06, -(P.halfW - 0.2)],
-      [xTail, yTail, 0.55], [xTail, yTail, -0.55], [P.rear + 0.28, P.rearBumperY + 0.02, 0]].map(([x, y, z]) => {
-        const gAt = (xx) => { const X = d.x + xx * cy + z * sy, Z = d.z - xx * sy + z * cy; if (A.mud) return A.dig.base(X, Z) - Math.min(0.27, 0.92 * A.mud(X, Z)); /* (mud: it sinks in about a foot before it floats on it) */ return H(X, Z) - (A.snow ? 0.5 * Math.min(0.9, Math.max(0, A.snow(X, Z) - A.dig.under(X, Z))) : 0); }; let g0 = gAt(x); // (snow: the belly ploughs down into it before it carries anything)
-        // (crawling: the leading bumper slides up a ledge's face like a skid instead of digging into it — a ~50° ramp)
-        if (crawlNow && Math.sign(x) === cDir) [0.15, 0.3, 0.45].forEach((dx) => { g0 = Math.max(g0, gAt(x + cDir * dx) - dx * 0.85); });
-        return { x, y: y + liftAt(x), z, g: g0 }; });
+    const gAt = (xx, z) => { const X = d.x + xx * cy + z * sy, Z = d.z - xx * sy + z * cy; if (A.mud) return A.dig.base(X, Z) - Math.min(0.27, 0.92 * A.mud(X, Z)); /* (mud: it sinks in about a foot before it floats on it) */ return H(X, Z) - (A.snow ? 0.5 * Math.min(0.9, Math.max(0, A.snow(X, Z) - A.dig.under(X, Z))) : 0); }; // (snow: the belly ploughs down into it before it carries anything)
+    const bodyC = Un.pts.map((p) => { let g0 = gAt(p.x, p.z);
+      // (crawling: the leading end slides up a ledge's face like a skid instead of digging into it — a ~50° ramp)
+      if (crawlNow && p.k === 'end' && Math.sign(p.x) === cDir) [0.15, 0.3, 0.45].forEach((dx) => { g0 = Math.max(g0, gAt(p.x + cDir * dx, p.z) - dx * 0.85); });
+      return { x: p.x, y: p.y + liftAt(p.x), z: p.z, g: g0 }; });
+    // (the differentials on their axles: i, j its two wheels, t how far across it hangs)
+    const axC = Un.ax.map((a) => { const i = P.spots.findIndex((sp, k) => fr[k] === a.f && sp.s > 0), j = P.spots.findIndex((sp, k) => fr[k] === a.f && sp.s < 0), zi = corner[i].z, zj = corner[j].z, e = A.rock ? 0.09 : 0; let g0 = gAt(a.x, a.z); if (e) g0 = Math.max(g0, gAt(a.x + e, a.z), gAt(a.x - e, a.z)); return { i, j, t: (a.z - zj) / (zi - zj), x: a.x, z: a.z, w: a.w, h: rig.wy + portalIn(b) * INCH - a.r, g: g0, n: 0 }; });
+    const axY = (a, tp, tr, W) => d.y + tp * a.x - tr * a.z + a.h + a.w * (W[a.i].u * a.t + W[a.j].u * (1 - a.t));
     // (just put here — a start, a reset, another vehicle: it's set down the way the ground lies, each wheel as high as what's under it. Put
     // down level, one wheel was inside a boulder and the truck was fired into the air)
     if (setDown && !d.tb && d.y < targetY + 0.6) { d.pitch = THREE.MathUtils.clamp(pitchG, -0.6, 0.6); d.roll = THREE.MathUtils.clamp(rollG, -0.5, 0.5); d.pitchV = d.rollV = 0; d.y = targetY; const tp = Math.tan(d.pitch), tr = Math.tan(d.roll); let up = 0;
@@ -26974,8 +27029,8 @@ HUT.truck(d, hitShape || P, m); // (…and buildings)
       corner.forEach((C, i) => { d.ws[i].u = THREE.MathUtils.clamp(hs[i] - (d.y + tp * C.x - tr * C.z), -C.dr * 0.95, C.bp * 0.7); }); }
     // (rock, at a walk: a bumper or a rocker that meets a boulder is lifted as it slides up it, not shot off the top of it; the part
     // it hasn't slid up yet stands in the way)
-    if (A.rock && !d.tb && Math.hypot(d.u, d.vz) < 6.5) { const B = d.bg && d.bg.length === bodyC.length ? d.bg : null, tp0 = Math.tan(d.pitch), tr0 = Math.tan(d.roll); let lag = 0;
-      d.bg = bodyC.map((p, i) => { const py = d.y + p.y + tp0 * p.x - tr0 * p.z, g1 = B ? Math.min(p.g, Math.max(B[i], py) + (0.35 + 0.25 * Math.abs(d.u)) * dt) : p.g; if (p.g - g1 > 0.02 && p.x * cDir > -0.3) lag += Math.min(0.3, p.g - g1); p.g = g1; return g1; });
+    if (A.rock && !d.tb && Math.hypot(d.u, d.vz) < 6.5) { const B = d.bg && d.bg.length === bodyC.length + axC.length ? d.bg : null, tp0 = Math.tan(d.pitch), tr0 = Math.tan(d.roll); let lag = 0;
+      d.bg = [...bodyC, ...axC].map((p, i) => { const py = p.h !== undefined ? axY(p, tp0, tr0, d.ws) : d.y + p.y + tp0 * p.x - tr0 * p.z, g1 = B ? Math.min(p.g, Math.max(B[i], py) + (0.35 + 0.25 * Math.abs(d.u)) * dt) : p.g; if (p.g - g1 > 0.02 && p.x * cDir > -0.3) lag += Math.min(0.3, p.g - g1); p.g = g1; return g1; });
 
       if (lag > 0) d.u -= Math.sign(d.u) * Math.min(Math.abs(d.u), Math.min(lag * 30, 13) * dt); } else d.bg = null;
     const pairOf = (isF) => [P.spots.findIndex((sp, i) => fr[i] === isF && sp.s > 0), P.spots.findIndex((sp, i) => fr[i] === isF && sp.s < 0)];
@@ -26990,7 +27045,7 @@ HUT.truck(d, hitShape || P, m); // (…and buildings)
     // (deep water: the body floats a little — it fills up as it goes, so never as much as a boat)
     const wade = pond && !pond.ice ? THREE.MathUtils.clamp(pond.y - (d.y + P.rockerY), 0, 1.1) : 0, Ffl = wade ? Math.min(0.72 * ms * AG, 1000 * AG * wade * (P.front - P.rear) * 2 * P.halfW * 0.32) : 0;
     const bSoft = !!A.dig && !paved, tRv = bSoft ? 3.2 : 25; // (a tire coming onto a soft edge knocks it down: it isn't hit by it)
-    let landed = 0, tireAny = false, bodyAny = false, peakStop = 0, hit = null;
+    let landed = 0, tireAny = false, bodyAny = false, axAny = false, peakStop = 0, hit = null;
     const wasAir = d.air;
     // (already past the point of no return — over ~65° — it's a tumbling body before the suspension's small-angle sums see it:
     // a corner height from tan(roll) near 90° flung the truck metres into the air)
@@ -27022,13 +27077,17 @@ HUT.truck(d, hitShape || P, m); // (…and buildings)
         w.Fs = Fs; });
       // sway bars: their own rate (a long-travel truck's soft springs don't make the bar any softer)
       pairs.forEach(([a, c], j) => { if (a < 0 || c < 0 || DMG.arm[a] === 1 || DMG.arm[c] === 1) return; const F = corner[a].kBar * corner[a].bar * (car ? (j ? 0.45 : 1.25) / rollK : (j ? SW.barR : SW.barF) / (isSuvV(veh) ? 1.12 : 1)) * (d.ws[a].u - d.ws[c].u); d.ws[a].Fs += F; d.ws[c].Fs -= F; });
+      // (a differential on the ground: it's the axle that's lifted, and the tires with it)
+      d.ws.forEach((w) => { w.Fd = 0; });
+      axC.forEach((a) => { const pen = a.g - axY(a, tp, tr, d.ws); if (pen <= 0) return; const A1 = d.ws[a.i], A2 = d.ws[a.j], vb = d.vy + d.pitchV * a.x - d.rollV * a.z, va = vb + a.w * (A1.du * a.t + A2.du * (1 - a.t)), F = bSoft ? Math.min(0.9 * ms * AG, 90000 * pen + 7000 * Math.max(0, -va)) : Math.min(5 * ms * AG, 620000 * pen + 14000 * Math.max(0, -va));
+        A1.Fd += F * a.w * a.t; A2.Fd += F * a.w * (1 - a.t); if (a.w < 1) { const q = F * (1 - a.w); Fy += q; Tp += q * a.x; Tr -= q * a.z; } a.n += F / nSub; axAny = true; if (!hit || -va > hit.v) hit = { p: { x: a.x, y: a.h, z: a.z }, v: -va }; });
       d.ws.forEach((w, i) => { const C = corner[i];
-        w.vw = d.vy + d.pitchV * C.x - d.rollV * C.z + w.du + ((w.Ft - w.Fs) / C.mw - AG) * h;
+        w.vw = d.vy + d.pitchV * C.x - d.rollV * C.z + w.du + ((w.Ft + w.Fd - w.Fs) / C.mw - AG) * h;
         Fy += w.Fs; Tp += w.Fs * C.x; Tr -= w.Fs * C.z; if (w.Ft > 0) tireAny = true; peakStop = Math.max(peakStop, (w.Fs - C.W) / C.W); });
       bodyC.forEach((p) => { // the body itself in the dirt: a stiff, scraping contact
         const py = d.y + p.y + tp * p.x - tr * p.z, pen = p.g - py; if (pen <= 0) return; const vp = d.vy + d.pitchV * p.x - d.rollV * p.z;
         const Fc = bSoft ? Math.min(1.5 * ms * AG, 95000 * pen + 11000 * Math.max(0, -vp)) : Math.min(8 * ms * AG, 350000 * pen + 30000 * Math.max(0, -vp)); /* (snow & sand give and are shoved aside; dirt, rock & road do not) */ Fy += Fc; Tp += Fc * p.x; Tr -= Fc * p.z; bodyAny = true;
-        const spd = Math.hypot(d.u, d.vz); if (spd > 0.01) { const dv = Math.min(spd, (((A.mud ? 0.06 : A.rock ? 0.32 : 0.75) * Fc) / m) * h); /* (lying in mud: see the hull in mudTires · skids & sliders on granite: they slide) */ d.u -= (d.u / spd) * dv; d.vz -= (d.vz / spd) * dv; }
+        const spd = Math.hypot(d.u, d.vz); if (spd > 0.01) { const dv = Math.min(spd, (((A.mud ? 0.06 : A.rock ? 0.32 : 0.55) * Fc) / m) * h); /* (lying in mud: see the hull in mudTires · skids & sliders on granite: they slide) */ d.u -= (d.u / spd) * dv; d.vz -= (d.vz / spd) * dv; }
         if (!hit || -vp > hit.v) hit = { p, v: -vp }; });
       if (TRL.on) { Fy -= TRL.fy; Tp -= TRL.fy * TRL.hx; } // (the tongue's weight on the ball)
       d.vy += (Fy / ms) * h; d.pitchV += (Tp / Ip) * h; d.rollV += (Tr / Ir) * h;
@@ -27037,7 +27096,8 @@ HUT.truck(d, hitShape || P, m); // (…and buildings)
     }
     if (!d.tb) d.ws.forEach((w, i) => { if (w.pk) { if (A.snow) w.pk *= 0.52; else if (A.mud) w.pk *= 1 - 0.55 * Math.min(1, A.mud(wpos[i][0], wpos[i][1]) * 2.5); DMG.pk = Math.max(DMG.pk || 0, w.pk); if (!w.pm) w.pT = 0.12; w.pm = Math.max(w.pm || 0, w.pk); w.pk = 0; }
       if (w.pm && (w.pT -= dt) <= 0) { dmgLand(i, w.pm, corner[i].lim); w.pm = 0; } }); // (snow gives · one landing counts once, at its hardest)
-    if (!d.tb) d.air = !tireAny && !bodyAny;
+    d.axN = axC.reduce((s, a) => s + a.n, 0);
+    if (!d.tb) d.air = !tireAny && !bodyAny && !axAny;
     beadStep(dt, d, A, wpos, fr, Rt, b, paved, d.ayPrev || 0); landStep(dt, d, A, wpos, corner, rail, car);
     if (d.air) d.airT += dt; else if (wasAir) { d.maxAir = Math.max(d.maxAir, d.airT); d.airT = 0; }
     if (!d.tb && !d.air) landed = Math.max(0, (peakStop - 1.4) * 2.2);
@@ -27208,9 +27268,9 @@ HUT.truck(d, hitShape || P, m); // (…and buildings)
     if (d.baseFov === undefined) d.baseFov = camera.fov;
     const vS = Math.hypot(d.u, d.vz), fovT = Math.min(Math.max(80, d.baseFov), d.baseFov + 2 + 30 * THREE.MathUtils.smoothstep(vS, 1, 46)); camera.fov += (fovT - camera.fov) * Math.min(1, dt * 2.5); camera.updateProjectionMatrix(); speedFx(dt, vS, false, A.loose ? A.loose(d.x, d.z) : false);
     }
-    const ty = TOY.cur; d.tick += dt; if (ty) gaugeTick(Math.hypot(ty.vx, ty.vz) * 2.237, ty.rpm, dt); else gaugeTick(Math.hypot(d.u, d.vz) * 2.237, d.rpm, dt); // (riding: the dials are the sled's / bike's)
+    const ty = TOY.cur; d.tick += dt; if (ty) gaugeTick(Math.hypot(ty.vx, ty.vz) * 2.237, ty.rpm, dt); else gaugeTick(Math.hypot(d.u, d.vz) * 2.237 * speedoK(b, veh), d.rpm, dt); // (riding: the dials are the sled's / bike's)
     if (d.tick > 0.1) { d.tick = 0; const nr = ctl.mode === 'walk' ? ctl.near : null;
-      handlers.current.onDrive && handlers.current.onDrive({ mph: Math.hypot(d.u, d.vz) * 2.237, rpm: d.rpm, redline: DL.redline, vmax: DL.vmax * 2.237, car: isCarV(veh), gear: d.inRev ? 'R' : String(d.gear + 1), manual: !!d.manual, air: d.air, airT: d.airT, maxAir: d.maxAir, throttle: d.throttle, drift: d.drift, spinning, diff, tc: tcModeOf(b), tcLit: !!d.tcLit, sway: TRL.on && !TRL.free && TRL.sway > 0, flipped: !!d.flipped, canReset: canReset(d), gm: GM.hud(), rng: RNG.hud(), rp: RMP.hud(), trl: TRL.on && TRL.SP ? (TRL.free ? (trlAtBall() ? 'near' : 'away') : 'on') : '', dmg: dmgReport(), resetHold: d.rHeld ? Math.min(1, (performance.now() - d.rHeld) / 800) : 0,
+      handlers.current.onDrive && handlers.current.onDrive({ mph: Math.hypot(d.u, d.vz) * 2.237, spK: ty ? 1 : speedoK(b, veh), rpm: d.rpm, redline: DL.redline, vmax: DL.vmax * 2.237, car: isCarV(veh), gear: d.inRev ? 'R' : String(d.gear + 1), manual: !!d.manual, air: d.air, airT: d.airT, maxAir: d.maxAir, throttle: d.throttle, drift: d.drift, spinning, diff, tc: tcModeOf(b), tcLit: !!d.tcLit, sway: TRL.on && !TRL.free && TRL.sway > 0, flipped: !!d.flipped, canReset: canReset(d), gm: GM.hud(), rng: RNG.hud(), rp: RMP.hud(), trl: TRL.on && TRL.SP ? (TRL.free ? (trlAtBall() ? 'near' : 'away') : 'on') : '', dmg: dmgReport(), resetHold: d.rHeld ? Math.min(1, (performance.now() - d.rHeld) / 800) : 0,
         psi: d.psi, rs: RW ? Math.round(d.rs * DEG * 10) / 10 : null, rsMx: RW ? Math.round(Math.round((rig.rsMax || 0) * DEG * 10) / 10) : 0, flats: DMG.flat.some((k) => k > 0), camMoved: !!camOrbit.user, clutch: d.clutch > 0.5, pad: pad.on, ctl: ctl.mode, ...(ty ? { mph: Math.hypot(ty.vx, ty.vz) * 2.237, rpm: ty.rpm, redline: TOYK[ty.kind].red, vmax: 90, car: true, air: ty.air > 0.15, airT: ty.air, throttle: 0, drift: 0, spinning: false, flipped: false, manual: !!(TOY.cur && TOY.cur.man), gear: toyHud().gear, clutch: clutchIn() > 0.5, eng: { rpm: d.rpm, throttle: 0 } } : {}), toy: ctl.mode === 'walk' || ctl.mode === 'toy' ? toyHud() : null, ghost: ctl.mode === 'walk' && Math.hypot(d.u, d.vz) > 0.5, fp: ctl.fp, inCar: d.cam === 3, run: !!keys.shift, near: nr ? (nr.mine ? 'mine' : nr.seat < 0 ? 'full' : 'ride') : null, nearName: nr && !nr.mine ? nr.name || 'player' : '', host: ctl.mode === 'ride' ? ((remotes.get(ctl.host) || {}).name || 'player') : '', hint: performance.now() < ctl.hintT ? ctl.hint : '', fight: fightHud() }); }
     if (landed > 3) { handlers.current.onLand && handlers.current.onLand(landed); padRumble(landed / 12, 120 + landed * 15); }
   }
@@ -27449,7 +27509,7 @@ const add = (x, y, z, R, dx, dy, dz, co, ci, r, g, b, I, ux = 0, uy = 1, uz = 0,
       for (let i = 0; i < bl.nMips; i++) { const m = bl.separableBlurMaterials[i], H = bl.renderTargetsHorizontal[i], V = bl.renderTargetsVertical[i]; m.uniforms.colorTexture.value = src.texture; m.uniforms.direction.value = THREE.UnrealBloomPass.BlurDirectionX; pass(m, H); m.uniforms.colorTexture.value = H.texture; m.uniforms.direction.value = THREE.UnrealBloomPass.BlurDirectionY; pass(m, V); src = V; }
       const C = bl.compositeMaterial.uniforms; C.bloomStrength.value = bl.strength; C.bloomRadius.value = bl.radius; C.bloomTintColors.value = bl.bloomTintColors; pass(bl.compositeMaterial, bl.renderTargetsHorizontal[0]); return bl.renderTargetsHorizontal[0].texture; };
     const v2 = new T.Vector2();
-    function draw(cam, t, plain) { if (!BT.ok) { renderer.setRenderTarget(null); renderer.render(scene, cam); return; }
+    function draw(cam, t, plain) { if (CLR.on || CLR.g) clrStep(); if (!BT.ok) { renderer.setRenderTarget(null); renderer.render(scene, cam); return; }
       const cine = post.on && !plain, db = renderer.getDrawingBufferSize(v2), W = db.x, H = db.y, k = plain ? 1 : UP.k * (cine && DPR > 1.5 ? 1.5 / DPR : 1), up = k < 0.99, w = up ? Math.max(2, Math.floor(W * k)) : W, h = up ? Math.max(2, Math.floor(H * k)) : H;
       const S = target('scene', w, h, { scene: true, samples: gfx.tier === 'performance' && !plain ? 2 : 4 }); const wt = !plain && WAT.before(cam, w, h); renderer.properties.get(S).__ignoreDepthValues = !(cine || wt);
       renderer.setRenderTarget(S); renderer.render(scene, cam); if (wt) WAT.after(cam, S, w, h); if (!plain) WAT.done();
@@ -27914,9 +27974,9 @@ rsTo: (deg) => { const m = rig.rsMax || 0.2; drive.rsCtr = false; drive.rsSet = 
       camera.far = envFar * prefs.view; camera.updateProjectionMatrix(); if (TOD.base) applyTimeOfDay(TOD.hour);
       if (was.res !== prefs.res) setQuality(gfx.tier, gfx.auto);
       if (was.fov !== prefs.fov) { resize(); if (drive.baseFov !== undefined) drive.baseFov = camera.fov; }
-      sun.castShadow = !!prefs.shadows; outdoor.setGrass(prefs.grass); if (prefs.damage === false) repair(); if (TLM.on !== !!prefs.tlm) { TLM.on = !!prefs.tlm; TLM.u.forEach((a) => a.fill(0)); }
+      sun.castShadow = !!prefs.shadows; outdoor.setGrass(prefs.grass); if (prefs.damage === false) repair(); if (TLM.on !== !!prefs.tlm) { TLM.on = !!prefs.tlm; TLM.u.forEach((a) => a.fill(0)); } CLR.on = !!prefs.clr;
     },
-    tlm: () => TLM,
+    tlm: () => TLM, clearLive: () => CLR.live,
     repair,
     fps: () => Math.round(fpsNow),
     charHeights: () => ({ person: meC ? meC.height : 1.778, roof: base.P ? base.P.roofTop + (model ? (axleDY(true) + axleDY(false)) / 2 : 0) : null }),
@@ -28097,7 +28157,7 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sto
 // the starting graphics tier: phones / small screens and low-memory devices → performance; Macs (a Retina screen is 4× the
 // pixels to fill, often on an integrated GPU) and 4-core machines → balanced; everything else → cinematic
 const GFX_TIERS = [['cinematic', 'Cinematic'], ['balanced', 'Balanced'], ['performance', 'Performance']];
-const SETTINGS_DEFAULT = { fpv: 100, shake: 0.5, view: 1, res: 1, shadows: true, grass: true, speedFx: true, fov: 0, invertY: false, look: 1, rumble: true, gore: 'full', damage: true, up: 'auto', fpsShow: false, map: true, mapSize: 'm', gauges: 'on', aid: 'on', tlm: false, vol: true, gi: true, grade: true, coat: true, thud: false, traffic: true, trafficDen: 1 };
+const SETTINGS_DEFAULT = { fpv: 100, shake: 0.5, view: 1, res: 1, shadows: true, grass: true, speedFx: true, fov: 0, invertY: false, look: 1, rumble: true, gore: 'full', damage: true, up: 'auto', fpsShow: false, map: true, mapSize: 'm', gauges: 'on', aid: 'on', tlm: false, clr: false, vol: true, gi: true, grade: true, coat: true, thud: false, traffic: true, trafficDen: 1 };
   // how busy the roads are (traffic: see TFC)
   const TRAFFIC_DEN = [[0, 'Light'], [1, 'Normal'], [2, 'Busy'], [3, 'Heavy']];
 const GAME_DEFAULT = { goal: 10, area: 'med', veh: false, g1: 'sniper', g2: 'pistol', mins: 5, head: 15, cops: 0, guns: false, join: true, r: '', laps: 2, rev: false, guide: true, ramp: 1, diff: 1 }, GAME_GUNS = [['pistol', 'Pistol'], ['shotgun', 'Shotgun'], ['ar', 'AR'], ['ak', 'AK'], ['dmr', 'DMR'], ['sniper', 'Sniper']], GAME_NAME = { ffa: 'Free-for-all', cops: 'Cops and runners', race: 'Race', zom: 'Zombies' };
@@ -28794,7 +28854,7 @@ function TelemetryPanel({ vehicle, geom, applied, effective, onClose, total, del
           </div>
         </InfoRow>
         <InfoRow id="how" label="How these are worked out" {...row}>
-          <div className="text-[12.5px] text-white/75 leading-snug space-y-2"><p>0–60 comes from weight-to-power and gearing, checked against published tests. MPG scales the EPA figure for tire size, lift, weight and lights. Towing drops when the tires outgrow the gearing.</p>{vehicle.specNote && <p>{vehicle.specNote}</p>}</div>
+          <div className="text-[12.5px] text-white/75 leading-snug space-y-2"><p>0–60 comes from weight-to-power and gearing, checked against published tests. MPG scales the EPA figure for tire size, lift, weight and lights. Towing drops when the tires outgrow the gearing.{car || isRailV(vehicle) ? '' : ' Clearance is measured under this truck\'s own frame and differentials: a taller tire adds half of what it gains, a lift only raises the frame, portals raise both.'}</p>{vehicle.specNote && <p>{vehicle.specNote}</p>}</div>
         </InfoRow>
       </div>
       <div className="shrink-0 border-t border-white/15 px-4 py-2.5 flex items-baseline justify-between gap-2">
@@ -29468,7 +29528,7 @@ function DriveGauges({ hud }) {
   const vmax = Math.max(100, Math.ceil(((hud && hud.vmax) || 139) / 20) * 20), red = (hud && hud.redline) || 6200, rmax = Math.ceil((red + 500) / 1000) * 1000;
   return (
     <div className="flex items-center justify-center gap-1">
-      <GaugeDial id="gauge-mph" max={vmax} major={20} minor={10} big={hud ? Math.round(hud.mph) : 0} unit="mph" />
+      <GaugeDial id="gauge-mph" max={vmax} major={20} minor={10} big={hud ? Math.round(hud.mph * (hud.spK || 1)) : 0} unit={hud && Math.abs((hud.spK || 1) - 1) > 0.015 ? `mph · GPS ${Math.round(hud.mph)}` : 'mph'} />
       <div className="relative">
         <GaugeDial id="gauge-rpm" max={rmax} major={1000} minor={500} div={1000} red={red} big={hud ? hud.gear : '1'} unit={hud && hud.manual ? 'manual · rpm ×1000' : 'auto · rpm ×1000'} />
         {hud && hud.clutch && <span className="absolute left-1/2 -translate-x-1/2 top-[30%] rounded px-1 hud text-[11px] font-bold bg-white text-black">Clutch</span>}
@@ -29730,6 +29790,14 @@ const PlayGo = ({ children, onClick, dis }) => <div className="px-1 pt-0.5 pb-1"
 // Live telemetry (off unless it's switched on in Settings): the last six seconds of travel at each wheel, then, seen from above, how much of each tire's grip is
 // being used & which way (the ring is all it has), the weight on it, and the ground under it. It reads what the physics really did: nothing in here is made up
 const TLM_COL = ['#338ced', '#e76624', '#00a888', '#d28e05'], TLM_NAME = ['FL', 'FR', 'RL', 'RR'];
+function ClearanceHud({ st }) { // (the clearance view's numbers: see CLR in the stage)
+  const [L, setL] = useState(null); useEffect(() => { const i = setInterval(() => { const q = st.current && st.current.clearLive ? st.current.clearLive() : null; setL(q ? { ...q } : null); }, 120); return () => clearInterval(i); }, []);
+  if (!L) return null; const row = [['Front diff', L.diffF, 'diffF'], ['Rear diff', L.diffR, 'diffR'], ['Frame', L.frame, 'frame']].filter((r) => r[1] !== null), low = Math.min(...row.map((r) => r[1]));
+  return (<div data-clearance="1" className="absolute z-[40] left-1/2 -translate-x-1/2 top-[64px] glass-panel border border-black/70 rounded-xl px-4 py-2 pointer-events-none flex gap-5 hud" style={{ backgroundColor: 'rgba(14,17,22,.42)' }}>
+    {row.map(([n, v, k]) => <div key={k} className="text-center"><div className="text-[11.5px] text-white/75">{n}</div><div className={`num text-[17px] font-bold leading-tight ${v < 0.2 ? 'text-red-400' : v === low ? 'text-amber-300' : 'text-white'}`}>{v < 0.2 ? 'touching' : `${v.toFixed(1)}"`}</div></div>)}
+    <div className="text-center"><div className="text-[11.5px] text-white/75">Tire</div><div className="num text-[17px] font-bold leading-tight text-white">{(L.R * 2).toFixed(1)}"</div></div>
+  </div>);
+}
 function TelemetryHud({ st }) {
   const cv = useRef(null);
   useEffect(() => { const c = cv.current; if (!c) return undefined; const g = c.getContext('2d'), W = 292, H = 336, r = Math.min(2, window.devicePixelRatio || 1), INK = '#f4f4f4', DIM = '#d6d6d6', F = 'Archivo, system-ui, sans-serif'; let raf = 0, last = 0, seen = -1; c.width = W * r; c.height = H * r;
@@ -32139,7 +32207,8 @@ const delta = buildPrice(effective, vehicle, damage) - total;
       isRail ? slide('Final drive', `${D.final.toFixed(2)}:1`, +(D0.final * 0.7).toFixed(2), +(D0.final * 1.5).toFixed(2), 0.05, D.final, (v) => setTn({ final: v }), 'The ring & pinion in the transaxle: every gear at once.')
         : { kind: 'custom', render: () => (<button onClick={() => { UISound.select(); openCategory('wheels'); }} className="w-full rounded py-1.5 hud text-[12.5px] font-bold border border-white/15 text-white/80 hover:bg-white/10">Axle gears {S.fin.toFixed(2)} · change them under Wheels</button>) },
       { kind: 'item', icon: 'Gauge', label: 'Remove the speed limiter', price: 0, installed: tn.lim === 'off', action: () => setTn({ lim: tn.lim === 'off' ? undefined : 'off' }), desc: `The factory limiter stops it at ${Math.round(D0.vmax * 2.237)} mph. Whether it gets past that is up to the power and the gears.` },
-      ...(carT ? carT.rest : []),
+        { kind: 'item', icon: 'Gauge', label: 'Recalibrate the speedometer', price: 0, installed: tn.spd === 'cal', action: () => setTn({ spd: tn.spd === 'cal' ? undefined : 'cal' }), desc: `It counts turns of the driveshaft, so tires and portals throw it off. At a true 60 it shows ${(60 * speedoK({ ...applied, tn: null }, vehicle)).toFixed(1)}. This sets it to the tires you have on.` },
+        ...(carT ? carT.rest : []),
       ...handlingItems(slide),
       ...(applied.tn ? [{ kind: 'custom', render: () => (<button onClick={() => { UISound.select(); applyPatch({ tn: null }); }} className="w-full rounded py-1.5 hud text-[12.5px] font-bold border border-white/15 text-white/80 hover:bg-white/10">Put the whole tune back to factory</button>) }] : []),
     ] };
@@ -33192,7 +33261,8 @@ if (RD) items = [
                       {tog('Crash damage', settings.damage !== false, (v) => setS({ damage: v }), 'Hit something and it crumples, breaks and hangs off; land too hard on stock suspension and it blows a shock or a tire. P (or holding R) repairs it.')}
                       {row('Driving help', null, seg([['on', 'Full'], ['some', 'Some'], ['off', 'Off']], settings.aid || 'on', (v) => setS({ aid: v })))}
                       <Tip className="text-[12px] text-white/50 -mt-1 mb-1.5">Full settles slides for you and eases off the gas when the tires spin on loose ground. Off leaves it all to you.</Tip>
-                      {tog('Live telemetry', settings.tlm, (v) => setS({ tlm: v }), 'While you drive: the travel, load and grip of all four tires. Not on phones.')}
+                      {tog('Ground clearance view', settings.clr, (v) => setS({ clr: v }), 'Draws what can touch the ground: the tires, the frame (green) and the differentials (orange), red when they do, with the clearance under each. Works in the garage and while you drive. Blue is the outline trees and walls meet.')}
+        {tog('Live telemetry', settings.tlm, (v) => setS({ tlm: v }), 'While you drive: the travel, load and grip of all four tires. Not on phones.')}
                       {row('Gore', null, seg([['full', 'Full'], ['reduced', 'Reduced'], ['off', 'Off']], settings.gore || 'full', (v) => setS({ gore: v })))}
                       <Tip className="text-[12px] text-white/50 -mt-1 mb-1.5">Full: real wounds, and parts can come off. Reduced: small wounds and less blood, nothing comes off. Off: no blood at all.</Tip>
                       {tog('Thud on hard hits', settings.thud, (v) => setS({ thud: v }), 'A low thud on a really hard landing or crash (never on bumps & whoops).')}
@@ -33376,7 +33446,8 @@ if (RD) items = [
               )}
             </div>
           )}
-          {driving && settings.tlm && driveHud && driveHud.ctl === 'drive' && !driveHud.toy && !replayHud && !mapBig && !isTouch && <TelemetryHud st={stageRef} />}
+          {settings.clr && !replayHud && !mapBig && <ClearanceHud st={stageRef} />}
+      {driving && settings.tlm && driveHud && driveHud.ctl === 'drive' && !driveHud.toy && !replayHud && !mapBig && !isTouch && <TelemetryHud st={stageRef} />}
 {driving && driveHud && !replayHud && !(driveHud.fight && driveHud.fight.scp) && (mapBig || settings.map !== false) && <DriveMap size={settings.mapSize || 'm'} st={stageRef} foot={driveHud.ctl !== 'drive'} big={mapBig} setBig={setMapBig} touch={isTouch} pad={padOn} online={!!on.session} snowy={!!stageRef.current && stageRef.current.layId() === 'snowlot'} name={((ENVIRONMENTS.find((e) => e.id === envId) || {}).label || 'Map')} />}
 {driveHud && driveHud.rng && !replayHud && <RangePanel r={driveHud.rng} touch={isTouch} cmd={(k, v) => stageRef.current && stageRef.current.range(k, v)} />}
 {gmHud && !replayHud && !(driveHud.fight && driveHud.fight.scp) && <GameHud g={gmHud} boss={!!sesGame && Online.isHost()} solo={!sesGame} again={() => startGame(curGame ? curGame.m : 'race')} stop={stopGame} touch={isTouch} />}

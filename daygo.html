@@ -1770,10 +1770,26 @@ const WHEEL_OFFSETS = [
 const SPACERS = [0, 1, 1.25, 1.5, 2, 2.5, 3];
 const offsetMM = (id) => (WHEEL_OFFSETS.find((o) => o.id === id) || WHEEL_OFFSETS[0]).mm;
 // (a car keeps its own factory wheels through another tire line, size or colour — they're resized / recoloured on the hubs)
-const ownWheels = (b) => b.wheelStyle === 'model' && b.tire === 'stock' && (b.car ? !b.carRim && !b.tireWF && !b.tireWR && !b.tireAF && !b.tireAR && !b.ownRim && (!b.caliperColor || b.caliperColor === 'factory') : (b.tireBrand || 'oem') === 'oem');
+const ownWheels = (b) => b.wheelStyle === 'model' && b.tire === 'stock' && !b.rimD && !b.rimWF && !b.rimWR && (!b.car || ((b.offsetF || 'c45') === 'c45' && (b.offsetR || 'c45') === 'c45')) && (b.car ? !b.carRim && !b.tireWF && !b.tireWR && !b.tireAF && !b.tireAR && !b.ownRim && (!b.caliperColor || b.caliperColor === 'factory') : (b.tireBrand || 'oem') === 'oem');
 // Outward shift of the tire centre vs. the factory wheel (in), per axle: offset (not on the model's own wheels) + spacers + long-travel width.
-const wheelShiftIn = (b, axle = 'F') => (ownWheels(b) ? 0 : ((b.car ? CAR_OE_OFFSET_MM : OE_OFFSET_MM) - offsetMM((axle === 'F' ? b.offsetF : b.offsetR) || (b.car ? 'c45' : 'oe'))) / 25.4)
-  + ((axle === 'F' ? b.spacerF : b.spacerR) || 0) + (axle === 'F' ? (noArms(b) ? (FRONT_SUSP[b.frontSusp] || {}).track || 0 : (LCA_KITS[b.lca] || LCA_KITS.stock).track || 0) : 0) + (portalOf(b) ? portalOf(b).track : axle === 'R' && rearSteerOf(b) ? RS_WIDE : 0);
+// The face that bolts to the hub never moves with the offset: it's the barrel and the tire that shift around it. So two parts —
+// wheelOutIn: how far the tire's middle sits from the hub (offset + spacer) · hubShiftIn: how far the hub itself is moved out (long-travel
+// arms, portal boxes, a steering rear axle).
+const etOf = (b, axle = 'F') => (ownWheels(b) ? (b.car ? CAR_OE_OFFSET_MM : OE_OFFSET_MM) : offsetMM((axle === 'F' ? b.offsetF : b.offsetR) || (b.car ? 'c45' : 'oe'))); // mm, + toward the street
+const wheelOutIn = (b, axle = 'F') => ((b.car ? CAR_OE_OFFSET_MM : OE_OFFSET_MM) - etOf(b, axle)) / 25.4 + ((axle === 'F' ? b.spacerF : b.spacerR) || 0);
+const hubShiftIn = (b, axle = 'F') => (axle === 'F' ? (noArms(b) ? (FRONT_SUSP[b.frontSusp] || {}).track || 0 : (LCA_KITS[b.lca] || LCA_KITS.stock).track || 0) : 0) + (portalOf(b) ? portalOf(b).track : axle === 'R' && rearSteerOf(b) ? RS_WIDE : 0);
+const wheelShiftIn = (b, axle = 'F') => wheelOutIn(b, axle) + hubShiftIn(b, axle);
+// Wheel width (in, bead seat to bead seat), its own setting per axle: what the tire is normally mounted on unless you pick one that still fits it.
+const RIM_WIDTHS = Array.from({ length: 25 }, (_, i) => 5 + i * 0.5), RIM_DIAS = [15, 16, 17, 18, 20, 22, 24, 26];
+const rimWidthsFor = (t) => RIM_WIDTHS.filter((w) => w >= t.width * 0.62 && w <= t.width * 0.99);
+const rimWidthOE = (b, t) => Math.round(t.width * (b.car ? 0.9 : 0.72) * 2) / 2;
+const rimWidthOf = (b, t, axle = 'F') => { const w = (axle === 'F' ? b.rimWF : b.rimWR) || rimWidthOE(b, t), L = rimWidthsFor(t); return L.length ? THREE.MathUtils.clamp(w, L[0], L[L.length - 1]) : w; };
+const backspaceIn = (b, t, axle = 'F') => (rimWidthOf(b, t, axle) + 1) / 2 + etOf(b, axle) / 25.4; // from the wheel's inner edge to the face that bolts to the hub (the flanges add about an inch to the width)
+// From the middle of the factory wheel inward to the first thing a tire meets (the upper arm or the frame; with portals the knuckle stands farther out, so there's more).
+const innerLimit = (b, v, axle = 'F') => { const w0 = b.car ? carTires({ car: true, tire: 'stock' }, v)[axle].width : v.stockWidth, s = w0 / 2 + (b.car ? 0.8 : 1.1); return (portalOf(b) ? Math.max(6.6, s) : s) + (axle === 'F' && (b.uca || 'stock') !== 'stock' ? 0.3 : 0); };
+// What the wheel does to the steering: a short sidewall & a wide wheel hold the tread under the rim (it answers sooner), a tall one on a narrow wheel leans over first.
+const sidewallGive = (b, v, t, axle = 'F') => { const s = b.car ? carTires({ car: true, tire: 'stock' }, v)[axle] : { dia: v.stockDia, rim: v.stockRim };
+  return THREE.MathUtils.clamp(Math.pow((t.dia - t.rim) / Math.max(4, s.dia - s.rim), 0.3) * Math.pow(rimWidthOE(b, t) / rimWidthOf(b, t, axle), 0.5), 0.8, 1.25); };
 // Real tire lines — tread pattern / sidewall lettering are modeled after each design.
 const TIRE_BRANDS = {
   oem:       { label: 'Factory highway tread', price: 0, tread: 'ht', desc: 'OE-style highway terrain tread (Bridgestone Dueler H/T type).' },
@@ -2798,7 +2814,7 @@ const ENGINE_ACCENTS = {
 };
 const DEFAULT_BUILD = {
   color: '#a3141b', finish: 'metallic', wrap: 'none', tint: 50, tintWs: 0, // Sunfire Red Pearl (3K4)
-  tire: 'stock', tireBrand: 'oem', wheelStyle: 'model', rimFinish: 'matte', offsetF: 'oe', offsetR: 'oe', spacerF: 0, spacerR: 0, exhaustColor: 'stock', intTrim: 'cloth', intColor: 'stock', brake3: 'oem', brake3On: true, audio: 'factory', subs: 'none', dashTrim: 'match', sunroof: 'none', sunroofOpen: false, headliner: 'oem', plate: 'texas', plateText: 'DGC 4124', plateFront: false, starlight: 'none', head: 'off', fogsOn: false, badges: {}, decal: null, frontSusp: 'ifs',
+  tire: 'stock', tireBrand: 'oem', wheelStyle: 'model', rimFinish: 'matte', offsetF: 'oe', offsetR: 'oe', spacerF: 0, spacerR: 0, rimD: 0, rimWF: 0, rimWR: 0, exhaustColor: 'stock', intTrim: 'cloth', intColor: 'stock', brake3: 'oem', brake3On: true, audio: 'factory', subs: 'none', dashTrim: 'match', sunroof: 'none', sunroofOpen: false, headliner: 'oem', plate: 'texas', plateText: 'DGC 4124', plateFront: false, starlight: 'none', head: 'off', fogsOn: false, badges: {}, decal: null, frontSusp: 'ifs',
   lift: 0, liftR: null, shock: 'stock', uca: 'stock', lca: 'stock', rearSpring: 'stock', bypassF: 'none', bypassR: 'none', rearLink: 'leaf', portal: 'none', portalClear: false, rearSteer: 'none', rsOff: false, rsMode: 'std', exhaust: 'stock', steps: 'stock',
   windows: { fl: 0, fr: 0, rl: 0, rr: 0, rear: 0 }, cuts: [], grille: 'stock', fiberF: 'none', fiberR: 'none', antenna: 'stock', roofAntenna: 'none', diff: 'open', damping: 0.5,
   bedCover: 'model', topper: 'none', bedRack: 'none', bedTent: 'none', roofRack: 'none', roofTent: 'none', tentOpen: false, rackGear: 'none', rackGearSide: 'driver', awnOpen: false, awnColor: 'tan', camp: false,
@@ -2814,7 +2830,7 @@ const DEFAULT_BUILD = {
   utvColor: 'red', utvKit: 'slash', utvEng: 'stock', utvBoost: 'none', utvSize: 's30', utvTire: 'at', utvRim: 'bead', utvRimC: 'black', utvSusp: 'stock', utvSeats: 'two', utvRoof: 'black', utvBar: false, utvCage: 'black',
 };
 // a car's starting build: factory everything, the car's own keys (cars and trucks keep separate builds — see loadVehicle)
-const CAR_DEFAULT_BUILD = { ...DEFAULT_BUILD, car: true, color: '#1f3f8f', finish: 'metallic', plate: 'texas', plateFront: false, plateRear: true, plateFrontMount: 'center', tire: 'stock', tireBrand: 'oem', wheelStyle: 'model', rimFinish: 'silver', offsetF: 'c45', offsetR: 'c45', spacerF: 0, spacerR: 0,
+const CAR_DEFAULT_BUILD = { ...DEFAULT_BUILD, car: true, color: '#1f3f8f', finish: 'metallic', plate: 'texas', plateFront: false, plateRear: true, plateFrontMount: 'center', tire: 'stock', tireBrand: 'oem', wheelStyle: 'model', rimFinish: 'silver', offsetF: 'c45', offsetR: 'c45', spacerF: 0, spacerR: 0, rimD: 0, rimWF: 0, rimWR: 0,
   diff: 'lsd', carSusp: 'stock', lower: 0, camberF: 0, camberR: 0, sway: 'stock', xfer: '2h', exhaust: 'stock', intake: 'stock', supercharger: 'none', intTrim: 'leather', intColor: 'stock' };
 // the parts a car can't wear (truck lift, armor, bed & roof gear, off-road lights, cutting): neutral on a car build
 const CAR_NEUTRAL = { liftR: null, shock: 'stock', uca: 'stock', lca: 'stock', rearSpring: 'stock', bypassF: 'none', bypassR: 'none', rearLink: 'leaf', frontSusp: 'ifs', bumpStop: 'rubber', hydroBump: false, straps: false, xmember: 'none', portal: 'none', portalClear: false, rearSteer: 'none', rsOff: false, rsMode: 'std',
@@ -2863,10 +2879,17 @@ const lightGroupsOf = (b) => [
 ].filter((x) => x[2]).map(([id, l]) => [id, l]);
 const kitOf = (group, id) => LIGHT_KITS[group].find((k) => k.id === id) || LIGHT_KITS[group][0];
 
-function tireSpec(id, v) {
+// another wheel diameter under the same tire: as tall and as wide as before, the sidewall takes up the difference (a metric size: the nearest one made)
+const rimFitsTire = (dia, rim) => dia - rim >= 9.5;
+function tireOnRim(size, rim) {
+  const t = parseTire(size); if (!rim || rim === t.rim || !rimFitsTire(t.dia, rim)) return size;
+  const m = String(size).match(/(\d{3})\s*\/\s*(\d{2})/); if (m) return `${m[1]}/${Math.round(((((t.dia - rim) / 2) * 25.4) / +m[1]) * 20) * 5}R${rim}`;
+  return String(size).replace(/R\s*\d+(\.\d+)?\s*$/i, 'R' + rim);
+}
+function tireSpec(id, v, rim) {
   const opt = TIRE_OPTIONS.find((t) => t.id === id) || CAR_TIRES.find((t) => t.id === id) || TIRE_OPTIONS[0];
-  const size = opt.size || v.tire;
-  return { ...parseTire(size), size, aftermarket: !!opt.size };
+  const size0 = opt.size || v.tire, size = tireOnRim(size0, rim);
+  return { ...parseTire(size), size, aftermarket: !!opt.size || size !== size0 };
 }
 // A car's tires per axle. Factory: its staggered sizes (front / rear, as on the real cars); yours: the wheel diameter, then each
 // axle's width (mm) and aspect ratio. b.carRim / tireWF / tireWR / tireAF / tireAR: 0 or unset = factory. (An older build's
@@ -2896,7 +2919,7 @@ const PADDLES = {
   drag:  { label: '12 paddle · 2 1/4" sand-drag', n: 12, h: 0.09, k: 1.38, price: 880, desc: 'Giant cupped paddles for hill shots and sand drags. Rough everywhere else.' },
 };
 const padOf = (b) => PADDLES[b.padStyle] || PADDLES.std;
-const tireOf = (b, v, axle = 'F') => (b.car && isCarV(v) ? carTires(b, v)[axle] : isRailV(v) ? railTires(b)[axle === 'R' ? 'R' : 'F'] : { ...tireSpec(b.tire, v), pad: padOf(b).k }); // (a rail: its own fronts & rears)
+const tireOf = (b, v, axle = 'F') => (b.car && isCarV(v) ? carTires(b, v)[axle] : isRailV(v) ? railTires(b)[axle === 'R' ? 'R' : 'F'] : { ...tireSpec(b.tire, v, b.rimD), pad: padOf(b).k }); // (a rail: its own fronts & rears)
 const damageCost = (dmg) => dmg.reduce((s, d) => s + d.cost, 0);
 
 function computePrice(b, v, dmg = []) {
@@ -3021,7 +3044,8 @@ function computeTelemetry(b, v, g) {
 
   // Mass & center of gravity
   const stockAsm = assemblyLbs(v.stockDia, v.stockWidth, v.stockRim);
-  const newAsm = assemblyLbs(t.dia, t.width, t.rim) + (/beadlock|105|ryno/.test(b.wheelStyle) ? 8 : 0);
+  const rail = isRailV(v), rwF = rail ? 0 : rimWidthOf(b, t, 'F'), tRear = rail ? t : tireOf(b, v, 'R'), rwR = rail ? 0 : rimWidthOf(b, tRear, 'R');
+  const newAsm = assemblyLbs(t.dia, t.width, t.rim) + (/beadlock|105|ryno/.test(b.wheelStyle) ? 8 : 0) + (rail ? 0 : 0.95 * (rwF - rimWidthOE(b, t) + rwR - rimWidthOE(b, tRear))); // (a wider wheel: about 2 lb an inch)
   const m0 = v.curb, mu0 = 0.13 * m0, ms0 = m0 - mu0;
   const hs0 = (g.cg0 * m0 - mu0 * g.R0) / ms0;
   let M = ms0 + mu0 + 4 * (newAsm - stockAsm);
@@ -3083,11 +3107,15 @@ function computeTelemetry(b, v, g) {
   const trimGap = TRIMS[b.trimF || 'none'].gap, outwardPen = Math.max(0, shift - 1) * 0.6; // more poke swings the tire into the fender at lock
   const gap = 3.5 + 0.5 * L + pI - dR - widthPen - outwardPen + (b.flares ? 1.5 : 0) + (hasUca ? 0.3 : 0) + trimGap + (b.bmc ? 0.6 : 0) + (FIBERGLASS[b.fiberF] || FIBERGLASS.none).gap;
   const poke = (t.width - v.stockWidth) / 2 + shift + (L >= 6 ? 1.75 : 0);
+  // (and inward: from the face on the hub to the upper arm or the frame there's only so much room. A wide tire on a wheel that's tucked in uses it up)
+  const inRoom = (ax) => (rail ? 9 : innerLimit(b, v, ax) - ((ax === 'F' ? t : tRear).width / 2 - wheelOutIn(b, ax))), inF = inRoom('F'), inR = inRoom('R'), inW = Math.min(inF, inR);
   let fit;
   if (gap >= 2.5) fit = { label: 'Clean Fit', tone: 'emerald' };
   else if (gap >= 1) fit = { label: 'Minor Rub at Full Lock', tone: 'amber' };
   else if (gap >= 0) fit = { label: 'Trimming Required', tone: 'orange' };
   else fit = { label: 'Will Not Fit — Add Lift', tone: 'red' };
+  if (inW < -0.75 && gap >= 0) fit = { label: 'Rubs Inside — Lower Offset', tone: 'orange' };
+  else if (inW < 0 && gap >= 1) fit = { label: 'Minor Rub Inside', tone: 'amber' };
 
   const alerts = [];
   if (gap < 0) alerts.push({ lvl: 'crit', text: `Tire contacts the fender at rest — needs ~${Math.ceil(2.5 - gap)}" more lift or a smaller tire.` });
@@ -3098,7 +3126,9 @@ function computeTelemetry(b, v, g) {
     alerts.push({ lvl: 'warn', text: 'Minor rub at full lock — trim plastic liner / remove mud flaps.' });
     if (v.body === 'pickup' && dR >= 2) alerts.push({ lvl: 'warn', text: 'Possible cab-mount contact at full lock + compression — inspect before a BMC.' });
   }
-  if (t.width >= 12 && shift < 0.6 && b.lift < 6) alerts.push({ lvl: 'warn', text: 'Wide tire on a high-offset wheel: likely rubs the upper control arm / frame at full lock — use ~0 mm offset or spacers.' });
+  if (!rail) ['F', 'R'].forEach((ax) => { const r = ax === 'F' ? inF : inR; if (r >= 0) return;
+    const want = etOf(b, ax) + r * 25.4, o = WHEEL_OFFSETS.filter((x) => !!x.car === !!b.car && x.mm <= want).sort((p, q) => q.mm - p.mm)[0], what = ax === 'F' ? (b.car ? 'coilover' : noArms(b) ? 'frame and steering links' : 'upper arm') : b.car ? 'coilover' : 'frame and springs';
+    alerts.unshift({ lvl: r < -0.75 ? 'crit' : 'warn', text: `${ax === 'F' ? 'Front' : 'Rear'} tires reach ${(-r).toFixed(1)}" too far in and rub the ${what}. ${o ? `An offset of ${o.mm > 0 ? '+' : ''}${o.mm} mm or lower clears it` : 'Lower offset helps'}${b.car ? '.' : `, or ${SPACERS.find((s) => s >= -r) || 3}" spacers.`}` }); });
   if (Math.max(b.spacerF || 0, b.spacerR || 0) >= 1.5) alerts.push({ lvl: 'info', text: `${Math.max(b.spacerF || 0, b.spacerR || 0)}" spacers: use hub-centric spacers and re-torque after 50 mi. More scrub radius = heavier steering and wheel-bearing load.` });
   else if (shift > 1.2) alerts.push({ lvl: 'info', text: `Tire sits ~${shift.toFixed(1)}" further out — wider stance, more scrub radius & bearing load.` });
   if (ft) alerts.push({ lvl: 'info', text: 'Factory bumper cut off — the bumper-mounted fog lamps go with it; wire the new bumper lights.' });
@@ -3139,7 +3169,7 @@ function computeTelemetry(b, v, g) {
 
   return {
     tire: t, axleClr, frameClr, minClr, approach, departure, breakover, cg, ssf, tipAngle, track,
-    weight: M, speedoAt60, gearLoss, regear, gap, poke, fit, alerts, offroad, onroad,
+    weight: M, speedoAt60, gearLoss, regear, gap, poke, fit, alerts, offroad, onroad, inF, inR, rwF, rwR,
     t60, t60Stock, mpg, payload, towing, towSrc: g.towSrc, travelF: isRailV(v) ? (RAIL_SHOCKS[b.railShock] || RAIL_SHOCKS.bypass).travel[0] : wheelTravel(b).front, travelR: isRailV(v) ? (RAIL_SHOCKS[b.railShock] || RAIL_SHOCKS.bypass).travel[1] : wheelTravel(b).rear, power: isRailV(v) ? (RAIL_ENGINES[b.railEngine] || RAIL_ENGINES.ls3).hp : v.hp + engineBoost(b).hp, torque: isRailV(v) ? (RAIL_ENGINES[b.railEngine] || RAIL_ENGINES.ls3).tq : (v.tq || 0) + engineBoost(b).tq,
     height: v.hgt + dR + Lg + (roof.id !== 'none' ? 2.2 : 0),
   };
@@ -7953,12 +7983,11 @@ function buildWheel(M, spec) {
   const tb = TIRE_BRANDS[spec.tireBrand] || TIRE_BRANDS.oem, tp0 = TREADS[tb.tread === 'paddle' && spec.front ? 'rib' : tb.tread] || TREADS.ht, PD = PADDLES[spec.pad] || PADDLES.std, tp = tp0.paddle ? { ...tp0, paddles: PD.n, paddleH: PD.h } : tp0; // (paddles go on the rear: the fronts get ribbed sand tires)
   const dMax = tp.paddle ? Math.min(tp.paddleH, R * 0.22) : Math.max(...tp.rows.map((r) => r.d)), Rc = R - dMax; // carcass radius under the tread blocks (or the paddles)
   const sh = Rc - rimR;
-  const prof = [
-    [rimR + 0.005, -w * 0.40], [rimR + sh * 0.35, -w * 0.48], [rimR + sh * 0.75, -w * 0.50],
-    [Rc - 0.022, -w * 0.49], [Rc - 0.005, -w * 0.45], [Rc, -w * 0.4], [Rc, w * 0.4],
-    [Rc - 0.005, w * 0.45], [Rc - 0.022, w * 0.49], [rimR + sh * 0.75, w * 0.50],
-    [rimR + sh * 0.35, w * 0.48], [rimR + 0.005, w * 0.40],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
+  // the tire sits on a wheel as wide as you picked: its beads at the wheel's edges, its sidewalls out from there to the tire's own width
+  // (round on a narrow wheel, pulled straight on a wide one)
+  const rw2 = (spec.rimW || w * 0.8) / 2, bz0 = rw2 - 0.002, sideP = [[0, 0], [0.06, 0.22], [0.16, 0.56], [0.32, 0.88], [0.5, 1], [0.74, 0.98]].map(([q, k]) => [rimR + 0.005 + (sh - 0.005) * q, bz0 + (w / 2 - bz0) * k]), half = [...sideP, [Rc - 0.022, w * 0.487], [Rc - 0.005, w * 0.45], [Rc, w * 0.4]];
+  const sideAt = (r) => { let i = 0; while (i < half.length - 2 && half[i + 1][0] < r) i++; const [r0, z0] = half[i], [r1, z1] = half[i + 1]; return z0 + (z1 - z0) * THREE.MathUtils.clamp((r - r0) / Math.max(1e-4, r1 - r0), 0, 1); };
+  const prof = [...half.map(([r, z]) => [r, -z]), ...half.slice().reverse()].map(([r, y]) => new THREE.Vector2(r, y));
   const tg = new THREE.LatheGeometry(prof, 72); tg.rotateX(Math.PI / 2);
   g.add(mk(tg, M.rubber));
   // tread blocks: one instance per block per row per pitch, laid out like the real tread design
@@ -7995,62 +8024,68 @@ function buildWheel(M, spec) {
     for (let i = 0; i < N; i++) tp.rows.forEach((r) => [-0.22, 0.22].forEach((du) => { const a = ((i + r.ph + du * r.len * 0.5) / N) * Math.PI * 2; o.position.set(Math.cos(a) * (R + 0.003), Math.sin(a) * (R + 0.003), (r.u + du * 0.4 * r.w) * W); o.rotation.set(0, 0, a - Math.PI / 2); o.scale.set(1, 1, 1); o.updateMatrix(); studs.setMatrixAt(ks++, o.matrix); }));
     studs.count = ks; g.add(studs);
   }
-  if (tb.text) { const lt = mk(new THREE.RingGeometry(rimR + 0.015, Rc - 0.012, 96, 1), sidewallTextMat(tb, rimR + 0.015, Rc - 0.012)); lt.position.z = w * 0.5 + 0.004; g.add(lt); }
-  const barrel = new THREE.CylinderGeometry(rimR, rimR, w * 0.82, 48, 1, true); barrel.rotateX(Math.PI / 2);
-  g.add(mk(barrel, M.rimAccent));
-  const zf = w * 0.41;
-  // spoke face (extruded with real window cut-outs)
-  const fk = `${spec.style}|${rimR.toFixed(3)}`, car = !!(WHEEL_STYLES[spec.style] || {}).car;
+  if (tb.text) { // (the lettering lies on the sidewall, whatever its shape)
+    const r0 = rimR + 0.015, r1 = Rc - 0.012, lg = new THREE.RingGeometry(r0, r1, 96, 6), p = lg.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, sideAt(Math.hypot(p.getX(i), p.getY(i))) + 0.003); lg.computeVertexNormals(); g.add(mk(lg, sidewallTextMat(tb, r0, r1))); }
+  // ---- the wheel. Everything is laid out from one face: the one that bolts to the hub, zm. et: how far that is from the middle of the wheel
+  // (m, + toward the street). The hub never moves with the offset, so neither do the brakes: the barrel and the tire shift around them.
+  // From zm out: the center's thickness, then the spokes rise to where they meet the barrel, and what's left of the barrel in front of
+  // that is the lip. A low or negative offset leaves more of both: a deeper dish and more lip. A high one leaves none: a flat face.
+  const lat = (pts, mat, n = 64) => { const q = new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), n); q.rotateX(Math.PI / 2); const m = mk(q, mat); g.add(m); return m; }; // (points from the street side in: the surface faces the axle)
+  const car = !!(WHEEL_STYLES[spec.style] || {}).car, zf = rw2 + 0.01, rb = rimR * 0.965, TH = d.steel ? 0.026 : car ? 0.05 : 0.052, step = (d.lip || 0) * rimR * 0.35, lip0 = 0.011 + step, c0 = d.conc || 0, flat = d.steel || d.holes; // (pressed steel & plate centers don't dish: they sit deeper as one piece)
+  const zm = spec.et === undefined ? zf - lip0 - c0 - TH : spec.et, sp = spec.sp || 0, D = zf - zm - TH, more = D - c0 - lip0;
+  const conc = Math.round((flat ? 0 : more >= 0 ? c0 + Math.min(more * 0.6, Math.max(0, 0.078 - c0)) : Math.max(0, Math.min(c0, D - 0.004 - step * 0.6))) * 1000) / 1000, L = Math.max(0.003, D - conc);
+  const zr = zf - L, zh = Math.max(zr - conc, zm + 0.024); // zr: the front of the ring where the spokes meet the barrel · zh: the front of the center
+  // the barrel: the flange and the lip in the wheel's finish, the rest of it behind the spokes, out to the inner flange
+  const zb = flat ? zh - 0.01 : zr - 0.03, drop = Math.min(0.008, (zf - zb) * 0.3);
+  lat([[rimR + 0.015, zf - 0.014], [rimR + 0.017, zf - 0.004], [rimR + 0.012, zf], [rimR + 0.001, zf - 0.001], [rb + 0.003, zf - drop], [rb, zf - drop * 2], [rb, zb]], M.rim, 72);
+  lat([[rb, zb], [rb, -rw2 + 0.03], [rb + 0.007, -rw2 + 0.008], [rimR + 0.012, -rw2 - 0.006], [rimR + 0.017, -rw2 - 0.002], [rimR + 0.015, -rw2 + 0.01]], M.rimAccent, 56);
+  if (d.lip && L > 0.012) { const a = rimR * (1 - d.lip), b = rimR * (1 - d.lip * 0.5); lat([[rimR + 0.012, zf + 0.001], [rb - 0.001, zf - 0.005], [rb - 0.003, zf - L * 0.42], [b, zf - L * 0.5], [b - 0.004, zf - L * 0.9], [a, zf - L + 0.001]], M.chrome, 72); } // a polished step lip
+  // the face: spokes cut out of one plate, dished toward the hub by how deep this offset leaves them (flat where it bolts on)
+  const fk = `${spec.style}|${rimR.toFixed(3)}|${conc}`;
   let fg = wheelFaceCache.get(fk);
   if (!fg) {
     fg = new THREE.ExtrudeGeometry(wheelFaceShape(d, rimR, car), { depth: d.steel ? 0.012 : 0.034, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.004, bevelSegments: 2, curveSegments: 40 });
-    if (d.conc) { const p = fg.attributes.position, ro = rimR * 0.97; for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getY(i)); p.setZ(i, p.getZ(i) - d.conc * Math.pow(1 - Math.min(1, r / ro), 0.9)); } fg.computeVertexNormals(); } // concave face
+    if (conc) { const p = fg.attributes.position, ro = rimR * 0.97, ri = rimR * (car ? 0.23 : 0.36) + 0.007; for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getY(i)); p.setZ(i, p.getZ(i) - conc * Math.pow(1 - THREE.MathUtils.clamp((r - ri) / (ro - ri), 0, 1), 0.9)); } fg.computeVertexNormals(); }
     fg.userData.shared = true; wheelFaceCache.set(fk, fg);
   }
-  const face = mk(fg, M.rim); face.position.z = zf - (d.steel ? 0.07 : 0.05) - (d.lip || 0) * rimR * 0.35; g.add(face); // (a stepped-lip wheel's face sits back in the barrel)
-  if (d.lip) { const sl = mk(new THREE.RingGeometry(rimR * (1 - d.lip), rimR + 0.012, 72), M.chrome); sl.position.z = zf + 0.002; g.add(sl); // polished step lip
-    const wall = mk(new THREE.CylinderGeometry(rimR * (1 - d.lip), rimR * (1 - d.lip), d.lip * rimR * 0.35 + 0.02, 72, 1, true), M.chrome); wall.rotation.x = Math.PI / 2; wall.position.z = zf - d.lip * rimR * 0.175; g.add(wall); }
-  if (d.steel) { const dish = mk(new THREE.CylinderGeometry(rimR * 0.97, rimR * 0.7, 0.05, 48, 1, true), M.rim); dish.rotation.x = Math.PI / 2; dish.position.z = zf - 0.04; g.add(dish); }
-  const lip = mk(new THREE.TorusGeometry(rimR + 0.01, d.steel ? 0.007 : 0.012, 8, 56), M.rim); lip.position.z = zf; g.add(lip);
-  if (d.bead === 'true' || d.bead === 'sim') {
-    const beadM = spec.beadColor ? new THREE.MeshStandardMaterial({ color: spec.beadColor, metalness: 0.55, roughness: 0.3 }) : d.bead === 'true' ? M.rim : M.rimAccent; // (beadlock ring colour, when picked)
-    const ring = mk(new THREE.RingGeometry(rimR * (d.bead === 'true' ? 0.82 : 0.88), rimR + 0.024, 56), beadM); ring.position.z = zf + 0.004; g.add(ring);
-    const nb = d.bead === 'true' ? 24 : 16;
-    const boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.012, 6); boltGeo.rotateX(Math.PI / 2);
-    const bolts = new THREE.InstancedMesh(boltGeo, M.chrome, nb);
-    for (let i = 0; i < nb; i++) { const a = (i / nb) * Math.PI * 2; o.position.set(Math.cos(a) * (rimR * 0.92 + 0.008), Math.sin(a) * (rimR * 0.92 + 0.008), zf + 0.01); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); bolts.setMatrixAt(i, o.matrix); }
-    g.add(bolts);
+  const face = mk(fg, M.rim); face.position.z = d.steel ? zh - 0.017 : zh + conc - 0.039; g.add(face);
+  if (d.steel && zf - zh > 0.02) { const e = Math.min(0.05, zf - zh - 0.012); lat([[rb, zh + e], [rimR * 0.9, zh + e * 0.55], [rimR * 0.78, zh + 0.006], [rimR * 0.7, zh]], M.rim, 48); } // (a steel wheel's disc curls up into the barrel)
+  if (d.bead) { // the ring that clamps the tire's bead, or the look of one: as wide as the flange where the lip shows behind it
+    const ri = d.bead === 'ring' ? 0.86 : d.bead === 'true' ? 0.82 : 0.88, r0 = rimR * (L > 0.016 ? 0.945 : ri), r1 = rimR + (d.bead === 'ring' ? 0.02 : 0.024);
+    const beadM = spec.beadColor ? new THREE.MeshStandardMaterial({ color: spec.beadColor, metalness: 0.55, roughness: 0.3, side: THREE.DoubleSide }) : d.bead === 'ring' ? M.spacer : d.bead === 'true' ? M.rim : M.rimAccent; // (beadlock ring colour, when picked)
+    lat([[r1 + 0.002, zf - 0.004], [r1, zf + 0.004], [r1 - 0.003, zf + 0.0065], [r0 + 0.003, zf + 0.0065], [r0, zf + 0.004], [r0, zf - 0.006]], beadM, 64);
+    if (d.bead !== 'ring') { const nb = d.bead === 'true' ? 24 : 16, boltGeo = new THREE.CylinderGeometry(0.0055, 0.0055, 0.012, 6); boltGeo.rotateX(Math.PI / 2);
+      const bolts = new THREE.InstancedMesh(boltGeo, M.chrome, nb), rr = Math.max(rimR * 0.92 + 0.008, (r0 + r1) / 2);
+      for (let i = 0; i < nb; i++) { const a = (i / nb) * Math.PI * 2; o.position.set(Math.cos(a) * rr, Math.sin(a) * rr, zf + 0.009); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); bolts.setMatrixAt(i, o.matrix); }
+      g.add(bolts); }
   }
-  const cz = -(d.conc || 0) - (d.lip || 0) * rimR * 0.35;
-  if (d.bead === 'ring') { const ring = mk(new THREE.RingGeometry(rimR * 0.86, rimR + 0.02, 56), spec.beadColor ? new THREE.MeshStandardMaterial({ color: spec.beadColor, metalness: 0.55, roughness: 0.3 }) : M.spacer); ring.position.z = zf + 0.003; g.add(ring); } // machined simulated-beadlock ring
   if (car) {
     // a car's centre: a domed boss behind the spokes' roots, five lug nuts down in their pockets, a small cap with the logo
-    const bossG = new THREE.LatheGeometry([[0, 0.012], [rimR * 0.13, 0.01], [rimR * 0.2, 0], [rimR * 0.235, -0.03]].map(([r, y]) => new THREE.Vector2(r, y)), 40); bossG.rotateX(Math.PI / 2);
-    const boss = mk(bossG, M.rim); boss.position.z = zf - 0.03 + cz; g.add(boss);
+    lat([[0.0001, zh - 0.006], [rimR * 0.13, zh - 0.008], [rimR * 0.2, zh - 0.018], [rimR * 0.235, zh - 0.04], [rimR * 0.235, zm]].reverse().map(([r, z]) => [r, z]), M.rim, 40);
     const pocket = new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.7, metalness: 0.2 });
     for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + Math.PI / 2, x = Math.cos(a) * rimR * 0.165, y = Math.sin(a) * rimR * 0.165;
-      const pk = cylAxis(rimR * 0.042, 0.01, pocket, 'z', 16); pk.position.set(x, y, zf - 0.019 + cz); g.add(pk);
-      const nut = cylAxis(rimR * 0.026, 0.016, M.chrome, 'z', 6); nut.position.set(x, y, zf - 0.016 + cz); g.add(nut); }
-    const cap = cylAxis(rimR * 0.1, 0.014, M.rim, 'z', 28); cap.position.z = zf - 0.012 + cz; g.add(cap);
-    const logo = mk(new THREE.CircleGeometry(rimR * 0.092, 32), wheelLogoMat(d.logo)); logo.position.z = zf - 0.0045 + cz; g.add(logo);
+      const pk = cylAxis(rimR * 0.042, 0.01, pocket, 'z', 16); pk.position.set(x, y, zh - 0.008); g.add(pk);
+      const nut = cylAxis(rimR * 0.026, 0.016, M.chrome, 'z', 6); nut.position.set(x, y, zh - 0.005); g.add(nut); }
+    const cap = cylAxis(rimR * 0.1, 0.014, M.rim, 'z', 28); cap.position.z = zh - 0.001; g.add(cap);
+    const logo = mk(new THREE.CircleGeometry(rimR * 0.092, 32), wheelLogoMat(d.logo)); logo.position.z = zh + 0.0066; g.add(logo);
   } else {
-  const hub = cylAxis(rimR * 0.34, 0.05, M.rim, 'z', 32); hub.position.z = zf - 0.05 + cz; g.add(hub);
-  // the centre cap is the wheel's own finish (a black cap stayed black on a silver or chrome wheel) with the maker's letters on it
-  const cap = cylAxis(rimR * (d.steel ? 0.22 : 0.15), 0.02, d.steel ? M.chrome : M.rim, 'z', 24); cap.position.z = zf - 0.02 + cz; g.add(cap);
-  const logo = mk(new THREE.CircleGeometry(rimR * (d.steel ? 0.2 : 0.14), 32), wheelLogoMat(d.logo)); logo.position.z = zf - 0.0095 + cz; g.add(logo);
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; const l = cylAxis(0.011, 0.025, M.chrome, 'z', 6); l.position.set(Math.cos(a) * rimR * 0.25, Math.sin(a) * rimR * 0.25, zf - 0.02 + cz); g.add(l); }
+    const hub = cylAxis(rimR * 0.34, zh - 0.003 - zm, M.rim, 'z', 36); hub.position.z = (zh - 0.003 + zm) / 2; g.add(hub); // (solid from the hub's face to the front)
+    // the centre cap is the wheel's own finish (a black cap stayed black on a silver or chrome wheel) with the maker's letters on it
+    const cap = cylAxis(rimR * (d.steel ? 0.22 : 0.15), 0.02, d.steel ? M.chrome : M.rim, 'z', 28); cap.position.z = zh - 0.004; g.add(cap);
+    const logo = mk(new THREE.CircleGeometry(rimR * (d.steel ? 0.2 : 0.14), 32), wheelLogoMat(d.logo)); logo.position.z = zh + 0.0066; g.add(logo);
+    const rl = Math.min(0.0665, rimR * 0.36 - 0.013); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, l = cylAxis(0.0105, 0.024, M.chrome, 'z', 6); l.position.set(Math.cos(a) * rl, Math.sin(a) * rl, zh - 0.003); g.add(l); } // (6 on 5.25": the same on any size of wheel)
   }
-  // brakes: a car's kit sets the rotor size (slotted / drilled faces) and the caliper's size and lettering
-  const BK = spec.brakes ? CAR_BRAKES[spec.brakes] || CAR_BRAKES.stock : null, rotR = rimR * (BK ? BK.rotor : 0.68);
-  // (a deep-dish face sits far in: the brake moves in with it, and the rotor's hat stays behind the centre cap — it showed
-  // through the middle of concave wheels as a flat grey disc)
-  const bz = Math.min(0, zf + cz - 0.035 - w * 0.06);
-  const rotor = cylAxis(rotR, 0.026, BK && (BK.slotted || BK.drilled) ? rotorFaceMat(BK.drilled ? 'drilled' : 'slotted') : M.rotor, 'z', 48); rotor.position.z = w * 0.06 + bz; g.add(rotor); // brake rotor sized like the real one (no big disc filling the wheel from behind)
-  const hat = cylAxis(rimR * 0.36, 0.07, BK && BK.slotted ? M.chrome : M.rotor, 'z', 32); hat.position.z = Math.min(w * 0.09 + bz, zf + cz - 0.08); g.add(hat);
-  const ca = Math.PI * 0.78, cl = BK ? BK.cal : { len: 0.62, w: 0.075, d: 0.085 };
-  const caliper = BK ? rbox(-cl.w / 2, cl.w / 2, -rimR * cl.len / 2, rimR * cl.len / 2, -cl.d / 2, cl.d / 2, M.caliper, 0.016) : mk(new THREE.BoxGeometry(0.075, rimR * 0.62, 0.085), M.caliper);
+  if (sp > 0.001) { const q = cylAxis(0.0875, sp + 0.001, M.spacer, 'z', 40); q.position.z = zm - sp / 2; g.add(q); } // a hub-centric spacer, between the hub and the wheel
+  if (spec.noBrake) return tag(g, 'wheel'); // (a spare)
+  // brakes: on the hub and the knuckle, so always the same way in from the face the wheel bolts to. A car's kit sets the rotor's size (slotted /
+  // drilled faces) and the caliper's size and lettering
+  const BK = spec.brakes ? CAR_BRAKES[spec.brakes] || CAR_BRAKES.stock : null, rotR = rimR * (BK ? BK.rotor : 0.68), zk = zm - sp;
+  const rotor = cylAxis(rotR, 0.026, BK && (BK.slotted || BK.drilled) ? rotorFaceMat(BK.drilled ? 'drilled' : 'slotted') : M.rotor, 'z', 48); rotor.position.z = zk - 0.034; g.add(rotor); // brake rotor sized like the real one (no big disc filling the wheel from behind)
+  const hat = cylAxis(rimR * 0.36, 0.048, BK && BK.slotted ? M.chrome : M.rotor, 'z', 32); hat.position.z = zk - 0.0245; g.add(hat); // (the wheel bolts up against it)
+  const ca = Math.PI * 0.78, cl = BK ? BK.cal : { len: 0.62, w: 0.075, d: 0.077 };
+  const caliper = BK ? rbox(-cl.w / 2, cl.w / 2, -rimR * cl.len / 2, rimR * cl.len / 2, -cl.d / 2, cl.d / 2, M.caliper, 0.016) : mk(new THREE.BoxGeometry(0.075, rimR * 0.62, 0.077), M.caliper);
   if (BK && cl.txt) { const tx = mk(new THREE.PlaneGeometry(rimR * cl.len * 0.7, cl.w * 0.42), caliperTextMat(cl.txt)); tx.rotation.z = Math.PI / 2; tx.position.z = cl.d / 2 + 0.0015; caliper.add(tx); }
-  caliper.position.set(Math.cos(ca) * (rotR - 0.004), Math.sin(ca) * (rotR - 0.004), w * 0.03 + bz); caliper.rotation.z = ca; // (straddling the rotor's edge, inside the barrel)
+  caliper.position.set(Math.cos(ca) * (rotR - 0.004), Math.sin(ca) * (rotR - 0.004), zk - 0.038); caliper.rotation.z = ca; // (straddling the rotor's edge, inside the barrel)
   // (the caliper bolts to the knuckle, not the wheel: it hangs in a holder that the drive loop turns back against the spin)
   const calH = new THREE.Group(); calH.name = 'calHolder'; calH.add(caliper); g.add(calH);
   return tag(g, 'wheel');
@@ -15208,7 +15243,7 @@ const PZ = { in: -0.136, out: -0.052, bell: -0.195 }; // (along the wheel's axle
 // a wheel on portals turned by st: it swings round the kingpin, so its middle moves (m: [along the truck, up, across]). lean: about the truck's length
 // (what you see of an angle when the wheel well only has room for V, rad: all of it, easing off just before. V 0: no limit)
 const seenTurn = (a, V) => { if (!V) return a; const k = 0.8 * V, m = Math.abs(a); return m <= k ? a : Math.sign(a) * (V - 0.2 * V * Math.exp((k - m) / (0.2 * V))); };
-const kingSwing = (s, lean, st, o) => { const e = -PZ.bell * s, c = e * (Math.cos(st) - 1); o[0] = e * Math.sin(st); o[1] = -c * Math.sin(lean); o[2] = c * Math.cos(lean); return o; };
+  const kingSwing = (s, lean, st, o, out = -PZ.bell) => { const e = out * s, c = e * (Math.cos(st) - 1); o[0] = e * Math.sin(st); o[1] = -c * Math.sin(lean); o[2] = c * Math.cos(lean); return o; };
 const portalCache = new Map(), PORTAL_STEEL = new THREE.MeshStandardMaterial({ color: 0xaeb4bc, metalness: 1, roughness: 0.3, envMapIntensity: 1.5 }), PORTAL_GLASS = new THREE.MeshStandardMaterial({ color: 0xe4f0f7, metalness: 0, roughness: 0.06, transparent: true, opacity: 0.2, depthWrite: false });
 const hullOf = (P) => { const s = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = (L) => { const h = []; L.forEach((p) => { while (h.length > 1 && cr(h[h.length - 2], h[h.length - 1], p) <= 1e-9) h.pop(); h.push(p); }); h.pop(); return h; }; return half(s).concat(half(s.slice().reverse())); };
 const gearGeo = (r, n, w, bore) => { const m = (2 * r) / n, p = (Math.PI * 2) / n, s = new THREE.Shape(); for (let i = 0; i < n; i++) [[-0.31, r - 1.2 * m], [-0.14, r + 0.95 * m], [0.14, r + 0.95 * m], [0.31, r - 1.2 * m]].forEach(([f, q], k) => { const a = (i + f) * p, x = Math.cos(a) * q, y = Math.sin(a) * q; if (i || k) s.lineTo(x, y); else s.moveTo(x, y); }); s.closePath(); s.holes.push(holePath(0, 0, bore)); return new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -w / 2); };
@@ -15431,13 +15466,13 @@ function buildChassis(M, P, opts) {
   // K: the kingpin's middle, up where the shaft comes in. The box is one rigid piece bolted to the axle or the knuckle there: it leans with it
   // and turns on it, and nothing in between gives. hubPose: where that puts each wheel, for the wheels to follow
   const hubPose = new Map();
-  const portalAt = (k, sp, st, K, lean, turn, bell) => { const g = portals[k], q = g.children[0]; g.visible = true; g.rotation.set(lean, (sp.s < 0 ? Math.PI : 0) + turn, 0); g.position.set(0, -(st.pd || 0), -PZ.bell).applyEuler(g.rotation).add(K); hubPose.set(sp, { p: g.position, lean });
+  const portalAt = (k, sp, st, K, lean, turn, bell, solid) => { const g = portals[k], q = g.children[0]; g.visible = true; g.rotation.set(lean, (sp.s < 0 ? Math.PI : 0) + turn, 0); g.position.set(0, -(st.pd || 0), -PZ.bell).applyEuler(g.rotation).add(K); hubPose.set(sp, { p: g.position, lean, solid });
     if (q) { const u = q.userData.pt; u.bell.visible = bell; if (u.gears) { const a = (st.spinOf ? st.spinOf(sp) : 0) * (sp.s > 0 ? -1 : 1); u.gears.forEach((w) => { w.m.rotation.z = w.ph + a * w.k; }); } } };
   // a solid axle is one piece too: the tube, the diff and everything welded on. Its middle and its lean come from its two wheels, and every
   // bracket is a fixed spot on it — at(along the truck, up from the shafts, out along the tube)
-  const axleFrame = (list, st, zO) => { const a = list.find((p) => p.s > 0) || list[0], b = list.find((p) => p.s < 0) || list[0], Lw = a.z + zO, yP = st.wyW(a), yD = st.wyW(b), sn = THREE.MathUtils.clamp((yP - yD) / (2 * Lw), -0.6, 0.6), cs = Math.sqrt(1 - sn * sn), ym = (yP + yD) / 2, x0 = a.x, pd = st.pd || 0, lean = -Math.asin(sn);
+  const axleFrame = (list, st, zO, out = 0) => { const a = list.find((p) => p.s > 0) || list[0], b = list.find((p) => p.s < 0) || list[0], Lw = a.z + zO, yP = st.wyW(a), yD = st.wyW(b), sn = THREE.MathUtils.clamp((yP - yD) / (2 * (Lw + out)), -0.6, 0.6), cs = Math.sqrt(1 - sn * sn), ym = (yP + yD) / 2, x0 = a.x, pd = st.pd || 0, lean = -Math.asin(sn);
     const at = (x, y, z) => V3(x0 + x, ym + (pd + y) * cs + z * sn, z * cs - (pd + y) * sn), leanOf = (sp) => { const bk = st.brk && st.brk(sp); return lean + (bk ? sp.s * bk.c : 0); }; // (a broken end: that wheel, and its box, lean on their own)
-    if (!PO) list.forEach((sp) => hubPose.set(sp, { p: at(0, 0, sp.s * Lw), lean: leanOf(sp) })); return { Lw, lean, at, leanOf }; };
+    if (!PO) list.forEach((sp) => hubPose.set(sp, { p: at(0, 0, sp.s * Lw), lean: leanOf(sp), solid: true })); return { Lw, lean, at, leanOf }; };
   const rs4 = { kn: [1, -1].map(() => addP(new THREE.Group())), hub: [L(0.05, M.axle), L(0.05, M.axle)], tie: [Rod(0.0135, { heim: 0.0135, bolt: 'x' }), Rod(0.0135, { heim: 0.0135, bolt: 'x' })], rod: addP(new THREE.Group()), line: [L(0.0068, HEIM_DARK), L(0.0068, HEIM_DARK)], xa: -0.18, xr: -0.2, ys: -0.115 };
   { const r = cylAxis(0.0105, 0.6, HEIM_SHINY, 'z', 18), e = mk(mergeGeos([1, -1].flatMap((q) => [geoAt(new THREE.CylinderGeometry(0.0165, 0.0165, 0.03, 18), 0, 0, q * 0.292, Math.PI / 2), geoAt(new THREE.CylinderGeometry(0.0085, 0.0085, 0.044, 14), 0, 0, q * 0.3)])), HEIM_ZINC); rs4.rod.add(r, e); tag(rs4.rod, 'suspension'); }
   const rs4Parts = [...rs4.kn, ...rs4.hub, ...rs4.tie, rs4.rod, ...rs4.line]; rs4Parts.forEach((o) => { o.visible = false; });
@@ -15762,7 +15797,7 @@ function buildChassis(M, P, opts) {
     const midX = (P.xF + P.xR) / 2, fr = st.spots.filter((p) => p.x > midX), rr = st.spots.filter((p) => p.x <= midX);
     if (frontMode !== 'ifs') { cvParts.forEach((c) => Object.values(c).forEach((o) => { o.visible = false; })); straps.forEach((S2) => { S2.m.visible = S2.tabs[0].visible = S2.tabs[1].visible = false; }); }
     if (frontMode === 'sas' && fr.length === 2) { // ---- solid front axle: one beam between the knuckles, tilting as it articulates
-      const xF = fr[0].x, spP = fr.find((p) => p.s > 0), spD = fr.find((p) => p.s < 0), AF = axleFrame(fr, st, st.zOffF || 0), zK = PO ? AF.Lw + PZ.bell : spP.z - 0.12;
+      const xF = fr[0].x, spP = fr.find((p) => p.s > 0), spD = fr.find((p) => p.s < 0), AF = axleFrame(fr, st, st.zOffF || 0, st.outF || 0), zK = PO ? AF.Lw + PZ.bell : spP.z - 0.12;
       const axP = (zz, dx = 0, dy = 0) => AF.at(dx, dy, zz); // a point on the housing (signed z)
       let ti = 0; const tab = (a, b2) => { const t = sas.tabs[ti++]; if (t) { t.visible = true; placeLink(t, a, b2); } };
       sas.tabs.forEach((t) => { t.visible = false; });
@@ -15770,7 +15805,7 @@ function buildChassis(M, P, opts) {
       placeAxle(sas.axle, axP(-zK), axP(zK));
       [1, -1].forEach((s) => { const bo = bumpP.find((o) => o.front && o.side === s); if (!bo) return; const sp = s > 0 ? spP : spD, rest = st.wyOf(sp) - (st.suspOf ? st.suspOf(sp) : 0); placeBump(bo, axP(s * 0.6, 0, 0.05), rest + 0.05 + bumpTr.f, bo.stroke, s * 0.45); });
 
-      [1, -1].forEach((s, i) => { const sp = s > 0 ? spP : spD, kn = axP(s * zK); sas.knuckles[i].position.copy(kn); sas.hubs[i].visible = !PO; if (PO) portalAt(i, sp, st, kn, AF.leanOf(sp), st.stOf(sp), true); else placeLink(sas.hubs[i], kn, axP(s * (AF.Lw - 0.06))); });
+      [1, -1].forEach((s, i) => { const sp = s > 0 ? spP : spD, kn = axP(s * zK); sas.knuckles[i].position.copy(kn); sas.hubs[i].visible = !PO; if (PO) portalAt(i, sp, st, kn, AF.leanOf(sp), st.stOf(sp), true, true); else placeLink(sas.hubs[i], kn, axP(s * (AF.Lw - 0.06))); });
       // locating links: lowers (or radius arms) from frame brackets to tabs under the tubes, uppers to the diff, track bar
       const longF = frontLinks === 'radius' ? 1.4 : 0.95;
       [1, -1].forEach((s, i) => {
@@ -15803,7 +15838,7 @@ function buildChassis(M, P, opts) {
       const at = {}, turn = st.steer || 0, D4 = !!opts.fourWD, xF = fr[0].x;
       fr.forEach((sp) => { const turn = st.stOf(sp), s = sp.s, i = s > 0 ? 0 : 1, f = front[i], drv = s < 0, xp = drv ? TTB.xd : TTB.xp, zk = PO ? sp.z + (st.zOffF || 0) + PZ.bell : sp.z - 0.145 + (st.ltF || 0), wy = st.wyOf(sp), g = ttb.beams[i], ud = g.userData.tb, dy = ttb.dy;
         const key = [zk.toFixed(3), dy.toFixed(3), ttb.o.n].join(); if (ud.k !== key) { ud.k = key; g.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); g.clear(); buildTTBeam(g, { zk, dy, s, driver: drv, diff: D4, ...ttb.o }); }
-        const pv = B(xF + xp, fy - 0.015 - ttb.drop, -s * TTB.zp), R = Math.hypot(zk + TTB.zp, dy), yW = pd + dy, RW = Math.hypot(zk - PZ.bell + TTB.zp, yW), a = PO ? Math.asin(THREE.MathUtils.clamp((st.wyW(sp) - pv.y) / RW, -0.9, 0.9)) + Math.asin(yW / RW) : Math.asin(THREE.MathUtils.clamp((wy - pv.y) / R, -0.9, 0.9)) + Math.asin(dy / R); // (how far it has swung from ride height. Portals: by where the wheel is, the box and the beam being one piece)
+        const pv = B(xF + xp, fy - 0.015 - ttb.drop, -s * TTB.zp), R = Math.hypot(zk + TTB.zp, dy), yW = pd + dy, RW = Math.hypot(zk - PZ.bell + TTB.zp + (st.outF || 0), yW), a = PO ? Math.asin(THREE.MathUtils.clamp((st.wyW(sp) - pv.y) / RW, -0.9, 0.9)) + Math.asin(yW / RW) : Math.asin(THREE.MathUtils.clamp((wy - pv.y) / R, -0.9, 0.9)) + Math.asin(dy / R); // (how far it has swung from ride height. Portals: by where the wheel is, the box and the beam being one piece)
         g.position.copy(pv); g.rotation.set(-s * a, 0, 0); const ca = Math.cos(a), sa = Math.sin(a), W = (x, y, z) => { const Y = y - dy, Z = z + TTB.zp; return V3(pv.x + x - xp, pv.y + Y * ca + Z * sa, pv.z + s * (Z * ca - Y * sa)); }; at[s] = W;
         const kn = W(0, 0, zk), zJ = PO ? zk : zk + 0.004, lo = W(0, -0.125, zJ), up = W(0, 0.125, zJ), bk = st.brk && st.brk(sp), lean = -s * a + (bk ? s * bk.c : 0); if (bk) [lo, up].forEach((p) => p.sub(kn).applyAxisAngle(new THREE.Vector3(1, 0, 0), s * bk.c).add(kn)); placeUpright(f.knuckle, lo, up, s, upM); if (turn) f.knuckle.rotateY(turn);
         const hubO = PO ? W(0, 0, zk + 0.06) : V3(xF, wy, s * (sp.z - 0.06 + (st.zOffF || 0))); f.hub.visible = !PO; if (PO) portalAt(i, sp, st, kn, lean, turn, true); else placeLink(f.hub, kn.clone().lerp(hubO, 0.25), hubO);
@@ -15863,18 +15898,18 @@ function buildChassis(M, P, opts) {
     });
     if (rr.length) {
       const xR = rr[0].x, zA = rr[0].z - 0.1;
-      const zO = st.zOffR || 0, AR = axleFrame(rr, st, zO), atR = AR.at, wyS = { 1: atR(0, 0, zA).y, [-1]: atR(0, 0, -zA).y }, wyM = atR(0, 0, 0).y;
+      const zO = st.zOffR || 0, AR = axleFrame(rr, st, zO, st.outR || 0), atR = AR.at, wyS = { 1: atR(0, 0, zA).y, [-1]: atR(0, 0, -zA).y }, wyM = atR(0, 0, 0).y;
       // solid axle: tilts when one side droops. Its ends run out to the wheels' mounting faces — wheel offset and spacers push
       // the wheels out and the axle tubes come out with them (no gap between the axle and a wide-offset wheel)
       // (portals: the tubes run into the backs of the boxes. Steered: they end at the kingpins, and a hub carries on out from each knuckle)
       const rsA = RS4 ? st.rs || 0 : 0, zE = RS4 ? (PO ? AR.Lw + PZ.bell : AR.Lw - 0.125) : PO ? AR.Lw + PZ.in + 0.012 : AR.Lw - 0.07;
       buildRear(zE); placeAxle(rear.axle, atR(0, 0, -zE), atR(0, 0, zE));
       if (RS4) { const tl = AR.lean, axW = atR, dz = -rs4.xa * Math.sin(rsA); // (dz: how far the ram's rod has slid)
-        rr.forEach((sp) => { const s = sp.s, i = s > 0 ? 0 : 1, kn = axW(0, 0, s * zE), K = rs4.kn[i]; K.position.copy(kn); K.rotation.set(tl, rsA, 0); rs4.hub[i].visible = !PO; if (PO) { const q = st.stOf(sp); K.rotation.set(AR.leanOf(sp), q, 0); portalAt(i + 2, sp, st, kn, AR.leanOf(sp), q, true); } else placeLink(rs4.hub[i], kn, axW(0, 0, s * (AR.Lw - 0.06)));
+        rr.forEach((sp) => { const s = sp.s, i = s > 0 ? 0 : 1, kn = axW(0, 0, s * zE), K = rs4.kn[i]; K.position.copy(kn); K.rotation.set(tl, rsA, 0); rs4.hub[i].visible = !PO; if (PO) { const q = st.stOf(sp); K.rotation.set(AR.leanOf(sp), q, 0); portalAt(i + 2, sp, st, kn, AR.leanOf(sp), q, true, true); } else placeLink(rs4.hub[i], kn, axW(0, 0, s * (AR.Lw - 0.06)));
           placeLink(rs4.tie[i], axW(rs4.xr, rs4.ys, s * 0.3 + dz), V3(rs4.xa, rs4.ys, -s * rs4.inb).applyEuler(K.rotation).add(kn)); });
         rs4.rod.position.copy(axW(rs4.xr, rs4.ys, dz)); rs4.rod.rotation.set(tl, 0, 0);
         if (RS4 === 'lever') [1, 3].forEach((q, i) => placeLink(rs4.line[i], axW(-0.012 * q, 0.062, 0.36), B(xR + 0.34, railY(xR + 0.34) - 0.02 - 0.03 * i, RZ - 0.045))); // (the lines on up to the frame)
-      } else if (PO) rr.forEach((sp) => portalAt(sp.s > 0 ? 2 : 3, sp, st, atR(0, 0, sp.s * (AR.Lw + PZ.bell)), AR.leanOf(sp), 0, false));
+      } else if (PO) rr.forEach((sp) => portalAt(sp.s > 0 ? 2 : 3, sp, st, atR(0, 0, sp.s * (AR.Lw + PZ.bell)), AR.leanOf(sp), 0, false, true));
       [1, -1].forEach((s) => { const bo = bumpP.find((o) => !o.front && o.side === s); if (!bo) return; // bump stop over a pad on the axle tube
         const sp = rr.find((p) => p.s === s) || rr[0], zz = SV ? 0.628 : 0.6, wyAt = wyM + (wyS[s] - wyM) * (zz / zA), rest = st.wyOf(sp) - (st.suspOf ? st.suspOf(sp) : 0);
         placeBump(bo, atR(0, 0.05, s * zz), rest + 0.05 + bumpTr.r, bo.stroke, s * 0.45); });
@@ -16904,7 +16939,8 @@ function setLights(on, sw) {
   let damage = [], damageVisible = true, damageGroup = null, markers = [];
   let pickPaint = false;
   // offF / offR: outward wheel shift per axle (m); susp: per-wheel travel offset (m, driving / articulation)
-  const rig = { lift: 0, liftR: 0, pd: 0, rsMax: 0, rsv: 0, wy: 0, offF: 0, offR: 0, hood: 0, doors: 0, susp: [0, 0, 0, 0] };
+  // (hubF / hubR: how far the hub itself is moved out · outF / outR: the tire's middle, out from the hub · offF / offR: both together)
+  const rig = { lift: 0, liftR: 0, pd: 0, rsMax: 0, rsv: 0, wy: 0, offF: 0, offR: 0, hubF: 0, hubR: 0, outF: 0, outR: 0, hood: 0, doors: 0, susp: [0, 0, 0, 0] };
   const drive = { on: false };
 
   function defaultP(v) {
@@ -16959,8 +16995,8 @@ function setLights(on, sw) {
     const r = (a * Math.PI) / 180; fsRooms.set(k, r); return r; };
   // how much of its steering you see on portals: all of it, or what the wheel wells have room for with the wheels swinging round their
   // kingpins (26° at the least). The truck itself turns as it always did
-  function visLock(b) { const k = portalOf(b) && model && base.P ? [b.portal, b.tire, b.lift, b.rearLift, b.fiberF, b.fiberR, b.trimF, b.trimR, b.rearSteer, rig.offF, rig.offR, rig.fsMax, rig.rsMax, model.holder.uuid].join() : ''; if (k === rig.vK) return; rig.vK = k; rig.vF = rig.vR = 0; if (!k) return;
-    rig.vF = Math.max(0.454, fsRoom(b, null, -PZ.bell)); if (rig.rsMax) rig.vR = Math.max(0.2, rsRoom(b, -PZ.bell)); }
+  function visLock(b) { const po = !!portalOf(b), ekF = (po ? -PZ.bell : 0) + Math.max(0, rig.outF), ekR = (po ? -PZ.bell : 0) + Math.max(0, rig.outR), k = (ekF > 0.012 || ekR > 0.012) && !b.car && !b.rail && model && base.P ? [b.portal, rig.outF, rig.outR, b.tire, b.lift, b.rearLift, b.fiberF, b.fiberR, b.trimF, b.trimR, b.rearSteer, rig.offF, rig.offR, rig.fsMax, rig.rsMax, model.holder.uuid].join() : ''; if (k === rig.vK) return; rig.vK = k; rig.vF = rig.vR = 0; if (!k) return;
+    if (ekF > 0.012) rig.vF = Math.max(0.454, fsRoom(b, null, ekF)); if (rig.rsMax && ekR > 0.012) rig.vR = Math.max(0.2, rsRoom(b, ekR)); }
   const axleDY = (front) => (swapActive() ? rig.wy - model.wheelFit.R : 0) + (front ? rig.lift : rig.liftR) + (drive.on || snapDriving ? 0 : (front ? rig.stF : rig.stR) || 0); // (st: parked, how it stands on its springs under what's on it. Driving, the springs do that themselves)
   // what the springs have to carry on top of the truck itself: the gun where it stands, what holds it up, the barrel out to the side it points,
   // and whoever is up there working it. kg, and kg × where (kx along the truck, ky up, kz across)
@@ -16987,7 +17023,7 @@ function setLights(on, sw) {
   }
   const leafCount = (b) => ({ stock: 5, aal: 6, pack: 6, bags: 5 }[b.rearSpring] || 5);
   const isFrontSpot = (sp) => sp.x > (base.P.xF + base.P.xR) / 2;
-  const offOf = (sp) => (isFrontSpot(sp) ? rig.offF : rig.offR);
+  const offOf = (sp) => (isFrontSpot(sp) ? rig.offF : rig.offR), hubOf = (sp) => (isFrontSpot(sp) ? rig.hubF : rig.hubR);
 
   // ---- Custom cuts ("plasma cutter"): fragments inside cut spheres are discarded. Spheres live in rest-pose body space.
   const MAX_CUTS = 48, MAX_BOXES = 12;
@@ -17420,16 +17456,18 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
         const sp = P.spots.find((q) => q.x === wp.x) || { z: Math.abs(wp.z) }; // mirrored track: centres the model's own wheels too
         o.add(c.sub(cw)); o.z += Math.sign(wp.z) * ((wp.k[0] === 'F' ? rig.offF : rig.offR) + sp.z - Math.abs(wp.z)); pc.parent.worldToLocal(o); pc.position.copy(o);
       });
-      if (chassis) hubP = chassis.update({ body: (v) => { body(v); return v; }, wyOf, brk: (sp) => brk(P.spots.indexOf(sp)), spots: P.spots, zOffF: rig.offF, zOffR: rig.offR, ltF: ((isTTB(build) ? FRONT_SUSP.ttb : LCA_KITS[build.lca] || LCA_KITS.stock).track || 0) * INCH, leaves: leafCount(build), steer: rigSt(), rs: rigRs(), pd: rig.pd || 0, camOf: (sp) => camAt(P.spots.indexOf(sp)), stOf: (sp) => stAt(P.spots.indexOf(sp)),
+      if (chassis) hubP = chassis.update({ body: (v) => { body(v); return v; }, wyOf, brk: (sp) => brk(P.spots.indexOf(sp)), spots: P.spots, zOffF: rig.hubF, zOffR: rig.hubR, outF: rig.outF, outR: rig.outR, ltF: ((isTTB(build) ? FRONT_SUSP.ttb : LCA_KITS[build.lca] || LCA_KITS.stock).track || 0) * INCH, leaves: leafCount(build), steer: rigSt(), rs: rigRs(), pd: rig.pd || 0, camOf: (sp) => camAt(P.spots.indexOf(sp)), stOf: (sp) => stAt(P.spots.indexOf(sp)),
         straps: !!build.straps, droopF: travelOf(build).front * (1 - bumpShare(travelOf(build).front)) * INCH, suspOf: (sp) => rig.susp[P.spots.indexOf(sp)] || 0, spinOf: (sp) => (drive.spinA ? drive.spinA[P.spots.indexOf(sp)] || 0 : 0) });
       if (railSusp) railSusp.update({ body: (v) => body(v), brk, spots: P.spots, steer: rigSt(), bypass: !!(RAIL_SHOCKS[build.railShock] || RAIL_SHOCKS.bypass).bypass, shock: RAIL_SHOCKS[build.railShock] ? build.railShock : 'bypass', fin: build, spin: (i) => (drive.spinA ? drive.spinA[i] || 0 : 0),
-        hub: (i) => { const sp = P.spots[i]; return V(sp.x, (wheels[i] && wheels[i].userData.wy) || wyOf(sp) - (rig.susp[i] || 0), sp.s * (sp.z + offOf(sp))).add(V(0, rig.susp[i] || 0, 0)); } });
+        hub: (i) => { const sp = P.spots[i]; return V(sp.x, (wheels[i] && wheels[i].userData.wy) || wyOf(sp) - (rig.susp[i] || 0), sp.s * (sp.z + hubOf(sp))).add(V(0, rig.susp[i] || 0, 0)); } });
       if (carSusp) carSusp.update({ body: (v) => body(v), brk, spots: P.spots, steer: rigSt(), susp: build.carSusp || 'stock', fin: build,
-        hub: (i) => { const sp = P.spots[i]; return V(sp.x, (wheels[i] && wheels[i].userData.wy) || wyOf(sp) - (rig.susp[i] || 0), sp.s * (sp.z + offOf(sp))).add(V(0, rig.susp[i] || 0, 0)); } });
+        hub: (i) => { const sp = P.spots[i]; return V(sp.x, (wheels[i] && wheels[i].userData.wy) || wyOf(sp) - (rig.susp[i] || 0), sp.s * (sp.z + hubOf(sp))).add(V(0, rig.susp[i] || 0, 0)); } });
       updateCutMatrix(); updateWindowPlanes(); // (matrix first: the window clip planes ride on the fresh body matrix too)
     }
     // (a wheel goes where its axle end or its portal box holds it: round the kingpin as it steers, in a little as a solid axle tilts)
-    wheels.forEach((w, i) => { w.position.y = (w.userData.wy || rig.wy) + (rig.susp[i] || 0); const q0 = w.userData.p0, hp = hubP && hubP.get(P.spots[i]); if (q0) { w.position.x = q0.x; w.position.z = q0.z; } w.userData.held = !!hp; if (hp) { w.position.x = hp.p.x; w.position.z = hp.p.z; w.position.y += hp.p.y - wyOf(P.spots[i]); w.rotation.x = hp.lean; } if (!drive.on && snapSteer === null && P.spots[i] && !isFrontSpot(P.spots[i])) w.rotation.y = (P.spots[i].s < 0 ? Math.PI : 0) + rigRs(); });
+    wheels.forEach((w, i) => { w.position.y = (w.userData.wy || rig.wy) + (rig.susp[i] || 0); const q0 = w.userData.p0, hp = hubP && hubP.get(P.spots[i]); if (q0) { w.position.x = q0.x; w.position.z = q0.z; } w.userData.held = !!hp; if (hp) { w.position.x = hp.p.x; w.position.z = hp.p.z; w.position.y += hp.p.y - wyOf(P.spots[i]); w.rotation.x = hp.lean; } if (!drive.on && snapSteer === null && P.spots[i] && !isFrontSpot(P.spots[i])) w.rotation.y = (P.spots[i].s < 0 ? Math.PI : 0) + rigRs();
+      // (that's where the hub is. The tire's middle is the wheel's offset out from there, along the hub: a low offset swings round it as it steers)
+      const sp = P.spots[i], out = sp ? (isFrontSpot(sp) ? rig.outF : rig.outR) : 0; if (out && q0) { const a = w.rotation.y, l = w.rotation.x, c = Math.cos(a) * out; if (!hp) w.position.z -= sp.s * out; w.position.x += Math.sin(a) * out; w.position.z += Math.cos(l) * c; if (hp && hp.solid) w.position.y -= Math.sin(l) * c; } });
     const t = tireOf(build, base.vehicle), tw = swap ? t.width * INCH : 0.27, tr = swap ? rig.wy : P.R0;
     P.spots.forEach((sp, i) => {
       const ct = contacts[i]; if (ct) { ct.position.set(sp.x, 0.013, sp.s * (sp.z + offOf(sp))); ct.scale.set(tr * 1.5, tw * 1.7, 1); ct.visible = !!model && !drive.on && !parked; }
@@ -17511,12 +17549,15 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     const base0 = ownWheelBase(k); if (!base0) return w;
     const R0 = base0.Rmax, f0 = rs && rs.f0, edge0 = rs ? Math.min(R0 * 0.92, ((f0.rim / 2) * INCH + 0.012) * (R0 / ((f0.dia / 2) * INCH))) : 0;
     const kRim = rs ? rs.t.rim / f0.rim : 1, kW = rs ? THREE.MathUtils.clamp(rs.t.width / f0.width, 0.7, 1.45) : 1, R1 = rs ? rs.R : R0, edge1 = edge0 * kRim;
-    const resized = !!rs && (Math.abs(kRim - 1) > 1e-3 || Math.abs(kW - 1) > 1e-3 || Math.abs(R1 - R0) > 5e-4);
+    // (a wheel of another width: the rim's own, the tire's comes in from there. Another offset: the center and its spokes move in the barrel, toward the
+    // street with a higher one, the barrel stays where the tire is)
+    const dEt = (rs && rs.dEt) || 0, kR = rs && rs.rimW ? THREE.MathUtils.clamp(rs.rimW / rimWidthOE({ car: true }, f0), 0.7, 1.45) : kW;
+    const resized = !!rs && (Math.abs(kRim - 1) > 1e-3 || Math.abs(kW - 1) > 1e-3 || Math.abs(kR - 1) > 1e-3 || Math.abs(dEt) > 1e-4 || Math.abs(R1 - R0) > 5e-4);
     const remap = (r) => (r <= edge0 ? r * kRim : edge1 + ((r - edge0) * (R1 - edge1)) / Math.max(1e-4, R0 - edge0));
     base0.forEach(({ mat, cal: isCal, geo }) => {
       let g = geo;
       if (resized) { g = geo.clone(); g.userData = {}; const p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y), s = r > 1e-6 ? (isCal ? kRim : remap(r) / r) : 1; p.setXYZ(i, x * s, y * s, p.getZ(i) * (isCal ? 1 : kW)); }
+        for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y), s = r > 1e-6 ? (isCal ? kRim : remap(r) / r) : 1, kz = isCal ? 1 : r <= edge0 ? kR : kR + (kW - kR) * Math.min(1, (r - edge0) / (0.5 * Math.max(1e-3, R0 - edge0))); p.setXYZ(i, x * s, y * s, p.getZ(i) * kz + dEt * (isCal ? 1 : 1 - THREE.MathUtils.smoothstep(r, edge0 * 0.78, edge0 * 0.95))); }
         p.needsUpdate = true; g.computeBoundingSphere(); }
       const m = rs && rs.rim && !isCal ? ownRimMat(mat, rs.rim, edge1) : isCal && rs && rs.cal ? finishMat(mat, rs.cal, 'gloss') : mat; // (your caliper colour on the factory calipers)
       const cp = new THREE.Mesh(g, m); cp.castShadow = true; cp.receiveShadow = true; tag(cp, 'wheel'); (isCal ? cal : w).add(cp);
@@ -17530,11 +17571,11 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     // model's own measured wheels, so it sits exactly on the ground)
     const mR = model && model.wheelFit && !model.wheelFit.synthetic && !model.reference ? model.wheelFit.R : null;
     const axR = (front) => (!carT ? R : mR && !carT.rail ? (mR * (front ? t : tR).dia) / (front ? carT.f0 : carT.r0).dia : (((front ? t : tR).dia / 2) * INCH));
-    const specOf = (ts, Rx, front) => ({ R: Rx, w: ts.width * INCH, rimR: (ts.rim / 2) * INCH + 0.012, style, tireBrand: tireBrandId(b), pad: b.padStyle, beadColor: beadOf(b), brakes: b.car ? b.carBrakes || 'stock' : null, front });
+    const own0 = !!(carT && carT.rail), specOf = (ts, Rx, front) => ({ ...(own0 ? {} : { rimW: rimWidthOf(b, ts, front ? 'F' : 'R') * INCH, et: etOf(b, front ? 'F' : 'R') / 1000, sp: ((front ? b.spacerF : b.spacerR) || 0) * INCH }), R: Rx, w: ts.width * INCH, rimR: (ts.rim / 2) * INCH + 0.012, style, tireBrand: tireBrandId(b), pad: b.padStyle, beadColor: beadOf(b), brakes: b.car ? b.carBrakes || 'stock' : null, front });
     base.P.spots.forEach((sp) => {
-      const { x, s, z } = sp, off = offOf(sp), front = isFrontSpot(sp), ts = front ? t : tR, Rx = axR(front); // offset & spacers just push the wheel outboard (no visible spacer disc)
+      const { x, s, z } = sp, off = offOf(sp), front = isFrontSpot(sp), ts = front ? t : tR, Rx = axR(front); // (out by the hub's own shift, the offset and the spacer: see etOf)
       const cal = b.caliperColor && b.caliperColor !== 'factory' && CALIPER_COLORS[b.caliperColor] ? CALIPER_COLORS[b.caliperColor][1] : null;
-      const w = own ? ownWheel(sp, carT ? { t: ts, f0: front ? carT.f0 : carT.r0, R: Rx, rim: b.ownRim || null, cal } : null) : mergeStatic(buildWheel(M, specOf(ts, Rx, front)), (o) => o.name === 'calHolder');
+      const w = own ? ownWheel(sp, carT ? { t: ts, f0: front ? carT.f0 : carT.r0, R: Rx, rim: b.ownRim || null, cal, rimW: carT.rail ? 0 : rimWidthOf(b, ts, front ? 'F' : 'R'), dEt: carT.rail ? 0 : (etOf(b, front ? 'F' : 'R') - CAR_OE_OFFSET_MM) / 1000 } : null) : mergeStatic(buildWheel(M, specOf(ts, Rx, front)), (o) => o.name === 'calHolder');
       { const pf = (model && model.prof) || {}, bead = own ? Math.max(Rx * (ts.rim / ts.dia) + 0.014, Rx * (pf.beadAt || pf.tireFrom || 0)) : (ts.rim / 2) * INCH + 0.012 + 0.012, sr = own && pf.ownSide ? null : sideRing(w, Rx, bead, own || !(TIRE_BRANDS[tireBrandId(b)] || TIRE_BRANDS.oem).text ? 'DAYGO' : '', own || !(TIRE_BRANDS[tireBrandId(b)] || TIRE_BRANDS.oem).text ? (carT ? 'SPORT TOURING ' : 'ALL TERRAIN ') + (ts.size || '') : '', own ? pf.sideTop || 0.12 : 0.26); if (sr) { tag(sr, 'wheel'); w.add(sr); } }
       w.userData.wy = Rx; w.userData.tw = ts.width * INCH;
       w.position.set(x, Rx, s * (z + off)); w.userData.p0 = w.position.clone();
@@ -19643,19 +19684,19 @@ rideGauge(dt); dashStep(dt);
     M.rim.envMapIntensity = r.env || 1; M.rimAccent.envMapIntensity = r.env || 1; // (real chrome: a mirror, so the sky & ground show in it)
     M.caliper.color.set(b.caliperColor && CALIPER_COLORS[b.caliperColor] ? CALIPER_COLORS[b.caliperColor][1] : b.car ? CALIPER_COLORS.factory[1] : '#c81e1e');
     const railV = !!(model && model.prof && model.prof.rail), rT = railV ? railTires(b) : null; // (a rail: narrow ribbed fronts, big paddles out back — each axle its own size)
-    const carT = rT ? { F: rT.F, R: rT.R, f0: rT.F, r0: rT.R, rail: true } : b.car && isCarV(base.vehicle) ? carTires(b, base.vehicle) : null, t = carT ? carT.F : tireSpec(b.tire, base.vehicle), tR = carT ? carT.R : t;
+    const carT = rT ? { F: rT.F, R: rT.R, f0: rT.F, r0: rT.R, rail: true } : b.car && isCarV(base.vehicle) ? carTires(b, base.vehicle) : null, t = carT ? carT.F : tireSpec(b.tire, base.vehicle, b.rimD), tR = carT ? carT.R : t;
     const modelR = model && model.wheelFit && !model.wheelFit.synthetic && !model.reference ? model.wheelFit.R : null;
     // (a car: each axle's tire against its factory size, on the model's own measured wheels — so the body rides at the real height)
     const carK = carT ? (t.dia + tR.dia) / (carT.f0.dia + carT.r0.dia) : 1;
     rig.wy = rT ? ((t.dia + tR.dia) / 4) * INCH : carT ? (modelR ? modelR * carK : ((t.dia + tR.dia) / 4) * INCH) : b.tire === 'stock' && modelR ? modelR : (t.dia / 2) * INCH;
-    rig.offF = wheelShiftIn(b, 'F') * INCH; rig.offR = wheelShiftIn(b, 'R') * INCH;
-    rig.tw = rearSteerOf(b) ? rearTire(b).w : 0;
+    rig.hubF = hubShiftIn(b, 'F') * INCH; rig.hubR = hubShiftIn(b, 'R') * INCH; rig.outF = wheelOutIn(b, 'F') * INCH; rig.outR = wheelOutIn(b, 'R') * INCH; rig.offF = rig.hubF + rig.outF; rig.offR = rig.hubR + rig.outR;
+    rig.tw = rearSteerOf(b) ? Math.max(0.02, rearTire(b).w - 2 * rig.outR) : 0; // (twice how far in the tire reaches from the middle of its hub)
     // (a lineup model on its own wheels drives on them too — copies on the rolling hubs, not a stand-in factory design; a car's
     // factory wheels stay its own through a new size or colour: resized & recoloured copies)
     const ownRoll = !!(modelR && model.prof && (ownWheels(b) || (carT && b.wheelStyle === 'model')) && model.wheelFit.meshes.length);
-    const key = `${ownRoll ? 'own|' : ''}${t.size}|${tR.size}|${t.dia}|${t.width}|${t.rim}|${style}|${b.tireBrand}|${b.padStyle || ''}|${beadOf(b) || ''}|${JSON.stringify(b.ownRim || null)}|${b.caliperColor || ''}|${b.car ? b.carBrakes || 'stock' : ''}|${rig.wy.toFixed(4)}|${rig.offF.toFixed(4)}|${rig.offR.toFixed(4)}|${b.spacerF}|${b.spacerR}|${P.spots.map((s) => s.x.toFixed(3) + s.z.toFixed(3)).join()}`;
+    const key = `${ownRoll ? 'own|' : ''}${t.size}|${tR.size}|${t.dia}|${t.width}|${t.rim}|${style}|${b.tireBrand}|${b.padStyle || ''}|${beadOf(b) || ''}|${JSON.stringify(b.ownRim || null)}|${b.caliperColor || ''}|${b.car ? b.carBrakes || 'stock' : ''}|${rig.wy.toFixed(4)}|${rig.offF.toFixed(4)}|${rig.offR.toFixed(4)}|${b.spacerF}|${b.spacerR}|${etOf(b, 'F')}|${etOf(b, 'R')}|${rimWidthOf(b, t, 'F')}|${rimWidthOf(b, tR, 'R')}|${P.spots.map((s) => s.x.toFixed(3) + s.z.toFixed(3)).join()}`;
     if (key !== wheelKey) { wheelKey = key; rebuildWheels(t, style, rig.wy, b, ownRoll, tR, carT); if (cutHere()) return; }
-    P.spareSpec = { R: rig.wy, w: t.width * INCH, rimR: (t.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, pad: b.padStyle, beadColor: beadOf(b) }; // (spares match the truck's wheels)
+    P.spareSpec = { noBrake: true, rimW: rimWidthOf(b, t, 'F') * INCH, et: etOf(b, 'F') / 1000, R: rig.wy, w: t.width * INCH, rimR: (t.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, pad: b.padStyle, beadColor: beadOf(b) }; // (spares match the truck's wheels)
     if (railV) { // the rail's own parts (panels in the livery, engine, cockpit, lights, whips, bumper, roof, spare), and its frame's finish
       const rk = JSON.stringify([b.railEngine, b.railLivery, b.color, b.railAccent, b.railFrame, b.railRoof, b.railBar, b.railWhips, b.railWhipColor, b.railBumper, b.railSeats, b.railSpare, b.railZoomies, b.railBody, b.railScreen, wheelKey]);
       if (rk !== railKey || !railParts) { railKey = rk;
@@ -22285,7 +22326,7 @@ function setCabinView(on) {
     const ctx = { model: vm, bumpers: grp(bumpers), extras: grp(extras), chassis: frm(chassis), railSusp: frm(railSusp), carSusp: frm(carSusp), seamSeals: on(seamSeals), archLiners: on(archLiners), damageGroup: on(damageGroup), wheels: wheels.map((w) => on(w)), build, carLamps: MD(carLamps), P, vehicle: base.vehicle,
       lights: lights && on(lights.group) ? { group: on(lights.group), ground: null, spots: [], glows: [], whips: MD(lights.whips || []), groups: lights.groups, halo: null, whipTick: () => {}, setOn: (q, sw = {}) => { if (aux) auxSet(aux, q, sw); } } : null };
     return { g: g2, RU, AU, scr, owned, own, art, ctx, dmg: dmgNew(), lk: {}, la: [1, 1], rl: { brake: false, rev: false }, win: { ...winTarget }, hb: hitch && hitch.ball ? hitch.ball.slice() : null, holder: map.get(model.holder), baseY: model.baseY, Rw: rig.wy || P.R0,
-      mass: massOf(build, base.vehicle), faces: facesOf(), len: P.front - P.rear, spots: P.spots.map((sp) => ({ x: sp.x, z: sp.z, s: sp.s, f: isFrontSpot(sp) })), sas: isSAS(build), ttb: isTTB(build), ptl: portalOf(build) ? { kR: !!rearSteerOf(build), vF: rig.vF || 0, vR: rig.vR || 0 } : null, cmb: [camberRad(build, true), camberRad(build, false)],
+      mass: massOf(build, base.vehicle), faces: facesOf(), len: P.front - P.rear, spots: P.spots.map((sp) => ({ x: sp.x, z: sp.z, s: sp.s, f: isFrontSpot(sp) })), sas: isSAS(build), ttb: isTTB(build), ptl: portalOf(build) ? { kR: !!rearSteerOf(build) } : null, seen: [rig.vF || 0, rig.vR || 0], wOut: [rig.outF || 0, rig.outR || 0], cmb: [camberRad(build, true), camberRad(build, false)],
       glass: [...new Set([...model.glassMats, ...(model.wsMats || [])])].map((m) => mats.get(m)).filter(Boolean), // (its window glass: near-clear from inside for a rider)
       wheels: wheels.map((w, i) => ({ w: map.get(w), i, s: P.spots[i].s, z: P.spots[i].z, front: isFrontSpot(P.spots[i]), wy: w.userData.wy || rig.wy })).filter((x) => x.w && x.w.visible),
       steer: sr && map.get(sr.pivot) ? { pivot: map.get(sr.pivot), axis: sr.axis.clone() } : null, // (its wheel turns with its steering; the driver's hands go with it)
@@ -22974,13 +23015,14 @@ if (RP) { Object.assign(c, RP.c); r.shown = null; } else if (own) r.npc.put(c); 
       if (lock) { gp = L.gap; if (!gp) { rqA.setFromAxisAngle(YAX, L.yaw); rqB.setFromAxisAngle(ZAXIS, L.pitch); rqC.setFromAxisAngle(XAX, L.roll); rqA.multiply(rqB).multiply(rqC); gp = L.gap = r.spots.map((p, i) => { const v = new THREE.Vector3(p.x, L.su[i] || 0, p.s * p.z).applyQuaternion(rqA); return L.y + v.y - H(L.x + v.x, L.z + v.z); }); } }
       if (r.spots) r.spots.forEach((p, i) => { let v = (c.su && c.su[i]) || 0; if (lock && gp[i] < 0.07 && gp[i] > -0.6 && m[5] > 0.5) { const x = p.x, z = p.s * p.z, X = m[0] * x + m[4] * v + m[8] * z + m[12], Y = m[1] * x + m[5] * v + m[9] * z + m[13], Z = m[2] * x + m[6] * v + m[10] * z + m[14], fix = (H(X, Z) + gp[i] - Y) / m[5]; v = CL(v + fix, r.art ? r.art.R[p.f ? 0 : 1][0] - 0.01 : -0.3, r.art ? r.art.R[p.f ? 0 : 1][1] + 0.05 : 0.3); } r.su[i] += (v - r.su[i]) * (1 - Math.exp(-dt * 30)); });
         const far = r.g.position.distanceTo(camera.position), S = r.spots || []; r.fd = far; if (lodStep(r, far)) { r.uWas = Math.abs(c.u || 0); shadeUnder(r, H, c, far); dmgIn(r, r.dm); return; } const at = (f, s) => { const i = S.findIndex((p) => p.f === f && (p.s > 0) === s); return i < 0 ? 0 : r.su[i]; }, fl2 = at(true, false), fr2 = at(true, true), rl = at(false, false), rr = at(false, true), zr = Math.max(0.5, S.length ? S[S.length - 1].z : 0.8);
-      const mOn = !!(r.mid && r.mid.on), vS = seenTurn(c.steer || 0, r.ptl ? r.ptl.vF : 0), vRs = seenTurn(c.rs || 0, r.ptl ? r.ptl.vR : 0); if (r.art && far < 110 && !mOn) { const w = r.aw, st = vS, rs = vRs; if (!w || Math.abs(w[0] - fl2) + Math.abs(w[1] - fr2) + Math.abs(w[2] - rl) + Math.abs(w[3] - rr) > 0.0012 || Math.abs(w[4] - st) > 0.002 || Math.abs(w[5] - rs) > 0.002) { r.aw = [fl2, fr2, rl, rr, st, rs]; r.an = (r.an || 0) + 1; poseArt(r.art, [[fl2, fr2], [rl, rr]], st, far < 18 || r.an % 5 === 0, rs); } } // (standing still: as it was)
+      const mOn = !!(r.mid && r.mid.on), vS = seenTurn(c.steer || 0, r.seen ? r.seen[0] : 0), vRs = seenTurn(c.rs || 0, r.seen ? r.seen[1] : 0); if (r.art && far < 110 && !mOn) { const w = r.aw, st = vS, rs = vRs; if (!w || Math.abs(w[0] - fl2) + Math.abs(w[1] - fr2) + Math.abs(w[2] - rl) + Math.abs(w[3] - rr) > 0.0012 || Math.abs(w[4] - st) > 0.002 || Math.abs(w[5] - rs) > 0.002) { r.aw = [fl2, fr2, rl, rr, st, rs]; r.an = (r.an || 0) + 1; poseArt(r.art, [[fl2, fr2], [rl, rr]], st, far < 18 || r.an % 5 === 0, rs); } } // (standing still: as it was)
       // the wheels: they roll with its speed (& spin over it when it's digging), lean the way its axles do, and the fronts steer
       const tR = Math.atan2(rr - rl, 2 * zr), tF = Math.atan2(fr2 - fl2, 2 * zr);
       r.wheels.forEach((w) => { const i = w.i, su = r.su[i] || 0; r.sp[i] = (r.sp[i] || 0) + ((c.u || 0) / Math.max(0.2, w.wy || r.Rw) + ((c.sx && c.sx[i]) || 0)) * dR; const cam = (w.front ? (r.sas ? -tF : r.ttb ? -w.s * Math.asin(CL(su / (w.z + 0.14), -0.4, 0.4)) : -w.s * su * 0.35) : -tR) - w.s * r.cmb[w.front ? 0 : 1] + w.s * (r.dmg.cam[i] || 0);
         // (where its axle end or portal box holds it, as on the truck itself: see hubPose)
         const A = r.art, q0 = A && A.W && A.wt[0][i]; let lean = cam; w.w.position.y = w.wy + su;
-        if (q0) { let x = 0, y = 0, z = 0, l = 0; A.W[w.front ? 0 : 1].forEach(([k, v]) => { const q = A.wt[k][i]; x += q[0] * v; y += q[1] * v; z += q[2] * v; l += q[3] * v; }); lean = l - w.s * r.cmb[w.front ? 0 : 1] + w.s * (r.dmg.cam[i] || 0); if (r.ptl && (w.front || r.ptl.kR)) { kingSwing(w.s, lean, w.front ? vS : vRs, kgO); x += kgO[0]; y += kgO[1]; z += kgO[2]; } const p0 = w.p0 || (w.p0 = [w.w.position.x, w.w.position.z]); w.w.position.set(p0[0] + x, w.wy + su + y, p0[1] + z); }
+        if (q0) { let x = 0, y = 0, z = 0, l = 0; A.W[w.front ? 0 : 1].forEach(([k, v]) => { const q = A.wt[k][i]; x += q[0] * v; y += q[1] * v; z += q[2] * v; l += q[3] * v; }); lean = l - w.s * r.cmb[w.front ? 0 : 1] + w.s * (r.dmg.cam[i] || 0); const e = (r.ptl && (w.front || r.ptl.kR) ? -PZ.bell : 0) + (r.wOut ? r.wOut[w.front ? 0 : 1] : 0); if (e) { kingSwing(w.s, lean, w.front ? vS : vRs, kgO, e); x += kgO[0]; y += kgO[1]; z += kgO[2]; } const p0 = w.p0 || (w.p0 = [w.w.position.x, w.w.position.z]); w.w.position.set(p0[0] + x, w.wy + su + y, p0[1] + z); }
+        else if (r.wOut && r.wOut[w.front ? 0 : 1]) { kingSwing(w.s, cam, w.front ? vS : vRs, kgO, r.wOut[w.front ? 0 : 1]); const p0 = w.p0 || (w.p0 = [w.w.position.x, w.w.position.z]); w.w.position.x = p0[0] + kgO[0]; w.w.position.z = p0[1] + kgO[2]; }
         w.w.rotation.set(lean, (w.s < 0 ? Math.PI : 0) + (w.front ? vS : vRs), w.s > 0 ? -r.sp[i] : r.sp[i]); holdCaliper(w.w); });
       if (r.steer) r.steer.pivot.quaternion.setFromAxisAngle(r.steer.axis, -(c.steer || 0) * 15); shadeUnder(r, H, c, far);
       // its own cut-outs follow its body
@@ -26717,6 +26759,7 @@ function stopReplay() {
     const paved = A.loose ? !A.loose(d.x, d.z) : !A.desert, wetK = WX.rain.value, mudW = paved || SK ? 0 : WX.mud.value * wetK, wth = wetK > 0.35 ? 'rain' : 'dry';
     const TB = tireBrandOf(b), lug = (TREADS[TB.tread] || TREADS.ht).lug || 0, surf = A.surf ? A.surf(d.x, d.z) : null;
     const tF = tireOf(b, veh, 'F'), tRr = tireOf(b, veh, 'R'), tWidth = ((tF.width || 8.9) + (tRr.width || 8.9)) / 2, Rw = Math.max(0.2, rig.wy);
+    if (d.swB !== b) { d.swB = b; d.swK = rail ? [1, 1] : [sidewallGive(b, veh, tF, 'F'), sidewallGive(b, veh, tRr, 'R')]; }
     // (the grip of one tire on what it's on: the map's number × the surface × the tread, its studs, its pressure, the rain, how wide it is)
     const gripOf = (x, z, S, key, isF) => { const hd = S.hard, st = TB.snow ? (key === 'ice' ? TB.ice || 2.3 : SNOWY.has(key) ? TB.pack || 1.45 : hd ? TB.dry || 0.9 : 1) : 1, w = (isF ? tF.width : tRr.width) || tWidth;
       const psi = hd && A.loose ? 1 - 0.06 * soft - 0.07 * hard : 1 + 0.24 * soft - 0.34 * hard; // (aired down it lays more tread on loose ground & rock and squirms on pavement; rock hard it hardly touches either)
@@ -26799,7 +26842,7 @@ const sa = f ? (tanS ? Math.atan(tanS / Math.max(0.35, 1 + (0.6 * w.z * tanS) / 
       // car is even front to back: it can be kicked round & held there. A rail's narrow, square-edged fronts are made for nothing but steering)
       w.my = m0 * latK * (1 - 1.1 * lean * lean) * (car ? (f ? cgF : cgR).lat : 1) * (f ? (1 + (sandB ? 1.1 * edge : 0)) * (rail && !SK ? 1.15 : 1) : (1 - 0.6 * kno) * (sandB ? 1 - 0.45 * edge : 1) * (dryH && car ? 0.94 : dryH ? 1.1 * (diff !== 'open' && d.drift > 8 ? 1 - 0.08 * (1 - clp(Math.abs(d.u) / 20, 0, 1)) : 1) : 1));
       // (how soon it answers: the steering & its bushings give, so the fronts take more angle than the rears; soft tires are vaguer; a car's are crisper)
-      w.sx = S.sx * (1 + 0.3 * soft) / VT.stf; w.sy = (S.sy * (car ? 0.8 : 1) * (f ? 1.3 : dryH ? 0.95 : 0.9) * (1 + 0.38 * soft) * (f ? 1 : 1 + 0.8 * kno)) / VT.stf; w.sl = dryH && TB.slide ? 0.9 : S.slide; w.pl = S.plow; w.sp = SK && key !== 'snow' && key !== 'packed' ? Math.min(1.1, SK.spinK) : TB.tread === 'paddle' && !S.hard ? 1 : S.spin;
+      w.sx = S.sx * (1 + 0.3 * soft) / VT.stf; w.sy = (S.sy * (car ? 0.8 : 1) * (f ? d.swK[0] : d.swK[1]) * (f ? 1.3 : dryH ? 0.95 : 0.9) * (1 + 0.38 * soft) * (f ? 1 : 1 + 0.8 * kno)) / VT.stf; w.sl = dryH && TB.slide ? 0.9 : S.slide; w.pl = S.plow; w.sp = SK && key !== 'snow' && key !== 'packed' ? Math.min(1.1, SK.spinK) : TB.tread === 'paddle' && !S.hard ? 1 : S.spin;
       w.N0 = ((m * g * (f ? b_ : a_)) / L / 2) * Math.pow(((f ? tF.width : tRr.width) || tWidth) / (car ? 8.9 : 10.4), 0.3); w.I0 = I0; w.I = I0 + (w.dr ? Jd : 0);
       w.br = (f ? Fbr * bias : Fbr * (1 - bias)) * Rw * 0.5 + (crawlB * Rw) / 4 + (hold ? m * g * Rw * 0.5 : 0) + (hand && !f ? 1.6 * m0 * w.N0 * Rw : 0) + (burn && f ? 2 * m0 * w.N0 * Rw : 0);
       w.res = ((A.roll + S.rr) * m * g) / 4; if (SK && SK.r) resA -= SK.r[i] * w.z; w.wet = pond && !pond.ice && pond.y - hs[i] > 0.05 ? 1 : 0; if (w.wet) { w.mx *= 0.88; w.my *= 0.88; } // (the bed of a stream: silt & round stones)
@@ -28762,6 +28805,42 @@ function TelemetryPanel({ vehicle, geom, applied, effective, onClose, total, del
   );
 }
 
+// A wheel cut in half, front and rear, seen from behind: what the offset really does. The face on the hub (yellow) stays where it is; the barrel
+// and the tire shift around it. Everything in inches from the hub's face, + toward the street.
+function OffsetCut({ build: b, vehicle: v }) {
+  const cut = (ax) => {
+    const t = tireOf(b, v, ax), et = etOf(b, ax), sp = (ax === 'F' ? b.spacerF : b.spacerR) || 0, rw = rimWidthOf(b, t, ax), bs = backspaceIn(b, t, ax), st = b.car ? carTires({ car: true, tire: 'stock' }, v)[ax] : { dia: v.stockDia, width: v.stockWidth, rim: v.stockRim };
+    const xc = sp - et / 25.4, x0 = -(b.car ? CAR_OE_OFFSET_MM : OE_OFFSET_MM) / 25.4, R = t.dia / 2, rb = t.rim / 2, a = xc - rw / 2, z = xc + rw / 2, TH = 2, D = z + 0.4 - sp - TH, more = D - 1.2;
+    const conc = more >= 0 ? 0.8 + Math.min(more * 0.6, 2.3) : Math.max(0, Math.min(0.8, D - 0.16)), zr = z + 0.4 - Math.max(0.12, D - conc), zh = Math.max(zr - conc, sp + 0.95);
+    const S = 98 / Math.max(17, R + 0.6), X = (x) => (76 + x * S).toFixed(1), Y = (r) => (106 - r * S).toFixed(1), P = (pts) => pts.map(([x, r], i) => `${i ? 'L' : 'M'}${X(x)} ${Y(r)}`).join('');
+    const tire = (c, w, rim, r, q) => { const h = r - rim, e = Math.min(0.9, h * 0.2); return `M${X(c - q / 2)} ${Y(rim)}Q${X(c - w / 2)} ${Y(rim + h * 0.18)} ${X(c - w / 2)} ${Y(rim + h * 0.5)}L${X(c - w / 2)} ${Y(r - e)}Q${X(c - w / 2)} ${Y(r)} ${X(c - w / 2 + e)} ${Y(r)}L${X(c + w / 2 - e)} ${Y(r)}Q${X(c + w / 2)} ${Y(r)} ${X(c + w / 2)} ${Y(r - e)}L${X(c + w / 2)} ${Y(rim + h * 0.5)}Q${X(c + w / 2)} ${Y(rim + h * 0.18)} ${X(c + q / 2)} ${Y(rim)}Z`; };
+    const lim = innerLimit(b, v, ax) - x0, rub = xc - t.width / 2 < -lim, xf = x0 + st.width / 2 + 1 + (FIBERGLASS[ax === 'F' ? b.fiberF : b.fiberR] || FIBERGLASS.none).bulge + (b.flares ? 2 : 0) - hubShiftIn(b, ax);
+    const dim = (y, p, q, c) => <path d={`M${X(p)} ${y}L${X(q)} ${y}M${X(p)} ${y - 2.5}V${y + 2.5}M${X(q)} ${y - 2.5}V${y + 2.5}`} stroke={c} strokeWidth="1.2" fill="none" />;
+    return (
+      <div key={ax} className="min-w-0">
+        <svg viewBox="10 0 142 130" className="w-full block" role="img" aria-label={`${ax === 'F' ? 'Front' : 'Rear'} wheel cut open: ${et} mm offset, ${bs.toFixed(1)} inches of backspacing`}>
+          <path d={tire(x0, st.width, st.rim / 2, st.dia / 2, st.width * 0.72)} fill="none" stroke="rgba(255,255,255,.34)" strokeDasharray="3 2.5" />
+          <path d={`M${X(-lim)} ${Y(R)}V${Y(rb * 0.55)}`} stroke={rub ? '#f87171' : 'rgba(255,255,255,.4)'} strokeWidth={rub ? 2 : 1} />
+          <path d={`M${X(xf)} ${Y(R + 0.5)}V${Y(R - 5)}`} stroke={xc + t.width / 2 > xf ? '#fbbf24' : 'rgba(255,255,255,.4)'} strokeWidth="1" />
+          <path d={P([[-13, 1.5], [-1.9, 1.5], [-1.9, 6.3], [-1.2, 6.3], [-1.2, 3], [0, 3], [0, 0], [-13, 0]]) + 'Z'} fill="#5b6470" />
+          <path d={tire(xc, t.width, rb, R, rw)} fill="rgba(12,13,15,.9)" stroke={rub ? '#f87171' : 'rgba(255,255,255,.55)'} />
+          <path d={P([[sp, 0], [sp, 3.1], [zr - 1.1, rb - 0.8], [zr, rb - 0.5], [zh, 2.9], [zh, 0]]) + 'Z'} fill="#aeb5bf" />
+          <path d={P([[a - 0.4, rb + 0.7], [a, rb], [a + 1.1, rb - 0.15], [a + 1.9, rb - 0.9], [Math.max(a + 2.2, zr - 1.4), rb - 0.9], [Math.max(a + 2.6, zr - 0.2), rb - 0.3], [z, rb], [z + 0.4, rb + 0.7]])} fill="none" stroke="#dfe3e8" strokeWidth="2" strokeLinejoin="round" />
+          {sp > 0 && <rect x={X(0)} y={Y(3.1)} width={(sp * S).toFixed(1)} height={(3.1 * S).toFixed(1)} fill="#d97706" />}
+          <path d={`M${X(xc)} ${Y(R + 0.6)}V${Y(-0.9)}`} stroke="rgba(255,255,255,.75)" strokeDasharray="5 2 1.5 2" />
+          <path d={`M${X(sp)} ${Y(rb * 0.72)}V${Y(-2.6)}`} stroke="#fcd34d" strokeWidth="1.8" />
+          {dim(114, xc, sp, '#fcd34d')}{dim(123, xc - (rw + 1) / 2, sp, '#dfe3e8')}
+        </svg>
+        <div className="hud text-[12px] leading-tight text-center"><span className="text-white/55">{ax === 'F' ? 'Front' : 'Rear'} </span><b className="num text-amber-300">{et > 0 ? '+' : et < 0 ? '−' : ''}{Math.abs(et)} mm</b><span className="text-white/55"> · </span><b className="num text-white">{bs.toFixed(1)}"</b><span className="text-white/55"> back</span></div>
+      </div>);
+  };
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-2">{['F', 'R'].map(cut)}</div>
+      <Tip className="text-[12px] text-white/50 mt-1.5">Yellow is the face that bolts to the hub. It never moves: the barrel and tire shift around it. Offset runs from there to the wheel's middle (dashed), backspacing to its inner edge. The dashed tire is the factory one; the thin lines are the arm or frame inside and the fender outside.</Tip>
+    </div>);
+}
+
 function FitmentCard({ build, vehicle, geom }) {
   const T = computeTelemetry(build, vehicle, geom);
   const tone = TONE[T.fit.tone];
@@ -28776,12 +28855,13 @@ function FitmentCard({ build, vehicle, geom }) {
         <div className="absolute -top-1 w-1 h-3.5 bg-white rounded shadow transition-all duration-300" style={{ left: `calc(${pct}% - 2px)` }} />
       </div>
       <div className="mt-2 grid grid-cols-4 gap-1 text-center">
-        {[['Dia', `${T.tire.dia}"`], ['Width', `${T.tire.width}"`], ['Wheel', `${T.tire.rim}"`], ['Speedo', `${T.speedoAt60.toFixed(1)}`]].map(([k, v]) => (
+        {[['Dia', `${T.tire.dia}"`], ['Width', `${T.tire.width}"`], ['Wheel', `${T.tire.rim}×${T.rwF}"`], ['Speedo', `${T.speedoAt60.toFixed(1)}`]].map(([k, v]) => (
           <div key={k}><div className="text-[12px] text-white/50">{k}</div><div className="hud font-bold">{v}</div></div>
         ))}
       </div>
       {(() => { const s = window.apexStage && window.apexStage.steerInfo ? window.apexStage.steerInfo(build) : null; return s && (
         <div className="mt-2 pt-2 border-t border-white/10">
+          <div className="flex items-baseline justify-between"><span className="text-[12px] text-white/50">Room inside, front · rear</span><span className="hud font-bold">{[T.inF, T.inR].map((r, i) => <span key={i}>{i ? ' · ' : ''}<span className={r < 0 ? 'text-amber-300' : ''}>{r < 0 ? '−' : ''}{Math.abs(r).toFixed(1)}"</span></span>)}</span></div>
           <div className="flex items-baseline justify-between"><span className="text-[12px] text-white/50">Steering at full lock</span><span className={`hud font-bold ${s.deg < s.full - 8 ? 'text-amber-300' : ''}`}>{s.deg}°{s.deg < s.full ? ` of ${s.full}°` : ''}</span></div>
           <div className="flex items-baseline justify-between"><span className="text-[12px] text-white/50">Turning circle</span><span className="hud font-bold">{s.ft} ft</span></div>
           {s.deg < s.full && <div className="mt-1 text-[11.5px] leading-snug text-white/65">Tires this big reach the bumper corner, the rocker or the frame before full lock. Trimmed or fiberglass fenders, more lift and a narrower tire give some of it back.</div>}
@@ -31677,7 +31757,7 @@ const delta = buildPrice(effective, vehicle, damage) - total;
   // the ring & pinion and the transfer case (under Wheels & tires: big tires and gears go together)
   const gearItems = () => [{ kind: 'header', label: 'Axle gear ratios & transfer case' },
     { kind: 'custom', render: () => {
-      const t = tireSpec(applied.tire, vehicle), pr = portalRatio(applied), rec = AXLE_RATIOS.reduce((a, r) => (Math.abs(r - gearForTire(t.dia) / pr) < Math.abs(a - gearForTire(t.dia) / pr) ? r : a), AXLE_RATIOS[0]); // (portals gear it down at the hubs already)
+      const t = tireSpec(applied.tire, vehicle, applied.rimD), pr = portalRatio(applied), rec = AXLE_RATIOS.reduce((a, r) => (Math.abs(r - gearForTire(t.dia) / pr) < Math.abs(a - gearForTire(t.dia) / pr) ? r : a), AXLE_RATIOS[0]); // (portals gear it down at the hubs already)
       const row = (key, lbl) => (
         <div className="mb-2">
           <div className="hud text-[13px] text-white/55 mb-1">{lbl}</div>
@@ -31742,6 +31822,27 @@ const delta = buildPrice(effective, vehicle, damage) - total;
       ...pick('Whips', [['us', 'LED whips · US flags', 'Two LED whips on the back corners with flags.', 520], ['orange', 'LED whips · safety orange flags', '', 520], ['checker', 'LED whips · checkered flags', '', 520], ['black', 'LED whips · black flags', '', 520], ['plain', 'LED whips · no flags', '', 480], ['none', 'No whips', '', 0]], 'railWhips', 'Flag'),
       ...pick('Whip color', [['red', 'Red', '', 0], ['blue', 'Blue', '', 0], ['green', 'Green', '', 0], ['amber', 'Amber', '', 0], ['white', 'White', '', 0], ['rgb', 'Color-cycling RGB', '', 120]], 'railWhipColor', 'Palette') ] };
     return null;
+  };
+  // wheel diameter (a truck's: a car picks its own with the tires), width, offset and spacers: each its own setting, each axle by itself
+  const wheelFitRows = () => {
+    const car = !!applied.car, W = (p) => (!car && ownWheels(applied) ? { ...p, wheelStyle: vehicle.factoryWheel || 'factory-alloy16' } : p), T = (ax) => tireOf(applied, vehicle, ax), AX = [['F', 'Front'], ['R', 'Rear']];
+    const mm = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}`, sp = (s) => (!s ? '—' : car ? `${Math.round(s * 25.4)} mm` : `${s}"`);
+    const row = (label, value, vals, cur, fmt, patch) => ({ kind: 'custom', render: () => (
+      <div>
+        <div className="flex justify-between hud text-[12.5px]"><span className="text-white/80 font-semibold">{label}</span><span className="text-amber-300 font-bold num">{value}</span></div>
+        <div className="flex flex-wrap gap-1 mt-1.5" onMouseLeave={() => setPreview(null)}>
+          {vals.map((v) => <button key={String(v)} onMouseEnter={() => { UISound.hover(); setPreview(patch(v)); }} onClick={() => { UISound.select(); applyPatch(patch(v)); }}
+            className={`flex-1 min-w-[30px] rounded py-1 text-[11px] font-bold border ${cur === v ? 'bg-white text-black border-white' : 'border-white/15 text-white/75 hover:bg-white/10'}`}>{fmt(v)}</button>)}
+        </div>
+      </div>) });
+    const own = car ? 0 : tireSpec(applied.tire, vehicle).rim, least = portalOf(applied) ? 17 : Math.min(17, vehicle.stockRim), offs = WHEEL_OFFSETS.filter((o) => !!o.car === car).sort((p, q) => q.mm - p.mm);
+    return [{ kind: 'header', label: 'Wheel size & offset' },
+      { kind: 'custom', render: () => <OffsetCut build={effective} vehicle={vehicle} /> },
+      ...(car ? [] : [row('Wheel diameter', `${T('F').rim}"`, RIM_DIAS.filter((d) => d >= least && rimFitsTire(T('F').dia, d)), T('F').rim, (d) => `${d}"`, (d) => W({ rimD: d === own ? 0 : d }))]),
+      ...AX.map(([ax, n]) => { const t = T(ax), L = rimWidthsFor(t), oe = rimWidthOE(applied, t), c = rimWidthOf(applied, t, ax); return row(`${n} wheel width`, `${c}"`, L.length > 9 ? L.filter((w) => w % 1 === 0 || w === c) : L, c, (w) => `${w}`, (w) => W({ [`rimW${ax}`]: w === oe ? 0 : w })); }),
+      ...AX.map(([ax, n]) => { const k = `offset${ax}`, c = etOf(applied, ax); return row(`${n} offset`, `${mm(c)} mm · ${backspaceIn(applied, T(ax), ax).toFixed(1)}" backspacing`, offs.map((o) => o.id), (offs.find((o) => o.mm === c) || offs[0]).id, (id) => mm(offsetMM(id)), (id) => W({ [k]: id })); }),
+      ...AX.map(([ax, n]) => { const k = `spacer${ax}`, c = applied[k] || 0; return row(`${n} hub-centric spacers`, c ? sp(c) : 'none', car ? CAR_SPACERS : SPACERS, c, sp, (s) => ({ [k]: s })); }),
+      { kind: 'custom', render: () => { const u = (ax) => { const w = wheelShiftIn(effective, ax) * 2; return car ? `${w < 0 ? '−' : '+'}${Math.abs(w * 25.4).toFixed(0)} mm` : `${w < 0 ? '−' : '+'}${Math.abs(w).toFixed(1)}"`; }; return <Tip className="text-[12px] text-white/50">Track vs. factory: front {u('F')} · rear {u('R')}. Positive offset tucks the wheel in and looks flat; negative pushes it out and looks deep, steers heavier and leans less. A wider wheel holds the tread flatter and steers sharper.</Tip>; } }];
   };
   const carMenu = (category) => {
     const btnRow = (vals, cur, fmt, onPick, onHover) => (
@@ -31870,16 +31971,11 @@ const delta = buildPrice(effective, vehicle, damage) - total;
               {Object.entries(CALIPER_COLORS).map(([id, [n, hex]]) => <button key={id} title={n} onMouseEnter={() => setPreview({ caliperColor: id })} onClick={() => { UISound.select(); applyPatch({ caliperColor: id }); }} className={`w-6 h-6 rounded border ${(applied.caliperColor || 'factory') === id ? 'ring-2 ring-amber-400 border-white' : 'border-white/25'}`} style={{ background: hex }} />)}
             </div>
           </div>) },
-        { kind: 'header', label: 'Offset & spacers · front and rear' },
-        ...[['offsetF', 'Front wheel offset'], ['offsetR', 'Rear wheel offset']].map(([k, label]) => labeled(label, `${offsetMM(applied[k] || 'c45') > 0 ? '+' : ''}${offsetMM(applied[k] || 'c45')} mm`,
-          btnRow(offs.map((o) => o.id), applied[k] || 'c45', (id) => offs.find((o) => o.id === id).label.replace(' (factory)', ''), (id) => applyPatch({ [k]: id }), (id) => setPreview({ [k]: id })))),
-        ...[['spacerF', 'Front hub-centric spacers'], ['spacerR', 'Rear hub-centric spacers']].map(([k, label]) => labeled(label, mmOf(applied[k] || 0),
-          btnRow(CAR_SPACERS, applied[k] || 0, mmOf, (v) => applyPatch({ [k]: v }), (v) => setPreview({ [k]: v })))),
+        ...wheelFitRows(),
         { kind: 'header', label: 'Axle gears' },
         labeled(`Final drive (${vehicle.drive === 'FWD' ? 'front' : vehicle.drive === 'AWD' ? 'axle' : 'rear'} gears)`, `${(applied.finalCar || carSpecOf(vehicle).final).toFixed(2)}:1`, btnRow(carFinalsOf(vehicle).map((f) => f[0]), applied.finalCar || carSpecOf(vehicle).final, (v) => carFinalsOf(vehicle).find((f) => f[0] === v)[1], (v) => applyPatch({ finalCar: v }))),
         { kind: 'custom', render: () => <Tip className="text-[12px] text-white/50">Shorter gears (a bigger number) launch harder and pull each gear quicker; it hits the limiter sooner in top gear. The transmission's own gears are under Tuning.</Tip> },
-        { kind: 'header', label: 'Stance' },
-        { kind: 'custom', render: () => <Tip className="text-[12px] text-white/50">Lower offset and spacers push the wheels out to fill the arches (wider track, a little more stability; too far and they rub). Front track +{(wheelShiftIn(effective, 'F') * 2 * 25.4).toFixed(0)} mm · rear +{(wheelShiftIn(effective, 'R') * 2 * 25.4).toFixed(0)} mm.</Tip> },
+
       ] };
     }
     if (category === 'suspension') {
@@ -32554,33 +32650,12 @@ items = [
     defaultDesc = 'Hover a size to preview the tire, wheel, fender fitment and telemetry live.';
     const brands = {};
     Object.entries(WHEEL_STYLES).forEach(([id, w]) => { if (!w.factory && !w.car) (brands[w.brand] = brands[w.brand] || []).push([id, w]); });
-    const offRow = (key, label) => ({ kind: 'custom', render: () => (
-      <div>
-        <div className="flex justify-between hud text-[12.5px]"><span className="text-white/80 font-semibold">{label}</span><span className="text-amber-300 font-bold">{offsetMM(applied[key]) > 0 ? '+' : ''}{offsetMM(applied[key])} mm</span></div>
-        <div className="flex gap-1 mt-1.5" onMouseLeave={() => setPreview(null)}>
-          {WHEEL_OFFSETS.filter((o) => !o.car).map((o) => (
-            <button key={o.id} onMouseEnter={() => { UISound.hover(); setPreview({ [key]: o.id, ...(ownWheels(applied) ? { wheelStyle: vehicle.factoryWheel || 'factory-alloy16' } : {}) }); }}
-              onClick={() => { UISound.select(); applyPatch({ [key]: o.id, ...(ownWheels(applied) ? { wheelStyle: vehicle.factoryWheel || 'factory-alloy16' } : {}) }); }}
-              className={`flex-1 rounded py-1 text-[11px] font-bold border ${applied[key] === o.id ? 'bg-white text-black border-white' : 'border-white/15 text-white/75 hover:bg-white/10'}`}>{o.label.replace(' (factory)', '')}</button>
-          ))}
-        </div>
-      </div>
-    ) });
-    const spacerRow = (key, label) => ({ kind: 'custom', render: () => (
-      <div>
-        <div className="flex justify-between hud text-[12.5px]"><span className="text-white/80 font-semibold">{label}</span><span className="text-amber-300 font-bold">{applied[key] ? `${applied[key]}"` : 'none'}</span></div>
-        <div className="flex gap-1 mt-1.5" onMouseLeave={() => setPreview(null)}>
-          {SPACERS.map((s) => (
-            <button key={s} onMouseEnter={() => { UISound.hover(); setPreview({ [key]: s }); }} onClick={() => { UISound.select(); applyPatch({ [key]: s }); }}
-              className={`flex-1 rounded py-1 text-[11px] font-bold border ${(applied[key] || 0) === s ? 'bg-white text-black border-white' : 'border-white/15 text-white/75 hover:bg-white/10'}`}>{s ? `${s}"` : '—'}</button>
-          ))}
-        </div>
-      </div>
-    ) });
+
     items = [
       { kind: 'header', label: 'Tire size' },
-      ...TIRE_OPTIONS.map((t) => ({ kind: 'item', icon: 'CircleDot', price: t.price, installed: applied.tire === t.id, patch: { tire: t.id }, label: t.size ? t.size : `Stock ${vehicle.tire} (${stockTire.dia}")`, desc: t.desc })),
+      ...TIRE_OPTIONS.map((t) => ({ kind: 'item', icon: 'CircleDot', price: t.price, installed: applied.tire === t.id, patch: { tire: t.id, rimD: 0 }, label: t.size ? t.size : `Stock ${vehicle.tire} (${stockTire.dia}")`, desc: t.desc })),
       { kind: 'custom', render: () => <FitmentCard build={effective} vehicle={vehicle} geom={geom} /> },
+      ...wheelFitRows(),
       { kind: 'header', label: 'Tire brand & tread' },
       ...Object.entries(TIRE_BRANDS).filter(([, tb]) => !tb.car).map(([id, tb]) => ({ kind: 'item', icon: 'CircleDot', label: tb.brand ? `${tb.brand} ${tb.label}` : tb.label, price: tb.price, installed: (applied.tireBrand || 'oem') === id, patch: { tireBrand: id }, desc: `${tb.desc} Tread blocks & sidewall lettering modeled after the real tire (approximation).` })),
       ...padMenu(applied, applied.tireBrand),
@@ -32599,10 +32674,7 @@ items = [
           {[['#111214', 'Black'], ['#c9ccd0', 'Machined'], ['#b8892f', 'Bronze'], ['#c41e1e', 'Red'], ['#1f4fa3', 'Blue'], ['#e0661b', 'Orange'], ['#8dbb2f', 'Lime'], ['#7b2fbf', 'Purple'], ['#d4b11a', 'Gold'], ['#e8eaec', 'White']].map(([hex, n]) => <button key={hex} title={n} onClick={() => applyPatch({ beadColor: hex })} className={`w-7 h-7 rounded-full ring-1 ${applied.beadColor === hex ? 'ring-2 ring-amber-400' : 'ring-white/25'}`} style={{ background: hex }} />)}
         </div>
       ) }] : []),
-      { kind: 'header', label: 'Offset & spacers · front and rear separately' },
-      offRow('offsetF', 'Front wheel offset'), offRow('offsetR', 'Rear wheel offset'),
-      spacerRow('spacerF', 'Front hub-centric spacers'), spacerRow('spacerR', 'Rear hub-centric spacers'),
-      { kind: 'custom', render: () => <Tip className="text-[12px] text-white/50">Lower / negative offset pushes the tire out (wider stance, more poke & scrub radius). Front track +{(wheelShiftIn(effective, 'F') * 2).toFixed(1)}" · rear +{(wheelShiftIn(effective, 'R') * 2).toFixed(1)}" vs. factory.</Tip> },
+
       ...gearItems(),
     ];
   } else if (category === 'suspension') {

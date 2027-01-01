@@ -23387,7 +23387,7 @@ if (now < tReact) return; tReact = now + 200; const cs = GM.sirens(), zs = GM.on
           if (snap) { lastSnap = now; disposeRemoteTruck(r); Object.assign(r, snap, { bk: wantBk, fitWas: r.fit, src, tag: null, tagName: null, liveK: null, toyKey: null }); scene.add(r.g); BAT.add(r.g); carry(r.g); if (PREP.on) BAT.flush(r.g); /* (its thousand parts put together into a few, here instead of a bit a frame while you drive) */ if (!had && !(ctl.mode === 'ride' && ctl.host === r.id)) SHW.start(r); if (ctl.mode === 'ride' && ctl.host === r.id) cabinSides(r, true); }
       }
         if ((!r.g || r.warm) && r.target && !r.npc && now - r.first > 350) standBy(r, dt); if (!r.g || !r.target) return;
-        if (PREP.on && r.npc && !r.lodQ && (!MID.ok || r.ch)) { r.lodQ = true; r.midQ = MID.ok; lodJobs.push({ r, g: r.g, it: MID.ok ? MID.make(r) : lodMake(r) }); } // (nothing to wait for with these: they're made while the shaders are)
+        if (PREP.on && r.npc && !r.lodQ && (!MID.ok || (r.ch && r.ch.root.visible))) { r.lodQ = true; r.midQ = MID.ok; lodJobs.push({ r, g: r.g, it: MID.ok ? MID.make(r) : lodMake(r) }); } // (nothing to wait for with these: they're made while the shaders are)
         if (r.warm) { if (SHW.tick(r)) return; dropStand(r); }
 
         const RP = replay.on ? (replay.R && replay.R.get(r)) || null : null; if (replay.on ? !RP : r.npc && r.npc.hide) { r.g.visible = false; r.g.matrixWorldAutoUpdate = false; MID.show(r, false); if (r.lod) { r.lod.g.visible = false; r.lod.on = undefined; } if (r.sh) r.sh.visible = false; r.shown = null; r.trkM = null; r.fd = 1e9; return; }
@@ -24911,7 +24911,7 @@ if (SHK.a > 0.002 && drive.on && !replay.on) { SHK.t += dt; const a = SHK.a * 0.
   // someone else: built from their look (once it arrives — a default person after a moment for older versions), then on foot
   // where they are, at the wheel of their truck, or in the seat they've taken in someone's truck (yours included)
   function placeRemoteChar(r, dt, t) {
-      const now = performance.now(), wk = r.wantCk || (now - r.first > 2500 ? 'default' : null), want = wk && wk + ANAT.key; if (r.npc && (!r.g || ((awayR(r) || !(r.fd < 55)) && !(PREP.on && !r.ch)))) { if (r.ch) r.ch.root.visible = false; return; }
+      const now = performance.now(), wk = r.wantCk || (now - r.first > 2500 ? 'default' : null), want = wk && wk + ANAT.key; if (r.npc && (!r.g || ((awayR(r) || !(r.fd < 55)) && !(PREP.on && (!r.ch || (MID.ok && (!r.mid || r.mid.ch !== r.ch))))))) { if (r.ch) r.ch.root.visible = false; return; } /* (while the map's loading they sit down at the wheel wherever the car is: its far shape's made with them in it, instead of once without and, as you drive, once more) */
     if (r.ch && r.mid && r.mid.on && r.mid.ch === r.ch) { r.ch.root.visible = false; return; } // (they're in the car's own far shape)
     if (want && want !== r.chK && now - lastCharBuild > (PREP.on ? 0 : 150) && charReady(r.wantC, PREP.on ? (vjobs.length ? 45 : 120) : r.ch || r.npc ? 5 : 9)) { lastCharBuild = now; if (r.ch) r.ch.dispose(); r.ch = buildCharacter(r.wantC || {}); r.chK = want; scene.add(r.ch.root); BAT.add(r.ch.root); }
     const C = r.ch; if (!C) return; if (r.ppl) { PPL.draw(r.ppl, C, dt, t); return; } C.openCab = /Viper/.test(r.vk || '');
@@ -28405,7 +28405,7 @@ house.position.copy(model.holder.worldToLocal(truck.localToWorld(new T.Vector3()
     gfx.n++; gfx.s += raw;
     if (gfx.s < 6) return;
     const fps = gfx.n / gfx.s; gfx.n = gfx.s = 0;
-    if (fps < 26 && handlers.current.onSlow) handlers.current.onSlow(gfx.tier === 'cinematic' ? 'balanced' : gfx.tier === 'balanced' ? 'performance' : 'low', Math.round(fps));
+    if (fps < (gfx.tier === 'cinematic' ? 26 : 40) && !(fps > 28.5 && fps < 31.5) && handlers.current.onSlow) /* (an even 30 is the browser saving battery: a lighter picture wouldn't change that) */ handlers.current.onSlow(gfx.tier === 'cinematic' ? 'balanced' : gfx.tier === 'balanced' ? 'performance' : 'low', Math.round(fps));
   }
 
   const TOUCHES = ['pointerdown', 'pointermove', 'wheel', 'keydown'], onTouched = () => { touched = performance.now(); }; TOUCHES.forEach((k) => window.addEventListener(k, onTouched, { passive: true, capture: true }));
@@ -28781,10 +28781,30 @@ function GunBench({ spec, open, setOpen, pic, stats, pick, hover, hold }) {
     </div>)}
   </div>);
 }
+// ---- WHICH PRESET TO START WITH (2027-01). The first time the game's opened, the graphics card gets a job of a third of a second: a square million
+// pixels of the sort of work the game's surfaces are. How long that takes, next to the computer the game's made on, and the size of the window say what
+// each preset would take for a frame on the heaviest maps — the best one that leaves 60 frames a second is where you start
+// (ms on that computer, an RTX 3060: whatever the size, and for each million pixels; and the most pixels to a point of the screen)
+const GFX_COST = { cinematic: [3.6, 2.6, 2], balanced: [3, 1.05, 1.25], performance: [2.6, 0.85, 1], low: [2.2, 0.41, 1] };
+const gpuPass = () => { // (ms for the job; 0: can't tell, −1: no graphics card at work at all)
+  let gl = null; try { const c = document.createElement('canvas'); c.width = c.height = 4; gl = c.getContext('webgl2', { powerPreference: 'high-performance', antialias: false, depth: false, alpha: false }); if (!gl) return 0; const di = gl.getExtension('WEBGL_debug_renderer_info'); if (di && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(di.UNMASKED_RENDERER_WEBGL)))) return -1;
+    const p = gl.createProgram(), sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\n' + s); gl.compileShader(o); gl.attachShader(p, o); }; sh(gl.VERTEX_SHADER, 'void main() { vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0); gl_Position = vec4(p, 0.0, 1.0); }');
+    sh(gl.FRAGMENT_SHADER, 'precision highp float; uniform sampler2D t; uniform float k; out vec4 o; void main() { vec2 u = gl_FragCoord.xy / 256.0; vec3 a = vec3(k); for (int i = 0; i < 12; i++) { vec4 s = texture(t, u * (1.0 + float(i) * 0.17) + a.xy * 0.01); a = normalize(a * 0.7 + s.xyz * 1.3 - 0.35) + pow(abs(s.wzy), vec3(1.5 + a.x)); u += s.xy * 0.02; a = a / (1.0 + dot(a, a) * 0.2) + sqrt(abs(a.zxy)) * 0.1; } o = vec4(a, 1.0); }');
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return 0; gl.useProgram(p); const N = 256, S = 1024, d = new Uint8Array(N * N * 4); let r = 12345; for (let i = 0; i < d.length; i++) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; d[i] = r >>> 16; }
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); gl.generateMipmap(gl.TEXTURE_2D); const R = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, R); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, S, S); gl.activeTexture(gl.TEXTURE0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer()); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, R, 0); gl.viewport(0, 0, S, S); const k = gl.getUniformLocation(p, 'k'), px = new Uint8Array(4);
+    const run = (n) => { const t = performance.now(); for (let i = 0; i < n; i++) { gl.uniform1f(k, 0.1 + i * 0.01); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+    // (twice, and the difference: what it takes to ask doesn't count. A card that's had nothing to do runs at a ninth of its speed and takes a good half
+    // second of work to wake up: so on it goes till it's stopped getting faster, a second and a half at most)
+    run(1); const t0 = performance.now(), L = []; let n = 1, best = 1e9, at = t0; for (;;) { const a = run(n), v = (run(n * 3) - a) / (2 * n), now = performance.now(); if (a < 4 && n < 256) { n *= 2; at = Math.max(at, now - 150); continue; } L.push(v); if (v > 0 && v < best * 0.93) { best = v; at = now; } if (now - t0 > 1600 || (now - t0 > 700 && now - at > 350 && L.length > 6)) break; }
+    gpuPass.L = L.map((v) => +v.toFixed(3)); gpuPass.n = [n, Math.round(performance.now() - t0), Math.round(t0)]; const E = L.slice(-7).sort((a, b) => a - b); return Math.max(0, E[E.length >> 1]);
+  } catch (e) { return 0; } finally { const x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } };
+const pickGfx = (ms, w, h, dpr) => { const o = {}; let b = null; Object.keys(GFX_COST).forEach((q) => { const [a, m, top] = GFX_COST[q], r = Math.min(dpr, top); o[q] = ((a + m * (w * h * r * r) / 1e6) * 0.85 * ms) / 0.16; if (!b && o[q] <= 15) b = q; }); return [b || 'low', o]; };
 const defaultGfx = () => {
-  const n = navigator, mac = /Mac/i.test(n.platform || n.userAgent || '');
-  if (window.innerWidth < 768 || (n.deviceMemory && n.deviceMemory <= 4)) return 'performance';
-  return mac || (n.hardwareConcurrency && n.hardwareConcurrency <= 4) ? 'balanced' : 'cinematic';
+  const n = navigator, mac = /Mac/i.test(n.platform || n.userAgent || ''), ms = gpuPass(), T = ['cinematic', 'balanced', 'performance', 'low'], few = n.hardwareConcurrency && n.hardwareConcurrency <= 4;
+  let [q, est] = ms > 0 ? pickGfx(ms, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1) : [ms < 0 ? 'low' : mac ? 'balanced' : 'cinematic', null];
+  const top = window.innerWidth < 768 || (n.deviceMemory && n.deviceMemory <= 4) ? 2 : few ? 1 : 0; if (T.indexOf(q) < top) q = T[top]; // (little memory, a phone, few cores: not the heavy ones whatever the card can do)
+  window.__gfxPick = { ms, est, q }; return q;
 };
 
 // ---- CarPlay screen on the dash: a live canvas texture — status bar, app dock, and Now Playing for whatever the stereo is
@@ -33872,8 +33892,9 @@ if (RD) items = [
                     return (<div className="p-1">
                       {head('Graphics')}
                       {row('Quality', null, <>{seg(GFX_TIERS, quality, (id) => { setQuality(id); setGfxAuto(false); lsSet('apex-gfx-user', '1'); })}
-                        <div className="mt-1 text-[12px] text-white/50 leading-snug">{quality === 'cinematic' ? 'Ambient occlusion, bloom & depth of field — the prettiest and the heaviest.' : quality === 'balanced' ? 'No post-FX and fewer pixels — smooth on most laptops and Macs.' : quality === 'performance' ? '1× pixels, smaller shadows, only the headlights light the ground — for older or hot-running computers.' : 'Lightest: fewer pixels, sharpened back up. No live mirrors, no grass blades, less traffic — for weak computers.'}</div></>)}
-                      {tog('Lower the graphics automatically if it lags', gfxAuto, (v) => { setGfxAuto(v); lsSet('apex-gfx-user', v ? '0' : '1'); })}
+                        <div className="mt-1 text-[12px] text-white/50 leading-snug">{quality === 'cinematic' ? 'Ambient occlusion, bloom & depth of field — the prettiest and the heaviest.' : quality === 'balanced' ? 'No post-FX and fewer pixels — meant for most laptops and Macs.' : quality === 'performance' ? '1× pixels, smaller shadows, only the headlights light the ground — for older or hot-running computers.' : 'Lightest: fewer pixels, sharpened back up. No live mirrors, no grass blades, less traffic — for weak computers.'}</div></>)}
+                      <button onClick={() => { const q = defaultGfx(), e = (window.__gfxPick || {}).est; setQuality(q); setGfxAuto(true); lsSet('apex-gfx-user', '0'); setToast({ text: `Best for this computer: ${(GFX_TIERS.find(([id]) => id === q) || [])[1]}${e ? ` (about ${Math.max(1, Math.round(e[q]))} ms a frame for the graphics on the heaviest maps)` : ''}.` }); setTimeout(() => setToast(null), 5000); }} className="mx-1 mb-1 rounded px-2.5 py-1 hud text-[11.5px] font-semibold bg-white/5 text-white/75 hover:bg-white/10">Best for this computer</button>
+              {tog('Lower the graphics automatically if it lags', gfxAuto, (v) => { setGfxAuto(v); lsSet('apex-gfx-user', v ? '0' : '1'); })}
                       {row('Render distance', null, seg([[0.6, 'Short'], [1, 'Normal'], [1.6, 'Far'], [2.5, 'Very far']], settings.view, (v) => setS({ view: v })))}
                       {row('Upscaling', null, seg([['auto', 'Auto'], ['off', 'Off'], ['quality', 'Quality'], ['balanced', 'Balanced'], ['performance', 'Fast']], settings.up || 'auto', (v) => setS({ up: v })))}
                       <Tip className="text-[12px] text-white/50 -mt-1 mb-1.5">Like DLSS, on any graphics card: draws fewer pixels, rebuilds the edges and sharpens. Auto only steps in when the frame rate dips.</Tip>

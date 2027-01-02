@@ -82,6 +82,7 @@
 <!-- one file per car: its published figures and the room round its wheels, measured from its own model -->
 <script src="models/specs/dexus-isd.js" onerror="0"></script>
 <script src="models/specs/dmw-d3-d92.js" onerror="0"></script>
+<script src="models/specs/dmw-d3-d81.js" onerror="0"></script>
 <script src="models/specs/dord-d50-13-daptor.js" onerror="0"></script>
 <script src="models/specs/dord-d50-14.js" onerror="0"></script>
 
@@ -337,7 +338,7 @@ const CATALOG = {
       ] },
     ],
     'D3 Touring': [
-      { gen: 'D81', years: [2023, 2025], body: 'hatchback', fs: 'ifs', dims: [112.5, 189.1, 74.3, 57.6], trims: [
+      { gen: 'D81', years: [2023, 2025], body: 'hatchback', fs: 'ifs', dims: [112.5, 188.7, 74.9, 56.5], trims: [
         ['D3 Touring Competition xDrive', '3.0L Twin-Turbo I6', 503, 479, '275/35R19', 4.7, 13, 17, 11, 4045, 'AWD'],
       ], colors: [
         { name: 'Alpine White', hex: '#f2f2ef' }, { name: 'Black Sapphire Metallic', hex: '#101215', metallic: true }, { name: 'Brooklyn Grey Metallic', hex: '#8b8f92', metallic: true },
@@ -1314,7 +1315,7 @@ const STOCK_MODELS = {
   'DMW|D3|D92': { url: 'models/dmw-d3-d92-4.glb', ident: {}, prof: { car: true, detailed: true, realLamps: true, fix: d92Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     // (built from scratch: tools/build-d92.js, the same way as the ISD: two long doors with frameless glass, the rear side windows & the carbon roof are the body's)
     towerOut: 0.08, plateY: { rear: 0.787, out: 0.031 }, doorGroups: [/^door_fl_/, /^door_fr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
-  'DMW|D3 Touring|D81': { url: 'models/dmw-d3-touring-2.glb', ident: {}, prof: { car: true, detailed: true, realLamps: true, fix: d81Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+  'DMW|D3 Touring|D81': { url: 'models/dmw-d3-touring-3.glb', ident: {}, prof: { car: true, detailed: true, realLamps: true, fix: d81Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     // (built from scratch: tools/build-d81.js, the same way as the D92: four doors, a real hatch with its glass, spoiler, wiper & half of the lamps, an open cargo area behind the seats)
     towerOut: 0.13, plateY: { rear: 0.787, out: 0.031 }, doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
 };
@@ -3014,7 +3015,10 @@ const WROOM = (() => {
       if (F) for (let q = 1; q <= 12; q++) [1, -1].forEach((sg) => { pen(T, up, (sg * o.lock * q) / 12, r); if (r[0] > 0.003 && e.lockH === 1) e.lockH = (q - 1) / 12; if (r[1] > 0.003 && e.lockS === 1) e.lockS = (q - 1) / 12; }); o[ax] = e; });
     if (fits.size > 400) fits.clear(); fits.set(key, o); return o; };
   const at = (f, ax, travel, st, res) => { const A = table(f, ax), u = THREE.MathUtils.clamp((st / f.lock + 1) / 2, 0, 1) * (NS - 1), w = THREE.MathUtils.clamp(travel / (f.truck ? f[ax].B + 0.05 : BUMP), 0, 1) * (NB - 1), i = Math.min(NS - 2, Math.floor(u)), j = Math.min(NB - 2, Math.floor(w)), p = u - i, q = w - j; for (let k = 0; k < 2; k++) { const g = (a, c) => A[(a * NB + c) * 2 + k]; res[k] = (g(i, j) * (1 - p) + g(i + 1, j) * p) * (1 - q) + (g(i, j + 1) * (1 - p) + g(i + 1, j + 1) * p) * q; } return res; };
-  return { fit, truck, at, pen, tire, cfg };
+  // the rubber bump stops a car leaves the factory with end its travel just before a factory tire would reach the body at the height it sits at
+  // (m, front & rear): bigger tires, more poke or a car on the floor can still touch
+  let sb = null, sv = null, so = null; const stops = (b, v) => { if (b === sb && v === sv) return so; sb = b; sv = v; so = null; if (!b.car || !cfg(v)) return null; const q = fit({ ...b, wheelStyle: 'model', carRim: 0, tireWF: 0, tireWR: 0, tireAF: 0, tireAR: 0, offsetF: 'stock', offsetR: 'stock', spacerF: 0, spacerR: 0, camberF: 0, camberR: 0 }, v); if (q) so = [q.F.bump, q.R.bump].map((x) => Math.max(1.05, x) * INCH - 0.005); return so; };
+  return { fit, truck, at, pen, tire, cfg, stops };
 })();
 // the tire on an axle (trucks: one size all round)
 // (paddles come in different heights & counts: n of them, h metres tall; k: how much more sand they move)
@@ -10154,7 +10158,7 @@ if (hp === 'gun' && pk > 0.5) { // the gun in this hand: barrel along the aim (t
   own.push({ dispose: () => { WND.heal(me); WND.free(WS); } });
   // (how low any part of you reaches, in the world: for lying & falling on the ground as you are)
   const low = () => { root.updateMatrixWorld(true); let y = 1e9; const at = (g, x, h, z, r) => { y = Math.min(y, g.localToWorld(lowV.set(x, h, z)).y - r * s); }; at(pelvis, 0, 0, 0, 0.13); at(chest, 0, 0.2, 0, 0.13); at(chest, 0, 0.36, 0, 0.12); at(head, 0, 0.05, 0, 0.11); legs.forEach((L) => { at(L.foot, 0, -0.03, -0.05, 0.03); at(L.foot, 0, -0.03, 0.12, 0.03); at(L.lo, 0, 0, 0, 0.06); }); arms.forEach((A) => { at(A.hand, 0, 0, 0, 0.04); at(A.lo, 0, 0, 0, 0.045); }); return y; }, lowV = V3();
-  const me = { root, update, dispose, low, joints, arms, held, stow: (v) => { stowed = v; }, knife: KN, wnd: WS, gw: HF ? gw : null, hold: HOLD, HANDS, legs, headG: head, hf: HF, lod, lodK: () => lodK, ak: ANAT.key, raw: spec, dim: { s, S: [BB.S[0], BB.S[1] - 0.98, BB.S[2]], H: [BB.H[0], BB.H[1] - 0.92, 0], hy: head.position.y, W }, scale: s, height: Hm, eye: () => { head.updateWorldMatrix(true, false); return head.localToWorld(V3(0, 0.016, 0.092)); }, setHeadVisible: (on) => { headVis = !!on; head.visible = headVis && !headless; }, spec: c,
+  const me = { root, update, dispose, low, joints, arms, held, stow: (v) => { stowed = v; }, knife: KN, wnd: WS, gw: HF ? gw : null, hold: HOLD, HANDS, legs, headG: head, hf: HF, lod, lodK: () => lodK, ak: ANAT.key, raw: spec, dim: { s, S: [BB.S[0], BB.S[1] - 0.98, BB.S[2]], H: [BB.H[0], BB.H[1] - 0.92, 0], hy: head.position.y, W }, scale: s, height: Hm, eye: () => { head.updateWorldMatrix(true, false); return head.localToWorld(V3(0, 0.016, 0.092)); }, setHeadVisible: (on) => { headVis = !!on; head.visible = headVis && !headless; }, headShown: () => headVis, spec: c,
     // the head gone (a shotgun, close): the stump on the shoulders — or whole again
     headOff: (on) => { if (!!on === headless) return; headless = !!on; if (stumpG) { chest.remove(stumpG); stumpG.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); stumpG.userData.own.forEach((m) => m.dispose()); stumpG = null; } if (headless) { stumpG = GORE.stump(BB.nkR * 0.94); stumpG.position.set(0, 0.6, -0.008); chest.add(stumpG); } head.visible = headVis && !headless; }, isHeadless: () => headless,
     neckAt: () => { chest.updateWorldMatrix(true, false); return chest.localToWorld(V3(0, 0.62, -0.008)); }, neckUp: () => V3(0, 1, 0).transformDirection(chest.matrixWorld),
@@ -17415,7 +17419,7 @@ let tick = 0; function update() { let any = false; tick++; roots.forEach((R) => 
         R.G.forEach((G) => { let vis = 0; const gone = needUv(G.mat) !== G.uv || G.mat.transparent || !G.mat.visible || !plain(G.mat) || G.mat.alphaTest > 0, L = G.recs; for (let i = 0; i < L.length; i++) { const r = L[i]; if (r.dead) continue; const m = r.m; const mt = m.material; if (gone || (G.pal ? Array.isArray(mt) || mt.transparent || !mt.visible || mt.alphaTest > 0 || palOf(mt) !== G.mat : mt !== G.mat) || m.geometry !== r.geo || vOf(r.geo) !== r.v) { drop(r); continue; }
             if (r.s === st) { vis++; continue; } if (!r.z) { r.z = true; arr.fill(0, r.i * 16, r.i * 16 + 16); } let p = m; while (p && p !== R.root) p = p.parent; if (!p) drop(r); } // (hidden — or not on the truck any more)
           G.mesh.visible = vis > 0; G.mesh.castShadow = G.cast && sh; if (G.lo) G.lo.castShadow = G.mesh.castShadow; }); R.whole = dn === drops; if (R.S) { const L = R.S.recs; for (let i = 0; i < L.length; i++) { const r = L[i]; if (r.dead) continue; const m = r.m, mt = m.material; if (m.geometry !== r.geo || vOf(r.geo) !== r.v || m.__bt !== undefined || Array.isArray(mt) || mt.alphaTest > 0) { dropS(r); continue; } if ((r.s !== st || !m.castShadow || !mt.visible) && !r.z) zeroS(r); } } }); /* (something's just left its batch: this once the vehicle's gone through in full, or that part would be missing) */ if (any) BT.tex.needsUpdate = true; }
-    if (BT.ok) { const was = scene.onBeforeRender, end = scene.onAfterRender; scene.onBeforeRender = (...a) => { kidsBack(); was.apply(scene, a); update(); roots.forEach((R) => { if (R.G.size && R.fr === BAT.fr && R.whole && !R.root.__rigid && shown(R)) kidsOf(R); }); }; scene.onAfterRender = (...a) => { kidsBack(); end.apply(scene, a); }; }
+    if (BT.ok) { const was = scene.onBeforeRender, end = scene.onAfterRender; scene.onBeforeRender = (...a) => { kidsBack(); was.apply(scene, a); update(); roots.forEach((R) => { if (R.G.size && R.fr === BAT.fr && R.whole && !R.root.__rigid && R.root !== BAT.raw && shown(R)) kidsOf(R); }); }; /* (raw: something of it that was hidden when its list was made is showing for this one picture) */ scene.onAfterRender = (...a) => { kidsBack(); end.apply(scene, a); }; }
 // (lists of numbers a shader takes — the cut-outs, the sky's light: 230 of them went to the graphics card again every frame, the same as before. Each
 // is looked at once a picture, and sent on only if something in it changed)
 const sum = (v) => { let h = 0; const a = v[0]; if (typeof a === 'number') for (let i = 0; i < v.length; i++) h = h * 1.0000119 + v[i] * (i + 1.37); else if (a.elements) for (let i = 0; i < v.length; i++) { const e = v[i].elements; for (let j = 0; j < e.length; j++) h = h * 1.0000119 + e[j] * (j + 1.37); } else for (let i = 0; i < v.length; i++) { const q = v[i]; h = h * 1.0000119 + q.x * 1.37 + q.y * 2.71 + (q.z === undefined ? 0 : q.z * 4.13) + (q.w === undefined ? 0 : q.w * 7.77); } return h; };
@@ -20259,16 +20263,21 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
     const FR = FRESHENERS[b.freshener] || FRESHENERS.none, rv = Z.rearview || [];
     if (FR.shape && rv.length) {
       const rb = boxOf(rv), piv = new THREE.Group(); piv.position.set((rb.min.x + rb.max.x) / 2 - 0.01, rb.min.y + 0.004, (rb.min.z + rb.max.z) / 2); body.add(piv);
-      const str = mk(new THREE.CylinderGeometry(0.0008, 0.0008, 0.075, 4), new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.9 })); str.position.y = -0.0375; piv.add(str);
-      const sh = new THREE.Shape(), w = 0.032;
-      if (FR.shape === 'tree') { sh.moveTo(0, 0); [[0.45, 0.22], [0.25, 0.22], [0.7, 0.5], [0.35, 0.5], [1, 0.85]].forEach(([hw, yy]) => sh.lineTo(-hw * w, -yy * 0.075)); sh.lineTo(-0.12 * w, -0.075); sh.lineTo(-0.12 * w, -0.088); sh.lineTo(0.12 * w, -0.088); sh.lineTo(0.12 * w, -0.075); [[1, 0.85], [0.35, 0.5], [0.7, 0.5], [0.25, 0.22], [0.45, 0.22]].forEach(([hw, yy]) => sh.lineTo(hw * w, -yy * 0.075)); sh.closePath(); }
-      else if (FR.shape === 'palm') { sh.moveTo(-0.004, -0.02); sh.lineTo(0.004, -0.02); sh.lineTo(0.006, -0.085); sh.lineTo(-0.006, -0.085); sh.closePath(); const fr2 = new THREE.Shape(); fr2.absellipse(0, -0.02, 0.034, 0.014, 0, Math.PI * 2, false); sh.holes = []; const g2 = new THREE.ShapeGeometry([sh, fr2]); const card2 = mk(g2, new THREE.MeshStandardMaterial({ color: FR.color, roughness: 0.85, side: THREE.DoubleSide })); card2.position.y = -0.075; piv.add(card2); }
-      else { sh.absarc(0, -0.04, 0.036, 0, Math.PI * 2, false); }
-      if (FR.shape !== 'palm') {
-        const mat2 = FR.shape === 'dgc' ? new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (x, cw, ch) => { x.fillStyle = '#111214'; x.fillRect(0, 0, cw, ch); x.fillStyle = '#f2b705'; x.font = 'bold 34px Arial'; x.textAlign = 'center'; x.fillText('DAYGO', 64, 58); x.fillStyle = '#29b6f6'; x.font = 'bold 22px Arial'; x.fillText('CUSTOMS', 64, 86); }), roughness: 0.8, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ color: FR.color, roughness: 0.85, side: THREE.DoubleSide });
-        const cg = new THREE.ShapeGeometry(sh, 16); if (FR.shape === 'dgc') { const uv = cg.attributes.uv, p = cg.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 0.072 + 0.5, (p.getY(i) + 0.04) / 0.072 + 0.5); }
-        const card = mk(cg, mat2); card.position.y = -0.075; card.rotation.y = Math.PI / 2; piv.add(card); // (facing the driver)
-      }
+      // (a die-cut card with real thickness, printed on both faces so it reads the right way round from inside & outside, on a loop of elastic)
+      const L0 = 0.058, pts = [], w = 0.032, P2 = (x, y) => pts.push([x, y]);
+      if (FR.shape === 'tree') { const h = [[0.1, 0], [0.45, 0.22], [0.25, 0.22], [0.7, 0.5], [0.35, 0.5], [1, 0.85], [0.14, 0.89], [0.14, 1.03]]; h.forEach(([a, c]) => P2(a * w, -c * 0.082)); h.slice().reverse().forEach(([a, c]) => P2(-a * w, -c * 0.082)); }
+      else if (FR.shape === 'palm') { P2(0.0075, -0.094); P2(0.0055, -0.07); P2(0.0042, -0.046); const cx = 0, cy = -0.034, N = 7; for (let i = 0; i < N; i++) { const a = -0.62 + (i / (N - 1)) * (Math.PI + 1.24), da = (Math.PI + 1.24) / (N - 1) / 2, at = (t, r, dr = 0) => P2(cx + Math.cos(t) * r * 1.06, cy + Math.sin(t) * r * 0.94 - dr); at(a - da * 0.62, 0.022, 0); at(a, 0.036, 0.0035); at(a + da * 0.62, 0.022, 0); if (i < N - 1) at(a + da, 0.0105); } P2(-0.0042, -0.046); P2(-0.0035, -0.07); P2(-0.0045, -0.094); }
+      else for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; P2(Math.sin(a) * 0.036, -0.036 + Math.cos(a) * 0.036); }
+      const S0 = 0.1, px = (x) => (x / S0 + 0.5) * 256, py = (y) => (-y / S0 + 0.03) * 256, word = { pine: 'PINE', black: 'BLACK ICE', cherry: 'CHERRY' }[b.freshener] || '';
+      const tex = canvasTex(256, 256, (x) => { const path = () => { x.beginPath(); pts.forEach((q, i) => (i ? x.lineTo(px(q[0]), py(q[1])) : x.moveTo(px(q[0]), py(q[1])))); x.closePath(); }; x.fillStyle = '#ece6d6'; x.fillRect(0, 0, 256, 256); path(); x.fillStyle = FR.color; x.fill(); x.textAlign = 'center';
+        if (FR.shape === 'palm') { x.strokeStyle = 'rgba(70,45,5,.55)'; x.lineWidth = 2; for (let i = 0; i < 7; i++) { const a = -0.62 + (i / 6) * (Math.PI + 1.24); x.beginPath(); x.moveTo(px(0), py(-0.034)); x.lineTo(px(Math.cos(a) * 0.033), py(-0.034 + Math.sin(a) * 0.029 - 0.002)); x.stroke(); } for (let i = 0; i < 7; i++) { x.beginPath(); x.moveTo(px(-0.005), py(-0.051 - i * 0.0062)); x.lineTo(px(0.0065), py(-0.053 - i * 0.0062)); x.stroke(); } }
+        if (FR.shape === 'tree') { x.fillStyle = 'rgba(255,255,255,.14)'; [[0.45, 0.22, 0.25], [0.7, 0.5, 0.35], [1, 0.85, 0.45]].forEach(([a, c, k]) => { x.beginPath(); x.moveTo(px(-a * w), py(-c * 0.082)); x.lineTo(px(a * w), py(-c * 0.082)); x.lineTo(px(a * w * 0.8), py(-(c - 0.06) * 0.082)); x.lineTo(px(-a * w * 0.8), py(-(c - 0.06) * 0.082)); x.fill(); }); x.fillStyle = '#f4f0e4'; x.font = 'bold ' + (word.length > 6 ? 17 : 22) + 'px Arial'; x.fillText(word, 128, py(-0.0595)); }
+        if (FR.shape === 'round') { x.strokeStyle = '#3c5a78'; x.lineWidth = 4; x.beginPath(); x.arc(128, py(-0.036), 76, 0, 7); x.stroke(); x.fillStyle = '#3c5a78'; x.font = 'bold 30px Arial'; x.fillText('NEW CAR', 128, py(-0.036) + 4); x.font = 'bold 18px Arial'; x.fillText('SCENT', 128, py(-0.036) + 28); }
+        if (FR.shape === 'dgc') { x.fillStyle = '#f2b705'; x.font = 'bold 44px Arial'; x.fillText('DAYGO', 128, py(-0.036) + 4); x.fillStyle = '#29b6f6'; x.font = 'bold 27px Arial'; x.fillText('CUSTOMS', 128, py(-0.036) + 36); }
+        path(); x.strokeStyle = '#ece6d6'; x.lineWidth = FR.shape === 'dgc' ? 3 : 7; x.stroke(); x.fillStyle = '#1a1a1a'; x.beginPath(); x.arc(128, py(-0.0042), 3, 0, 7); x.fill(); });
+      const sh = new THREE.Shape(pts.map((q) => new THREE.Vector2(q[0], q[1]))), cg = new THREE.ExtrudeGeometry(sh, { depth: 0.0016, bevelEnabled: false }); cg.translate(0, 0, -0.0008); cg.clearGroups(); { const uv = cg.attributes.uv, p = cg.attributes.position, n = cg.attributes.normal; for (let i = 0; i < uv.count; i++) { const k = n.getZ(i); if (Math.abs(k) < 0.5) uv.setXY(i, 0.01, 0.01); else uv.setXY(i, (k > 0 || FR.shape === 'palm' ? 1 : -1) * p.getX(i) / S0 + 0.5, 1 - (-p.getY(i) / S0 + 0.03)); } }
+      const card = mk(cg, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })); card.position.y = -L0; card.rotation.y = Math.PI / 2; piv.add(card); // (facing the driver)
+      { const sm0 = new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.9 }); [1, -1].forEach((s) => { const y0 = 0.004, y1 = -L0 - 0.0042, z0 = s * 0.0075, l = Math.hypot(y0 - y1, z0), c = mk(new THREE.CylinderGeometry(0.0007, 0.0007, l, 5), sm0); c.position.set(0, (y0 + y1) / 2, z0 / 2); c.rotation.x = Math.atan2(z0, y0 - y1); piv.add(c); }); }
       piv.traverse((o) => { o.userData.noScan = true; o.castShadow = false; });
       carKit.fresh = { piv, a: 0, va: 0, bb: 0, vb: 0, pPrev: null, vPrev: null, accS: null };
     }
@@ -20312,18 +20321,26 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
         gp.traverse((o) => { o.userData.noScan = true; }); grp.add(gp); return gp; };
       // (where the model has its own plates — the dummy plates the artist put on, developer mode only — that's the spot)
       const ownPlate = (rearEnd) => { let best = null; (model.badges || []).forEach((m) => { const mt = m.userData.baseMat || m.material, nm = `${m.name} ${(Array.isArray(mt) ? mt[0] : mt).name}`; if (!/plate|nummernschild/i.test(nm)) return;
-        const bx = boxOf([m]); if (bx.isEmpty()) return; const c = bx.getCenter(V(0, 0, 0)), sz = bx.getSize(V(0, 0, 0)); if (sz.x > 0.3 || sz.y > 0.25 || sz.z > 0.7 || (c.x < 0) !== rearEnd) return; best = c; }); return best; };
+        const bx = boxOf([m]); if (bx.isEmpty()) return; const c = bx.getCenter(V(0, 0, 0)), sz = bx.getSize(V(0, 0, 0)); if (sz.x > 0.3 || sz.y > 0.25 || sz.z > 0.7 || (c.x < 0) !== rearEnd) return; if (!rearEnd && (sz.z < 0.24 || Math.abs(c.z) > 0.15 || c.x < P.front - 0.4)) return; best = c; }); return best; }; // (an emblem or a door's script can share the plate's material)
       if (b.plateRear !== false) {
         const tl = boxOf([...(Z.taillights || []), ...(Z.tailLens || [])]), rear = [...(Z.trunk || []), ...(Z.rearBumper || []), ...model.probeTargets.filter((m) => !(Z.trunk || []).includes(m))], op = ownPlate(true);
         const py = (model.prof && model.prof.plateY) || {}, y = py.rear || (op ? op.y : tl.isEmpty() ? P.rearBumperY + 0.3 : tl.min.y - 0.095), hit = hitN(rear, [P.rear - 1, y, 0], [1, 0, 0]);
         if (hit) plate((Z.trunk || []).includes(hit.obj) ? lid : body, hit, 0.006 + (py.out || 0)); /* (out: held off a recess that's lower than the plate is tall) */
       }
       if (b.plateFront && !suvPlate) {
-        const fb = boxOf(Z.frontBumper || []), gb = boxOf(Z.grille || []), mnt = b.plateFrontMount || 'center', fl = [...(Z.frontBumper || []), ...(Z.fbLower || []), ...(Z.grille || []), ...(Z.fogs || [])], op = ownPlate(false);
+        const fb = boxOf(Z.frontBumper || []), gb = boxOf(Z.grille || []), mnt = b.plateFrontMount || 'center', fl = [...(Z.frontBumper || []), ...(Z.fbLower || []), ...(Z.grille || []), ...(Z.grilleFrame || []), ...(Z.fogs || [])], op = ownPlate(false);
         const yC = op ? op.y : THREE.MathUtils.clamp(gb.isEmpty() ? fb.min.y + 0.2 : gb.min.y - 0.085, fb.min.y + 0.12, fb.max.y - 0.12);
         const at = { center: [yC, 0, 0.012], low: [fb.min.y + 0.1, 0, 0.012], high: [yC + 0.07, 0, 0.012], left: [yC, -0.3, 0.012], right: [yC, 0.3, 0.012], hook: [fb.min.y + 0.15, 0.42, 0.06] }[mnt] || [yC, 0, 0.012];
-        const hit = hitN(fl, [P.front + 1, at[0], at[1]], [-1, 0, 0]);
-        if (hit) { if (mnt === 'hook') hit.n.set(1, 0, 0.35).normalize(); plate(body, hit, at[2]); }
+        let hit = hitN(fl, [P.front + 1, at[0], at[1]], [-1, 0, 0]);
+        if (!hit || hit.p.x < P.front - 0.45) for (let k = 1; k < 7 && (!hit || hit.p.x < P.front - 0.45); k++) { const q = hitN(fl, [P.front + 1, at[0] + [0, 0.05, -0.05, 0.085, -0.085, 0.085][k - 1], at[1] + (k === 1 ? 0.12 : 0)], [-1, 0, 0]); if (q) { q.p.y = at[0]; q.p.z = at[1]; hit = q; } } // (over an opening: what's round it holds the plate)
+        if (hit) {
+          // (it lies across whatever stands out furthest behind it — a grille's frame, a duct's edge — turned to lean on both sides of that)
+          const pts = []; for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) { const q = hitN(fl, [P.front + 1, at[0] + j * 0.044, at[1] + i * 0.055], [-1, 0, 0]); if (q) pts.push([i, q.p]); }
+          const side = (s) => { const L = pts.filter(([i, q]) => i * s >= 2 && hit.p.x - q.x < 0.12).map(([, q]) => q).sort((c, d) => d.x - c.x); return L[0] || null; }, qa = side(-1), qb = side(1);
+          if (mnt === 'hook') hit.n.set(1, 0, 0.35).normalize(); else if (qa && qb) hit.n.set(1, 0, THREE.MathUtils.clamp(-(qb.x - qa.x) / (qb.z - qa.z), -0.75, 0.75)).normalize();
+          const out = pts.reduce((m, [, q]) => Math.max(m, V(q.x - hit.p.x, 0, q.z - hit.p.z).dot(hit.n)), 0);
+          plate(body, hit, Math.max(at[2], out + 0.011));
+        }
       }
     }
     lid.traverse((o) => { if (o.isMesh) o.userData.noScan = true; });
@@ -28176,6 +28193,7 @@ function stopReplay() {
     const tv = car ? { front: CS.travel[0] - lowerIn * 0.35, rear: CS.travel[1] - lowerIn * 0.35 } : rail ? RS.travel : wheelTravel(b);
     const zeta = car ? CS.zeta + (CS.adj ? ((b.damping ?? 0.5) - 0.5) * 0.2 : 0) : rail ? RS.zeta : dampingOf(b), upF = bumpShare(tv.front), upR = bumpShare(tv.rear); // (long travel is set up with more up-travel)
     const trv = [vtN(VT, 'trv', true, 1, 0.5, 1.3), vtN(VT, 'trv', false, 1, 0.5, 1.3)], droop = [tv.front * (1 - upF), tv.rear * (1 - upR)].map((v, i) => v * INCH * trv[i]), bump = [tv.front * upF, tv.rear * upR].map((v, i) => v * INCH * trv[i]);
+    { const ST = car ? WROOM.stops(b, veh) : null; if (ST) { bump[0] = Math.min(bump[0], ST[0]); bump[1] = Math.min(bump[1], ST[1]); } }
     const dr = (i) => droop[fr[i] ? 0 : 1], bp = (i) => bump[fr[i] ? 0 : 1];
     // what each tire is really carrying right now (the four-corner suspension's tire forces, last step; 0 = off the ground)
     const share = (i) => (d.air ? 0 : d.ws && d.ws[i] ? THREE.MathUtils.clamp(d.ws[i].Ft / ((m * AIR_G) / 4), 0, 2) : 1);
@@ -29306,7 +29324,7 @@ house.position.copy(model.holder.worldToLocal(truck.localToWorld(new T.Vector3()
         const px = (x.h / d) * cam.projectionMatrix.elements[5] * H * 0.5; if (px < 11) return; const every = (cab ? (gfx.tier === 'cinematic' ? (px > 60 ? 6 : px > 26 ? 24 : 80) : px > 60 ? 32 : px > 26 ? 64 : 120) : px > 60 ? 60 : px > 26 ? 220 : 500) * (ema > 0.03 ? 2 : 1), /* (from outside they're a few pixels: from the driver's seat they're live) */ k = (now - x.last) / every; if (k >= top) { p2 = pick; t2 = top; top = k; pick = x; } else if (k >= t2) { t2 = k; p2 = x; } });
       if (!pick || (ema > 0.045 && (skip = !skip))) return; shot(pick, now); if (p2 && gfx.tier === 'cinematic' && ema < 0.0195 && MS.n > 30 && MS.t / MS.n < 4) shot(p2, now); /* (a quick computer keeps two of them live in every frame) */ }
       function shot(x, now, yaw) { const c = x.cam, pr = x.mesh.parent; c.position.copy(x.at).applyMatrix4(pr.matrixWorld); pr.getWorldQuaternion(q1); c.quaternion.copy(q1).multiply(x.q); if (yaw) { c.quaternion.premultiply(q1.setFromAxisAngle(v1.set(0, 1, 0), yaw)); } c.updateMatrixWorld(true);
-      const hid = [speedLn, x.mesh].filter((o) => o && o.visible), rt0 = renderer.getRenderTarget(), sm = renderer.shadowMap.autoUpdate, ac = renderer.autoClear, mu = scene.matrixWorldAutoUpdate, t0 = performance.now(); scene.matrixWorldAutoUpdate = false; hid.forEach((o) => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; renderer.autoClear = true; renderer.setRenderTarget(x.rt); BAT.mir = true; STD.go(MIR_CAB.v ? 22 : 9, 1); try { renderer.render(scene, c); } finally { STD.off(); } BAT.mir = false; renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = sm; renderer.autoClear = ac; scene.matrixWorldAutoUpdate = mu; hid.forEach((o) => { o.visible = true; }); MS.t += performance.now() - t0; MS.n++; MS.calls = renderer.info.render.calls; x.last = now; x.drawn = true; x.mesh.visible = true;
+      const hid = [speedLn, x.mesh].filter((o) => o && o.visible), rt0 = renderer.getRenderTarget(), sm = renderer.shadowMap.autoUpdate, ac = renderer.autoClear, mu = scene.matrixWorldAutoUpdate, t0 = performance.now(); scene.matrixWorldAutoUpdate = false; hid.forEach((o) => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; renderer.autoClear = true; renderer.setRenderTarget(x.rt); BAT.mir = true; const hd0 = meC && meC.root.visible && meC.headShown && !meC.headShown(); if (hd0) { meC.setHeadVisible(true); BAT.raw = meC.root; } /* (your own head: out of the way of your eyes, not of the mirror) */ STD.go(MIR_CAB.v ? 22 : 9, 1); try { renderer.render(scene, c); } finally { STD.off(); if (hd0) { meC.setHeadVisible(false); BAT.raw = null; } } BAT.mir = false; renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = sm; renderer.autoClear = ac; scene.matrixWorldAutoUpdate = mu; hid.forEach((o) => { o.visible = true; }); MS.t += performance.now() - t0; MS.n++; MS.calls = renderer.info.render.calls; x.last = now; x.drawn = true; x.mesh.visible = true;
     }
     // (while the map loads: once all the way round, so nothing turns up in a mirror for the first time while you drive — the graphics card stops everything for that)
     function warm(turn) { if (!BT.ok || prefs.mirrors === false || gfx.low || !model) return; sync(); const l = Object.values(S).filter((x) => x && x.mesh.parent); if (l.length) shot(l[turn % l.length], performance.now(), turn * Math.PI / 4 + 0.01); }

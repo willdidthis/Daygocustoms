@@ -82,6 +82,7 @@
 <!-- one file per car: its published figures and the room round its wheels, measured from its own model -->
 <script src="models/specs/dexus-isd.js" onerror="0"></script>
 <script src="models/specs/dmw-d3-d92.js" onerror="0"></script>
+<script src="models/specs/dord-d50-13-daptor.js" onerror="0"></script>
 
 <style>
   /* the look is willdidthis.com after dark: its fonts, its night colors, and one accent used sparingly. Accents are rgb
@@ -1274,12 +1275,12 @@ const STOCK_MODELS = {
     // (the chrome bumper's bottom edge cut straight, so the black air dam under it meets it cleanly instead of in a sawtooth)
     slices: [{ mats: /^Material_\d$/, planes: [{ axis: 'y', at: 0.64, box: { x: [2.1, 2.9], az: [0, 1.0] } }, { axis: 'y', at: 1.0, box: { x: [2.3, 2.9], az: [0, 1.0] } }] }] } }, // (and its top edge)
   // (built from scratch: tools/build-daptor.js & build-daptor2.js; its strobes, radar & computer, popo_*, show on the Pursuit trim only)
-  'Dord|D-D50|13th Gen Daptor': { url: 'models/dord-d50-13-daptor-2.glb', ident: { cab: 'crew' }, prof: { engine3d: true, detailed: true, fix: daptorFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+  'Dord|D-D50|13th Gen Daptor': { url: 'models/dord-d50-13-daptor-3.glb', ident: { cab: 'crew' }, prof: { engine3d: true, detailed: true, realLamps: true, ownBrakes: true, oemTread: 'at3', pipeZ: 0.575, barY: 0.622, coolY: [0.51, 0.73], coolX: 2.46, fix: daptorFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.98, slider: { hw: 0.2, y: [0.05, 0.9] }, plateRearAt: [0.022, 0.146], colorKeep: { grille: /^(GrilleMesh|MeshBlack|LampAmber|GlossBlack|SkidSilver)$/, frontBumper: /^(GrilleMesh|MeshBlack|SkidSilver|LampAmber)$/, trim: /^(MeshBlack|BedLiner|Satin)$/, steps: /^(TrimBlack|Under)$/ }, police: /\bpopo_/, policeTrim: /Pursuit/ } },
   // (built from scratch: tools/build-daptor-r.js & build-daptor-r2.js)
   'Dord|D-D50|14th Gen': { url: 'models/dord-d50-14-2.glb', ident: { cab: 'crew' }, prof: { engine3d: true, detailed: true, fix: daptorRFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.98, slider: { hw: 0.2, y: [0.05, 0.9] }, plateRearAt: [0.036, 0.097], colorKeep: { grille: /^(GrilleMesh|MeshBlack|LampAmber|GlossBlack|LetterGray)$/, frontBumper: /^(GrilleMesh|MeshBlack|SkidSilver|LampAmber)$/, trim: /^(MeshBlack|BedLiner|Satin|LetterGray)$/, steps: /^(TrimBlack|Under)$/ } } },
-  'Dexus|ISD|2nd Gen': { url: 'models/dexus-isd-3.glb', ident: {}, prof: { car: true, detailed: true, fix: isdFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+  'Dexus|ISD|2nd Gen': { url: 'models/dexus-isd-3.glb', ident: {}, prof: { car: true, detailed: true, realLamps: true, fix: isdFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     // (built from scratch: tools/build-isd.js. Every piece says what it is, each door is its own group with its own glass, the trunk lid carries its half of the lamps)
     towerOut: 0.08, plateY: { rear: 0.77 }, doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
   'Dexus|DS|7th Gen': { url: 'models/dexus-ds.glb', ident: {}, prof: { fill: { like: /^Object_14/, strips: [[[[1.856, 0.802, 0.769], [1.919, 0.787, 0.698], [1.945, 0.78, 0.666], [1.98, 0.771, 0.622], [2.035, 0.758, 0.557]], [[1.871, 0.785, 0.801], [1.897, 0.777, 0.77], [1.949, 0.765, 0.705], [2.008, 0.752, 0.626], [2.061, 0.738, 0.557]]]] }, car: true, detailed: true, cluster: [-0.055, -0.066, -0.015, 0.27, 0.108, 0.22], paint: /^(Meshpart1Mtl|Part1Mtl)$/, glass: /^(Glass11Mtl|Glass21Mtl|GlassRl1Mtl|Window3Mtl)$/,
@@ -1309,10 +1310,10 @@ const STOCK_MODELS = {
     // (the trunk lid's shut lines, cut exactly: deck front & sides, face sides & bottom, the corner step between them)
     slices: [{ mats: /^LIVREA$/, planes: [{ axis: 'x', at: -1.654, box: { y: [0.9, 1.1], az: [0, 0.66] } }, { axis: 'az', at: 0.62, box: { x: [-2.35, -1.6], y: [0.9, 1.1] } },
       { axis: 'az', at: 0.56, box: { x: [-2.35, -1.95], y: [0.66, 0.95] } }, { axis: 'y', at: 0.69, box: { x: [-2.35, -1.95], az: [0, 0.58] } }, { axis: 'y', at: 0.93, box: { x: [-2.35, -1.95], az: [0.53, 0.65] } }] }] } },
-  'DMW|D3|D92': { url: 'models/dmw-d3-d92-4.glb', ident: {}, prof: { car: true, detailed: true, fix: d92Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+  'DMW|D3|D92': { url: 'models/dmw-d3-d92-4.glb', ident: {}, prof: { car: true, detailed: true, realLamps: true, fix: d92Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     // (built from scratch: tools/build-d92.js, the same way as the ISD: two long doors with frameless glass, the rear side windows & the carbon roof are the body's)
     towerOut: 0.08, plateY: { rear: 0.787, out: 0.031 }, doorGroups: [/^door_fl_/, /^door_fr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
-  'DMW|D3 Touring|D81': { url: 'models/dmw-d3-touring-2.glb', ident: {}, prof: { car: true, detailed: true, fix: d81Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+  'DMW|D3 Touring|D81': { url: 'models/dmw-d3-touring-2.glb', ident: {}, prof: { car: true, detailed: true, realLamps: true, fix: d81Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     // (built from scratch: tools/build-d81.js, the same way as the D92: four doors, a real hatch with its glass, spoiler, wiper & half of the lamps, an open cargo area behind the seats)
     towerOut: 0.13, plateY: { rear: 0.787, out: 0.031 }, doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
 };
@@ -2978,10 +2979,10 @@ const WROOM = (() => {
   const tire = (b, v, ax) => { const C = cloud(v, ax); if (!C) return null; const T = carTires(b, v), t = T[ax], s = ax === 'F' ? T.f0 : T.r0, R = (C.R * t.dia) / s.dia; return { C, R, hw: (C.half * t.width) / s.width, rim: (R * t.rim) / t.dia, out: wheelOutIn(b, ax) * INCH, cam: (((ax === 'F' ? b.camberF : b.camberR) || 0) * Math.PI) / 180 }; };
   // how deep (m) the tire is into the hard panels [0] and the liner [1]; up = how far the wheel is up from its factory place, st = steering
   // angle (+ = the front of the tire toward the street). Below 0: clear
-  const pen = (T, up, st, res = [0, 0]) => { const P = T.C.P, cs = Math.cos(st), sn = Math.sin(st), cam = T.cam + Math.max(0, up) * CAMBER_GAIN, cc = Math.cos(cam), sc = Math.sin(cam), sh = Math.min(0.022, (T.R - T.rim) * 0.4), ts = T.hw - sh, R2 = T.R * T.R; let h = -1, s = -1;
+  const pen = (T, up, st, res = [0, 0]) => { const P = T.C.P, cs = Math.cos(st), sn = Math.sin(st), cam = T.cam + Math.max(0, up) * (T.gain === undefined ? CAMBER_GAIN : T.gain), rel = T.rel || 0, cc = Math.cos(cam), sc = Math.sin(cam), sh = Math.min(0.022, (T.R - T.rim) * 0.4), ts = T.hw - sh, R2 = T.R * T.R; let h = -1, s = -1;
     for (let i = 0; i < P.length; i += 4) { const x = P[i], y = P[i + 1] - up, z = P[i + 2] - T.out, x1 = x * cs + z * sn, z1 = z * cs - x * sn, y2 = y * cc - z1 * sc, rr = x1 * x1 + y2 * y2; if (rr >= R2) continue; const a = Math.abs(y * sc + z1 * cc); if (a >= T.hw) continue;
       const q = a <= ts ? 0 : (a - ts) / sh, d = Math.min(T.R - sh * (1 - Math.sqrt(1 - q * q)) - Math.sqrt(rr), T.hw - a); if (P[i + 3]) { if (d > h) h = d; } else if (d > s) s = d; }
-    res[0] = h; res[1] = s; return res; };
+    res[0] = h - rel; res[1] = s - rel; return res; };
   const first = (T, k, lim, from, to, step, st = 0) => { const r = [0, 0]; for (let u = from; u <= to + 1e-6; u += step) if (pen(T, u, st, r)[k] > lim) return u; return null; };
   const keyOf = (b, v) => [vehicleKey(v), b.carSusp, b.lower, b.camberF, b.camberR, b.tire, b.wheelStyle, b.rimD, b.rimWF, b.rimWR, b.carRim, b.tireWF, b.tireWR, b.tireAF, b.tireAR, b.offsetF, b.offsetR, b.spacerF, b.spacerR, b.ownRim, b.caliperColor, b.steerLock].join('|');
   // what fits: drop (in) it really sits at and which axle holds it up · for each axle the travel left (in) before the liner and before metal,
@@ -2994,9 +2995,19 @@ const WROOM = (() => {
       if (ax === 'F') for (let q = 1; q <= 20; q++) [1, -1].forEach((sg) => { pen(t, up, (sg * lock * q) / 20, r); if (r[0] > 0.003 && e.lockH === 1) e.lockH = (q - 1) / 20; if (r[1] > 0.003 && e.lockS === 1) e.lockS = (q - 1) / 20; }); o[ax] = e; });
     o.T = T; o.up = up; o.lock = lock; if (fits.size > 400) fits.clear(); fits.set(key, o); return o; };
   // for driving: how deep (mm) at any travel & steering angle, from a small table worked out once
-  const NS = 13, NB = 9, table = (f, ax) => { const k = 'g' + ax; if (f[k]) return f[k]; const A = new Float32Array(NS * NB * 2), r = [0, 0]; for (let i = 0; i < NS; i++) for (let j = 0; j < NB; j++) { pen(f.T[ax], f.up + (j / (NB - 1)) * BUMP, ((i / (NS - 1)) * 2 - 1) * f.lock, r); A[(i * NB + j) * 2] = Math.max(-4, r[0] * 1000); A[(i * NB + j) * 2 + 1] = Math.max(-4, r[1] * 1000); } return (f[k] = A); };
-  const at = (f, ax, travel, st, res) => { const A = table(f, ax), u = THREE.MathUtils.clamp((st / f.lock + 1) / 2, 0, 1) * (NS - 1), w = THREE.MathUtils.clamp(travel / BUMP, 0, 1) * (NB - 1), i = Math.min(NS - 2, Math.floor(u)), j = Math.min(NB - 2, Math.floor(w)), p = u - i, q = w - j; for (let k = 0; k < 2; k++) { const g = (a, c) => A[(a * NB + c) * 2 + k]; res[k] = (g(i, j) * (1 - p) + g(i + 1, j) * p) * (1 - q) + (g(i, j + 1) * (1 - p) + g(i + 1, j + 1) * p) * q; } return res; };
-  return { fit, at, pen, tire, cfg };
+  const NS = 13, NB = 9, table = (f, ax) => { const k = 'g' + ax, U = f.truck ? f[ax].up : f.up, B = f.truck ? f[ax].B + 0.05 : BUMP; if (f[k]) return f[k]; const A = new Float32Array(NS * NB * 2), r = [0, 0]; for (let i = 0; i < NS; i++) for (let j = 0; j < NB; j++) { pen(f.T[ax], U + (j / (NB - 1)) * B, ((i / (NS - 1)) * 2 - 1) * f.lock, r); A[(i * NB + j) * 2] = Math.max(-4, r[0] * 1000); A[(i * NB + j) * 2 + 1] = Math.max(-4, r[1] * 1000); } return (f[k] = A); };
+  // a truck's: the lift and portals hold its body up off the wheels, trimming and fiberglass open the wells up. need: how much more lift (in) until nothing touches at rest
+  let tLast = [null, null, null]; const truck = (b, v) => { if (tLast[0] === b && tLast[1] === v) return tLast[2]; const o = truckFit(b, v); tLast = [b, v, o]; return o; };
+  const truckFit = (b, v) => { const c = cfg(v); if (b.car || !c || !c.room) return null; const TV = wheelTravel(b), key = 'T' + vehicleKey(v) + JSON.stringify([b.tire, b.rimD, b.lift, b.liftR, b.rearSpring, b.rearLink, b.offsetF, b.offsetR, b.spacerF, b.spacerR, b.rimWF, b.rimWR, b.wheelStyle, b.portal, b.lca, b.uca, b.frontSusp, b.rearSteer, b.trimF, b.trimR, b.flares, b.bmc, b.fiberF, b.fiberR, b.frontBumper, TV.front, TV.rear]); let o = fits.get(key); if (o) return o;
+    o = { truck: true, holds: null, need: 0, lock: 0.6, T: {} }; const r = [0, 0];
+    ['F', 'R'].forEach((ax) => { const C = cloud(v, ax), t = tireOf(b, v, ax), F = ax === 'F', R = (C.R * t.dia) / v.stockDia, tv = F ? TV.front : TV.rear, rel = ((TRIMS[(F ? b.trimF : b.trimR) || 'none'] || TRIMS.none).inch || 0) + (b.flares ? 0.8 : 0) + (F && b.bmc ? 0.6 : 0) + (FIBERGLASS[F ? b.fiberF : b.fiberR] || FIBERGLASS.none).gap + (F && !(FRONT_BUMPERS[b.frontBumper] || FRONT_BUMPERS.stock).factory ? 0.5 : 0);
+      const T = (o.T[ax] = { C, R, hw: (C.half * t.width) / v.stockWidth, rim: (R * t.rim) / t.dia, out: wheelShiftIn(b, ax) * INCH, cam: 0, gain: F && !noArms(b) ? CAMBER_GAIN : 0, rel: rel * INCH }), up = -((F ? b.lift || 0 : rearLiftOf(b)) + portalIn(b)) * INCH, B = Math.max(2, tv * bumpShare(tv)) * INCH, e = { up, B, travel: B / INCH, lockH: 1, lockS: 1 };
+      if (pen(T, up, 0, r)[0] > 0.003) { let w = up; while (w > up - 0.5 && pen(T, w, 0, r)[0] > 0.003) w -= 0.006; const n = (up - w) / INCH; if (n > o.need) { o.need = n; o.holds = ax; } }
+      const h = first(T, 0, 0.003, up, up + B, 0.006), s = first(T, 1, 0.003, up, up + B, 0.006); e.bump = h === null ? B / INCH : (h - up) / INCH; e.liner = s === null ? B / INCH : (s - up) / INCH; e.hits = h !== null; e.brushes = s !== null;
+      if (F) for (let q = 1; q <= 12; q++) [1, -1].forEach((sg) => { pen(T, up, (sg * o.lock * q) / 12, r); if (r[0] > 0.003 && e.lockH === 1) e.lockH = (q - 1) / 12; if (r[1] > 0.003 && e.lockS === 1) e.lockS = (q - 1) / 12; }); o[ax] = e; });
+    if (fits.size > 400) fits.clear(); fits.set(key, o); return o; };
+  const at = (f, ax, travel, st, res) => { const A = table(f, ax), u = THREE.MathUtils.clamp((st / f.lock + 1) / 2, 0, 1) * (NS - 1), w = THREE.MathUtils.clamp(travel / (f.truck ? f[ax].B + 0.05 : BUMP), 0, 1) * (NB - 1), i = Math.min(NS - 2, Math.floor(u)), j = Math.min(NB - 2, Math.floor(w)), p = u - i, q = w - j; for (let k = 0; k < 2; k++) { const g = (a, c) => A[(a * NB + c) * 2 + k]; res[k] = (g(i, j) * (1 - p) + g(i + 1, j) * p) * (1 - q) + (g(i, j + 1) * (1 - p) + g(i + 1, j + 1) * p) * q; } return res; };
+  return { fit, truck, at, pen, tire, cfg };
 })();
 // the tire on an axle (trucks: one size all round)
 // (paddles come in different heights & counts: n of them, h metres tall; k: how much more sand they move)
@@ -3200,12 +3211,14 @@ function computeTelemetry(b, v, g) {
   const widthPen = Math.max(0, t.width - v.stockWidth - 0.5) * 0.8;
   const trimGap = TRIMS[b.trimF || 'none'].gap, outwardPen = Math.max(0, shift - 1) * 0.6; // more poke swings the tire into the fender at lock
   const WF = b.car ? WROOM.fit(b, v) : null, wFull = WF ? Math.min(WF.F.bump, WF.R.bump) : 0; // (a car whose wheel wells are measured: the real room, see WROOM)
-  const gap = WF ? (WF.holds ? WF.drop - WF.want : wFull) : 3.5 + 0.5 * L + pI - dR - widthPen - outwardPen + (b.flares ? 1.5 : 0) + (hasUca ? 0.3 : 0) + trimGap + (b.bmc ? 0.6 : 0) + (FIBERGLASS[b.fiberF] || FIBERGLASS.none).gap;
+  const TF = rail ? null : WROOM.truck(b, v), tHard = TF ? (TF.F.bump <= TF.R.bump ? 'F' : 'R') : 'F', tSoft = TF ? (TF.F.liner <= TF.R.liner ? 'F' : 'R') : 'F'; // (a truck whose wheel wells are measured)
+  const gap = TF ? (TF.holds ? -TF.need : 3) : WF ? (WF.holds ? WF.drop - WF.want : wFull) : 3.5 + 0.5 * L + pI - dR - widthPen - outwardPen + (b.flares ? 1.5 : 0) + (hasUca ? 0.3 : 0) + trimGap + (b.bmc ? 0.6 : 0) + (FIBERGLASS[b.fiberF] || FIBERGLASS.none).gap;
   const poke = (t.width - v.stockWidth) / 2 + shift + (L >= 6 ? 1.75 : 0);
   // (and inward: from the face on the hub to the upper arm or the frame there's only so much room. A wide tire on a wheel that's tucked in uses it up)
   const inRoom = (ax) => (rail ? 9 : innerLimit(b, v, ax) - ((ax === 'F' ? t : tRear).width / 2 - wheelOutIn(b, ax))), inF = inRoom('F'), inR = inRoom('R'), inW = Math.min(inF, inR);
   let fit;
   if (WF) fit = WF.holds ? { label: WF.drop < -0.05 ? 'Tires Too Tall for the Arches' : 'Sitting on the Tires', tone: WF.drop < -0.05 ? 'red' : 'orange' } : wFull < 0.6 ? { label: 'Fenders Rub over Bumps', tone: 'orange' } : WF.F.lockH < 1 ? { label: 'Rubs at Full Lock', tone: 'orange' } : Math.min(WF.F.liner, WF.R.liner) < 0.8 || WF.F.lockS < 1 ? { label: 'Liners Rub a Little', tone: 'amber' } : { label: 'Clean Fit', tone: 'emerald' };
+  else if (TF) fit = TF.holds ? { label: 'Will Not Fit — Add Lift', tone: 'red' } : TF[tHard].hits && TF[tHard].bump < 1 ? { label: 'Trimming Required', tone: 'orange' } : TF.F.lockH < 1 ? { label: 'Rubs at Full Lock', tone: 'orange' } : TF[tHard].hits ? { label: 'Rubs at Full Travel', tone: 'amber' } : TF[tSoft].brushes || TF.F.lockS < 1 ? { label: 'Liners Rub a Little', tone: 'amber' } : { label: 'Clean Fit', tone: 'emerald' };
   else if (gap >= 2.5) fit = { label: 'Clean Fit', tone: 'emerald' };
   else if (gap >= 1) fit = { label: 'Minor Rub at Full Lock', tone: 'amber' };
   else if (gap >= 0) fit = { label: 'Trimming Required', tone: 'orange' };
@@ -3222,6 +3235,13 @@ function computeTelemetry(b, v, g) {
     if (WF.F.lockH < 1) alerts.push({ lvl: 'warn', text: `The front tires touch the bodywork past ${Math.round(WF.F.lockH * 100)}% of full steering lock.` });
     else if (WF.F.lockS < 1) alerts.push({ lvl: 'info', text: `The front tires brush the liners past ${Math.round(WF.F.lockS * 100)}% of full steering lock.` });
     if (Math.min(WF.F.liner, WF.R.liner) < 0.8) alerts.push({ lvl: 'info', text: `The ${WF.F.liner <= WF.R.liner ? 'front' : 'rear'} tires reach the plastic liners after ${one(Math.min(WF.F.liner, WF.R.liner))} of travel: trim or heat-form them.` }); }
+  else if (TF) { const ax = (a) => (a === 'F' ? 'front' : 'rear'), one = (x) => `${Math.max(0, x).toFixed(1)}"`, H = TF[tHard], S = TF[tSoft];
+    if (TF.holds) alerts.push({ lvl: 'crit', text: `The ${ax(TF.holds)} tires touch the body standing still. It takes about ${Math.ceil(TF.need)}" more lift, trimming or a smaller tire.` });
+    else if (H.hits) alerts.push({ lvl: H.bump < 1 ? 'crit' : 'warn', text: `The ${ax(tHard)} tires touch the fender after ${one(H.bump)} of the ${one(H.travel)} they can move up.${H.bump < 1 ? ' Trim the opening or add lift.' : ''}` });
+    else alerts.push({ lvl: 'info', text: `The tires clear the fenders through all of their up-travel: ${one(TF.F.travel)} front, ${one(TF.R.travel)} rear.` });
+    if (!TF.holds && TF.F.lockH < 1) { alerts.push({ lvl: 'warn', text: `The front tires touch the body past ${Math.round(TF.F.lockH * 100)}% of full steering lock.` }); if (v.body === 'pickup' && dR >= 1.5 && !b.bmc) alerts.push({ lvl: 'warn', text: 'A cab-mount chop (BMC) makes room behind the tire at full lock.' }); }
+    else if (!TF.holds && TF.F.lockS < 1) alerts.push({ lvl: 'info', text: `The front tires brush the liners past ${Math.round(TF.F.lockS * 100)}% of full steering lock.` });
+    if (!TF.holds && !H.hits && S.brushes) alerts.push({ lvl: 'info', text: `The ${ax(tSoft)} tires reach the plastic liners after ${one(S.liner)} of up-travel: trim or heat-form them.` }); }
   else if (gap < 0) alerts.push({ lvl: 'crit', text: `Tire contacts the fender at rest — needs ~${Math.ceil(2.5 - gap)}" more lift or a smaller tire.` });
   else if (gap < 1) {
     alerts.push({ lvl: 'crit', text: 'Fender, liner & pinch-weld trimming required.' });
@@ -8129,7 +8149,7 @@ const treadBlockGeo = (() => { const made = {}; return (flat) => { let g = made[
 function buildWheel(M, spec) {
   const { R, w, rimR } = spec, d = WHEEL_DESIGNS[spec.style] || WHEEL_DESIGNS['apex-beadlock'];
   const g = new THREE.Group();
-  const tb = TIRE_BRANDS[spec.tireBrand] || TIRE_BRANDS.oem, tp0 = TREADS[tb.tread === 'paddle' && spec.front ? 'rib' : tb.tread] || TREADS.ht, PD = PADDLES[spec.pad] || PADDLES.std, tp = tp0.paddle ? { ...tp0, paddles: PD.n, paddleH: PD.h } : tp0; // (paddles go on the rear: the fronts get ribbed sand tires)
+  const tb = TIRE_BRANDS[spec.tireBrand] || TIRE_BRANDS.oem, tp0 = TREADS[tb.tread === 'paddle' && spec.front ? 'rib' : tb === TIRE_BRANDS.oem && spec.oemTread ? spec.oemTread : tb.tread] || TREADS.ht, PD = PADDLES[spec.pad] || PADDLES.std, tp = tp0.paddle ? { ...tp0, paddles: PD.n, paddleH: PD.h } : tp0; // (paddles go on the rear: the fronts get ribbed sand tires)
   const dMax = tp.paddle ? Math.min(tp.paddleH, R * 0.22) : Math.max(...tp.rows.map((r) => r.d)), Rc = R - dMax; // carcass radius under the tread blocks (or the paddles)
   const sh = Rc - rimR;
   // the tire sits on a wheel as wide as you picked: its beads at the wheel's edges, its sidewalls out from there to the tire's own width
@@ -8175,6 +8195,7 @@ function buildWheel(M, spec) {
   }
   if (tb.text) { // (the lettering lies on the sidewall, whatever its shape)
     const r0 = rimR + 0.015, r1 = Rc - 0.012, lg = new THREE.RingGeometry(r0, r1, 96, 6), p = lg.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, sideAt(Math.hypot(p.getX(i), p.getY(i))) + 0.003); lg.computeVertexNormals(); g.add(mk(lg, sidewallTextMat(tb, r0, r1))); }
+  const nTire = g.children.length;
   // ---- the wheel. Everything is laid out from one face: the one that bolts to the hub, zm. et: how far that is from the middle of the wheel
   // (m, + toward the street). The hub never moves with the offset, so neither do the brakes: the barrel and the tire shift around them.
   // From zm out: the center's thickness, then the spokes rise to where they meet the barrel, and what's left of the barrel in front of
@@ -8221,14 +8242,15 @@ function buildWheel(M, spec) {
     const hub = cylAxis(rimR * 0.34, zh - 0.003 - zm, M.rim, 'z', 36); hub.position.z = (zh - 0.003 + zm) / 2; g.add(hub); // (solid from the hub's face to the front)
     // the centre cap is the wheel's own finish (a black cap stayed black on a silver or chrome wheel) with the maker's letters on it
     const cap = cylAxis(rimR * (d.steel ? 0.22 : 0.15), 0.02, d.steel ? M.chrome : M.rim, 'z', 28); cap.position.z = zh - 0.004; g.add(cap);
-    const logo = mk(new THREE.CircleGeometry(rimR * (d.steel ? 0.2 : 0.14), 32), wheelLogoMat(d.logo)); logo.position.z = zh + 0.0066; g.add(logo);
+    const logo = mk(new THREE.CircleGeometry(rimR * (d.steel ? 0.2 : 0.14), 32), wheelLogoMat(d.logo === 'TOYOTA' && !spec.oem ? spec.mk || 'DAYGO' : d.logo)); logo.position.z = zh + 0.0066; g.add(logo);
     const rl = Math.min(0.0665, rimR * 0.36 - 0.013); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2, l = cylAxis(0.0105, 0.024, M.chrome, 'z', 6); l.position.set(Math.cos(a) * rl, Math.sin(a) * rl, zh - 0.003); g.add(l); } // (6 on 5.25": the same on any size of wheel)
   }
+  if (spec.ownRim) { while (g.children.length > nTire) { const c = g.children[g.children.length - 1]; g.remove(c); if (c.geometry && !c.geometry.userData.shared) c.geometry.dispose(); } spec.ownRim(g); } // (the truck's own factory wheel, in this size, instead)
   if (sp > 0.001) { const q = cylAxis(0.0875, sp + 0.001, M.spacer, 'z', 40); q.position.z = zm - sp / 2; g.add(q); } // a hub-centric spacer, between the hub and the wheel
   if (spec.noBrake) return tag(g, 'wheel'); // (a spare)
   // brakes: on the hub and the knuckle, so always the same way in from the face the wheel bolts to. A car's kit sets the rotor's size (slotted /
   // drilled faces) and the caliper's size and lettering
-  const BK = spec.brakes ? CAR_BRAKES[spec.brakes] || CAR_BRAKES.stock : null, br = brakeParts(M, { BK, rotR: BK ? carRotorR(spec, rimR - 0.012) : rimR * 0.68, hatR: BK ? 0.098 : rimR * 0.36, zk: zm - sp, front: spec.front !== false, s: spec.s || 1 });
+  const BK = spec.brakes ? CAR_BRAKES[spec.brakes] || CAR_BRAKES.stock : null, br = brakeParts(M, { BK, rotR: BK || (spec.cfg && spec.cfg.brakes) ? carRotorR(spec, rimR - 0.012) : rimR * 0.68, hatR: BK ? 0.098 : rimR * 0.36, zk: zm - sp, front: spec.front !== false, s: spec.s || 1 });
   g.add(br.turn);
   // (the caliper bolts to the knuckle, not the wheel: it hangs in a holder that the drive loop turns back against the spin)
   const calH = new THREE.Group(); calH.name = 'calHolder'; calH.add(br.cal); g.add(calH);
@@ -12472,6 +12494,73 @@ function buildHitch(M, P, b, info, ballY) {
   const gO = ball0 ? gateOut(b, P, info) : null, GZ = info && info.gate; return { group: g, toys, ball: ball0, ramp, gate: gO === null ? null : [gO, GZ ? Math.max(GZ.zs[0], GZ.zs[1]) : info.halfW - 0.1, Math.min(9, ...CG.filter((q) => q.k !== 'sled').map((q) => q.x - BKS[q.k][0] - BKS[q.k][2]))] };
 }
 
+// A flat plate between four corners (round its edge), its outer face toward `out`: t thick, its edges broken, with holes [along, up, w, h, r] measured
+// from its middle
+function plateQuad(q, out, t, mat, holes = [], bev = 0.0018) {
+  let p = q.map((a) => new THREE.Vector3(...a)); const nrm = (r) => r[1].clone().sub(r[0]).cross(r[3].clone().sub(r[0])); if (nrm(p).dot(new THREE.Vector3(...out)) < 0) p = [p[1], p[0], p[3], p[2]];
+  const U = p[1].clone().sub(p[0]).normalize(), N = nrm(p).normalize(), W = N.clone().cross(U); if (W.y < -0.01) { U.negate(); W.negate(); } const uv = p.map((v) => { const d = v.clone().sub(p[0]); return [d.dot(U), d.dot(W)]; }), cu = (uv[0][0] + uv[1][0] + uv[2][0] + uv[3][0]) / 4, cv = (uv[0][1] + uv[1][1] + uv[2][1] + uv[3][1]) / 4;
+  const s = new THREE.Shape(); uv.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath();
+  holes.forEach(([x, y, w, h, r]) => { const o = new THREE.Path(), a = cu + x, c = cv + y, hw = w / 2, hh = h / 2, k = Math.min(r, hw - 1e-4, hh - 1e-4); o.moveTo(a - hw + k, c - hh); o.lineTo(a + hw - k, c - hh); o.absarc(a + hw - k, c - hh + k, k, -Math.PI / 2, 0, false); o.lineTo(a + hw, c + hh - k); o.absarc(a + hw - k, c + hh - k, k, 0, Math.PI / 2, false); o.lineTo(a - hw + k, c + hh); o.absarc(a - hw + k, c + hh - k, k, Math.PI / 2, Math.PI, false); o.lineTo(a - hw, c - hh + k); o.absarc(a - hw + k, c - hh + k, k, Math.PI, Math.PI * 1.5, false); s.holes.push(o); });
+  const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelOffset: -bev, bevelSegments: 1, curveSegments: 5 }); g.translate(0, 0, -t - bev);
+  g.applyMatrix4(new THREE.Matrix4().makeBasis(U, W, N).setPosition(p[0])); return mk(g, mat);
+}
+// The folded shape of a plate bumper: stations across it ([z, how far out its face is, bottom edge, how deep its top is]) joined by flat panels. dir: 1
+// for the front, −1 for the back. lo / hi: how much of the face its lower and upper folds take, inn: how far the lower one goes in
+function foldedSteel(st, yt, dir, lo, hi, inn) {
+  const sn = st.slice(1).map((b, i) => { const a = st[i], dx = b[1] - a[1], dz = b[0] - a[0], l = Math.hypot(dx, dz); return [dz / l, -dx / l]; }); // (each panel's own way out: x, z)
+  const miter = st.map((a, i) => { const p = sn[Math.max(0, i - 1)], q = sn[Math.min(sn.length - 1, i)], mx = p[0] + q[0], mz = p[1] + q[1], l = Math.hypot(mx, mz), k = 1 / ((mx * p[0] + mz * p[1]) / l); return [(mx / l) * k, (mz / l) * k]; });
+  const at = (i, back, y) => [dir * (st[i][1] - miter[i][0] * back), y, st[i][0] - miter[i][1] * back];
+  const sec = (i) => { const [, , b, d] = st[i], h = yt - b; return [at(i, d, yt), at(i, 0.034, yt), at(i, 0, yt - h * hi), at(i, 0, b + h * lo), at(i, h * inn, b), at(i, h * inn + d * 0.5, b + 0.012)]; };
+  const panels = (i, add, S, hole, skipTop) => { const A = sec(i), B = sec(i + 1), o = [dir * sn[i][0], 0, sn[i][1]]; for (let k = skipTop ? 1 : 0; k < 5; k++) add(plateQuad([A[k], B[k], B[k + 1], A[k + 1]], k === 0 ? [0, 1, 0] : k === 1 ? [o[0], 1, o[2]] : k === 2 ? o : k === 3 ? [o[0], -1, o[2]] : [0, -1, 0], 0.005, S, k === 2 ? hole : [])); return [A, B]; };
+  const ends = (add, S) => [0, st.length - 1].forEach((i) => { const q = sec(i), z = Math.sign(st[i][0]); add(plateQuad([q[0], q[5], q[4], q[1]], [0, 0, z], 0.005, S)); add(plateQuad([q[1], q[4], q[3], q[2]], [0, 0, z], 0.005, S)); });
+  return { sn, sec, panels, ends };
+}
+// the steel rear bumpers of a truck like that: round the bed's corners like its own, or its corners swept up behind the tires
+function fittedRear(M, P, rt, S, put) {
+  const G = new THREE.Group(), add = (o) => { G.add(o); return o; }, hc = rt === 'hc' || rt === 'hcSwing', X = -(P.rear + 0.03), yt = P.rearBumperY + 0.222, yb = yt - 0.25, xe = -(P.rear + 0.3), led = rt === 'hooke';
+  const st = hc ? [[-P.fit.rz, xe, yt - 0.1, 0.05], [-0.56, X - 0.02, yb + 0.006, 0.16], [-0.42, X, yb, 0.18], [0.42, X, yb, 0.18], [0.56, X - 0.02, yb + 0.006, 0.16], [P.fit.rz, xe, yt - 0.1, 0.05]]
+    : [[-P.fit.rz - 0.004, xe, yb + 0.05, 0.05], [-P.fit.rz + 0.07, X - 0.075, yb + 0.02, 0.14], [-0.5, X, yb, 0.2], [0.5, X, yb, 0.2], [P.fit.rz - 0.07, X - 0.075, yb + 0.02, 0.14], [P.fit.rz + 0.004, xe, yb + 0.05, 0.05]];
+  const f = foldedSteel(st, yt, -1, 0.17, 0.1, 0.16); f.ends(add, S);
+  for (let i = 0; i < st.length - 1; i++) { const side = i === 1 || i === 3, [A, B] = f.panels(i, add, S, led && side ? [[0, 0, 0.098, 0.088, 0.01]] : [], false);
+    if (led && side) { const c = [0, 1, 2].map((q) => (A[2][q] + B[2][q] + A[3][q] + B[3][q]) / 4), g = new THREE.Group(); g.add(rbox(0.006, 0.05, -0.05, 0.05, -0.056, 0.056, M.boot, 0.006)); g.add(rbox(0.001, 0.008, -0.036, 0.036, -0.041, 0.041, new THREE.MeshStandardMaterial({ color: 0xf2f5ff, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.15 }), 0.003)); [-1, 1].forEach((e) => g.add(rbox(-0.001, 0.01, -0.037, 0.037, e * 0.0135 - 0.0015, e * 0.0135 + 0.0015, M.boot, 0.001))); g.position.set(...c); g.rotation.y = Math.atan2(f.sn[i][1], f.sn[i][0]); add(g); } }
+  if (rt === 'step') { const q = -X; add(rbox(q + 0.045, q + 0.19, yt - 0.001, yt + 0.005, -0.5, 0.5, M.diamond, 0.002)); [-1, 1].forEach((e) => add(rbox(q + 0.12, q + 0.22, yt - 0.001, yt + 0.005, Math.min(e * 0.53, e * 0.82), Math.max(e * 0.53, e * 0.82), M.diamond, 0.002))); }
+  [-1, 1].forEach((e) => add(rbox(-X + 0.15, -X + 0.42, yb + 0.05, yt - 0.05, e * 0.42 - 0.006, e * 0.42 + 0.006, S, 0.002))); // (its mounts, back to the frame's ends)
+  mergeStatic(G); put(G); return { yt, yb };
+}
+// Bolt-on steel for a truck whose nose is measured (P.fit): folded plate that follows that truck's own face from one wheel opening to the other, its top
+// edge right under the grille and the fenders, a slotted guard under it for the intercooler
+function fittedFront(M, P, ft, put, anchors) {
+  const f = P.fit, S = M.steel, G = new THREE.Group(), add = (o) => { G.add(o); return o; }, yt = f.top, yb = f.top - 0.27, tube = ft === 'tube', x0 = f.xAt(0.25) + 0.012, z1 = 0.42, z2 = 0.66, ze = f.end;
+  // stations across: [z, x of the face, bottom edge, how deep its top is]
+  const st = tube ? [[-z1, x0, yb + 0.03, 0.15], [z1, x0, yb + 0.03, 0.15]] : [[-ze, f.xAt(ze) + 0.016, yt - 0.19, 0.03], [-z2, f.xAt(z2) + 0.022, yb + 0.012, 0.11], [-z1, x0, yb, 0.15], [z1, x0, yb, 0.15], [z2, f.xAt(z2) + 0.022, yb + 0.012, 0.11], [ze, f.xAt(ze) + 0.016, yt - 0.19, 0.03]];
+  const { sn, sec } = foldedSteel(st, yt, 1, 0.27, 0.17, 0.24);
+  const wf = [];
+  for (let i = 0; i < st.length - 1; i++) { const A = sec(i), B = sec(i + 1), mid = i === (st.length - 2) / 2, wing = !mid && !tube && (i === 0 || i === st.length - 2), o = [sn[i][0], 0, sn[i][1]], sgn = Math.sign(st[i][0] + st[i + 1][0]);
+    const hole = mid ? (ft === 'winch' ? [[0, 0.01, 0.27, 0.085, 0.02]] : ft === 'stealth' ? [-0.265, 0, 0.265].map((x) => [x, 0.028, 0.21, 0.05, 0.012]) : [[0, 0.028, 0.66, 0.058, 0.014]]) : wing ? [[(i === 0 ? -1 : 1) * 0.035, 0.002, 0.112, 0.086, 0.014]] : [];
+    for (let k = 0; k < 5; k++) { if (k === 0 && mid && ft === 'winch') continue; add(plateQuad([A[k], B[k], B[k + 1], A[k + 1]], k === 0 ? [0, 1, 0] : k === 1 ? [o[0], 1, o[2]] : k === 2 ? o : k === 3 ? [o[0], -1, o[2]] : [0, -1, 0], 0.005, S, k === 2 ? hole : [])); }
+    if (wing) { const c = [0, 1, 2].map((q) => (A[2][q] + B[2][q] + A[3][q] + B[3][q]) / 4), n = sn[i], a = Math.atan2(n[1], n[0]), bx = new THREE.Group(), hz = (i === 0 ? 1 : -1) * 0.035; bx.add(rbox(-0.075, -0.06, -0.055, 0.055, -0.07, 0.07, M.boot, 0.006)); bx.add(rbox(-0.06, -0.008, 0.046, 0.05, -0.065, 0.065, M.boot, 0.001)); bx.add(rbox(-0.06, -0.008, -0.05, -0.046, -0.065, 0.065, M.boot, 0.001)); [-1, 1].forEach((e) => bx.add(rbox(-0.06, -0.008, -0.048, 0.048, e * 0.061 - 0.002, e * 0.061 + 0.002, M.boot, 0.001)));
+      c[0] += -n[1] * hz; c[2] += n[0] * hz; bx.position.set(...c); bx.rotation.y = -a; add(bx); wf.push([c[0] + n[0] * 0.004, c[1], c[2] + n[1] * 0.004]); } }
+  // (the ends closed off)
+  [0, st.length - 1].forEach((i) => { const q = sec(i), z = Math.sign(st[i][0]); add(plateQuad([q[0], q[5], q[4], q[1]], [0, 0, z], 0.005, S)); add(plateQuad([q[1], q[4], q[3], q[2]], [0, 0, z], 0.005, S)); });
+  // the guard: from under the face back below the intercooler, three slots for its air, bolts along both edges
+  const gy = yb + 0.006, gl = f.low, gx = x0 - 0.075, gb = Math.max(f.coolX + 0.035, gx - 0.24), gq = [[gx, gy, -0.56], [gx, gy, 0.56], [gb, gl, 0.53], [gb, gl, -0.53]];
+  add(rbox(x0 - 0.064, x0 - 0.06, yb + 0.07, yt - 0.03, -0.41, 0.41, M.boot, 0.001)); // (a dark screen behind the face's openings)
+  add(plateQuad(gq, [1, -0.3, 0], 0.004, S, [-0.3, 0, 0.3].map((x) => [x, 0.004, 0.2, 0.034, 0.016])));
+  [-0.45, -0.15, 0.15, 0.45].forEach((z) => { const k = 0.14, b = cylAxis(0.008, 0.008, M.chrome, 'x', 6); b.position.set(gx + (gb - gx) * k + 0.002, gy + (gl - gy) * k + 0.001, z); b.rotation.z = -Math.atan2(gx - gb, gy - gl); add(b); });
+  if (tube) { const T = 0.03, x = x0 + 0.045, y = yb + 0.085; const xs = (z) => f.xAt(z) + 0.05;
+    put(tubeMesh([[x0 - 0.05, y - 0.02, -z1 - 0.01], [xs(0.5), y, -0.52], [xs(0.7), y + 0.03, -0.72], [f.xAt(ze) + 0.02, yt - 0.07, -ze], [f.xAt(ze) - 0.03, yt - 0.05, -ze - 0.005]], T, S, 30)); put(tubeMesh([[x0 - 0.05, y - 0.02, z1 + 0.01], [xs(0.5), y, 0.52], [xs(0.7), y + 0.03, 0.72], [f.xAt(ze) + 0.02, yt - 0.07, ze], [f.xAt(ze) - 0.03, yt - 0.05, ze + 0.005]], T, S, 30));
+    put(tubeMesh([[x, yb + 0.06, -0.4], [x + 0.012, yt + 0.06, -0.41], [x - 0.006, f.nose - 0.12, -0.37], [x - 0.02, f.nose - 0.03, -0.26], [x - 0.02, f.nose - 0.015, 0], [x - 0.02, f.nose - 0.03, 0.26], [x - 0.006, f.nose - 0.12, 0.37], [x + 0.012, yt + 0.06, 0.41], [x, yb + 0.06, 0.4]], T, S));
+    put(tubeMesh([[x + 0.008, yt + 0.03, -0.4], [x + 0.014, yt + 0.03, 0], [x + 0.008, yt + 0.03, 0.4]], T * 0.8, S, 10)); anchors.bar = { x: x + 0.05, y: yt + 0.085, len: 0.62, onHoop: true }; anchors.fog = [1, -1].map((s) => [x + 0.02, yt + 0.095, s * 0.27]); }
+  else { anchors.fog = wf.reverse(); anchors.bar = { x: x0 + 0.004, y: yb + 0.168, len: ft === 'winch' ? 0.5 : 0.72 }; }
+  if (ft === 'stealth') { const T = 0.023, x = x0 - 0.004; // (the guard hoop stands just clear of the grille and stops at the hood's edge)
+    put(tubeMesh([[x - 0.07, yt - 0.004, -0.46], [x - 0.015, yt + 0.09, -0.47], [x - 0.008, f.nose - 0.14, -0.44], [x - 0.022, f.nose - 0.035, -0.33], [x - 0.028, f.nose - 0.012, 0], [x - 0.022, f.nose - 0.035, 0.33], [x - 0.008, f.nose - 0.14, 0.44], [x - 0.015, yt + 0.09, 0.47], [x - 0.07, yt - 0.004, 0.46]], T, S));
+    [-0.16, 0.16].forEach((z) => put(tubeMesh([[x - 0.06, yt - 0.004, z], [x - 0.016, yt + 0.07, z], [x - 0.026, f.nose - 0.016, z * 0.96]], T * 0.85, S, 10))); }
+  if (ft === 'winch') { const wy = yt - 0.082, wx = x0 - 0.125, drum = cylAxis(0.045, 0.4, M.engineDark, 'z', 24), rope = cylAxis(0.06, 0.25, M.tube, 'z', 24), motor = cylAxis(0.066, 0.15, M.boot, 'z', 24), box = rbox(wx - 0.07, wx + 0.07, wy - 0.066, wy + 0.066, -0.33, -0.19, M.boot, 0.014);
+    drum.position.set(wx, wy, 0); rope.position.set(wx, wy, 0); motor.position.set(wx, wy, 0.27); [drum, rope, motor, box].forEach(add); for (let i = -7; i <= 7; i++) { const t = mk(new THREE.TorusGeometry(0.06, 0.005, 6, 24), M.tube); t.position.set(wx, wy, i * 0.0165); add(t); }
+    add(rbox(wx - 0.1, x0 - 0.02, wy - 0.085, wy - 0.077, -0.36, 0.36, S, 0.003)); const fc = sec(2)[2][1] * 0.5 + sec(2)[3][1] * 0.5 + 0.01, fl = faceFrame(0.31, 0.125, 0.2, 0.045, 0.02, 0.016, M.spacer); fl.position.set(x0 + 0.002, fc, 0); add(fl); const hk = mk(new THREE.TorusGeometry(0.03, 0.008, 8, 18, Math.PI * 1.4), M.red); hk.position.set(x0 + 0.03, fc - 0.03, 0); hk.rotation.set(0, Math.PI / 2, -Math.PI * 0.7); add(hk); }
+  mergeStatic(G); put(G);
+  [1, -1].forEach((s) => put(dRing(M, x0 - 0.008, yb + 0.1, s * 0.33, 1)));
+}
 // Steel bumpers + skid plate fitted to the measured body. Returns anchors for bumper-mounted lights.
 function buildBumpers(M, P, b) {
   const g = new THREE.Group(), anchors = { fog: null, bar: null };
@@ -12483,21 +12572,22 @@ function buildBumpers(M, P, b) {
   const Wz = P.halfW - 0.05, ft = b.frontBumper || 'stock', rt = b.rearBumper || 'stock', FB = FRONT_BUMPERS[ft] || FRONT_BUMPERS.stock;
   const bumperTop = P.hoodY - 0.4;
   if (ft === 'desert') { // minimal desert bumper: tube bar under the headlights, braces & uprights to the frame, aluminium skid plate
-    const T = 0.022, xb = P.front - 0.16, yb = P.hoodY - 0.37, Z = Wz + 0.06, alu = new THREE.MeshStandardMaterial({ color: 0xc6cacf, metalness: 0.85, roughness: 0.32, side: THREE.DoubleSide });
+    const T = 0.022, fw = P.fit, lw = fw ? fw.low + 0.06 : P.bumperY, xb = P.front - (fw ? 0.07 : 0.16), yb = fw ? fw.top - 0.024 : P.hoodY - 0.37, Z = Wz + 0.06, alu = new THREE.MeshStandardMaterial({ color: 0xc6cacf, metalness: 0.85, roughness: 0.32, side: THREE.DoubleSide });
     put(tubeMesh([[xb - 0.12, yb - 0.01, -Z], [xb, yb, -Z + 0.12], [xb + 0.02, yb, 0], [xb, yb, Z - 0.12], [xb - 0.12, yb - 0.01, Z]], T, M.steel, 40)); // the bar
     [1, -1].forEach((s) => {
       put(tubeMesh([[xb - 0.01, yb, s * 0.62], [P.xF + 0.42, P.wheelY0 - 0.02, s * 0.44]], T * 0.9, M.steel, 6));          // diagonal brace to the frame
-      put(tubeMesh([[xb, yb, s * 0.36], [xb - 0.1, P.bumperY + 0.02, s * 0.36]], T * 0.9, M.steel, 6));                    // upright
+      put(tubeMesh([[xb, yb, s * 0.36], [xb - 0.1, lw + 0.02, s * 0.36]], T * 0.9, M.steel, 6));                    // upright
     });
-    put(tubeMesh([[xb - 0.1, P.bumperY + 0.02, -0.36], [xb - 0.1, P.bumperY + 0.02, 0.36]], T * 0.9, M.steel, 4));       // lower cross tube
-    const plate = (pts) => { const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); gq.setIndex([0, 1, 2, 0, 2, 3]); gq.computeVertexNormals(); return put(mk(gq, alu)); };
+    put(tubeMesh([[xb - 0.1, lw + 0.02, -0.36], [xb - 0.1, lw + 0.02, 0.36]], T * 0.9, M.steel, 4));       // lower cross tube
+    const plate = (pts, holes) => put(plateQuad(pts, [1, -0.4, 0], 0.005, alu, holes)); // (5 mm aluminum with its edges broken)
     // (the skid hangs off the bar IN FRONT of the uprights & lower cross tube — the steel sits behind it, never through it)
     const sf = 0.05; // (its standoff ahead of the tubes' centre line: a tube radius plus a bracket)
-    plate([[xb - 0.02 + sf, yb - 0.035, -0.42], [xb - 0.02 + sf, yb - 0.035, 0.42], [xb - 0.11 + sf, P.bumperY - 0.06, 0.24], [xb - 0.11 + sf, P.bumperY - 0.06, -0.24]]); // trapezoid front skid
-    plate([[xb - 0.11 + sf, P.bumperY - 0.06, -0.24], [xb - 0.11 + sf, P.bumperY - 0.06, 0.24], [P.xF + 0.15, P.wheelY0 - 0.12, 0.34], [P.xF + 0.15, P.wheelY0 - 0.12, -0.34]]);     // under the front diff
+    plate([[xb - 0.02 + sf, yb - 0.035, -0.42], [xb - 0.02 + sf, yb - 0.035, 0.42], [xb - 0.11 + sf, lw - 0.06, 0.24], [xb - 0.11 + sf, lw - 0.06, -0.24]], [-0.2, 0, 0.2].map((x) => [x, 0.05, 0.13, 0.03, 0.014])); // trapezoid front skid
+    plate([[xb - 0.11 + sf, lw - 0.06, -0.24], [xb - 0.11 + sf, lw - 0.06, 0.24], [P.xF + 0.15, Math.min(lw - 0.06, P.wheelY0 - 0.12), 0.34], [P.xF + 0.15, Math.min(lw - 0.06, P.wheelY0 - 0.12), -0.34]]);     // under the front diff
     anchors.bar = { x: xb + 0.03, y: yb + 0.07, len: 0.8, onHoop: true };
     anchors.fog = [[xb + 0.04, yb + 0.07, 0.62], [xb + 0.04, yb + 0.07, -0.62]];
-  } else if (!FB.factory && !FB.ownSkid) {
+  } else if (P.fit && !FB.factory && !FB.ownSkid) fittedFront(M, P, ft, put, anchors);
+  else if (!FB.factory && !FB.ownSkid) {
     const F = ft === 'winch' ? P.front + 0.02 : P.front - 0.04, depth = 0.3;
     const yb = ft === 'winch' ? P.bumperY + 0.03 : P.bumperY + (ft === 'plate' ? 0.1 : 0.07), yt = ft === 'tube' ? yb + 0.2 : bumperTop + (ft === 'winch' ? 0.04 : 0);
     const c = ft === 'tube' ? 0.42 : 0.5;
@@ -12546,7 +12636,7 @@ function buildBumpers(M, P, b) {
     const alu = new THREE.MeshStandardMaterial({ color: 0xc8ccd1, metalness: 0.85, roughness: 0.34, side: THREE.DoubleSide }), T = 0.025;
     const fzc = (b.zoneColors || {}).frontBumper, tm = fzc ? finishPhys(fzc.hex, fzc.finish === 'chrome' ? 'metallic' : fzc.finish || 'satin') : M.steel;
     // (bulged fiberglass fenders: the hoop's ends reach out as far as the flare has pushed the fender there — longer steel)
-    const xn = P.front - 0.1, yh = ft === 'prerunnerHoop' && P.hoopY ? P.hoopY : P.hoodY - 0.4, yl = P.bumperY + 0.02;
+    const fw = P.fit, xn = P.front - (fw ? 0.065 : 0.1), yh = fw ? fw.top - 0.026 : ft === 'prerunnerHoop' && P.hoopY ? P.hoopY : P.hoodY - 0.4, yl = fw ? fw.low + (ft === 'trophy' ? 0.06 : -0.002) : P.bumperY + 0.02;
     const Z = Wz + 0.05 + (P.bulgeAt ? Math.max(0, ...[0.45, 0.6].map((dx) => Math.abs((P.bulgeAt(P.xF + dx, yh, Wz) || [0, 0, 0])[2]))) : 0);
     if (ft === 'trophy') {
       // upper hoop: across the nose under the grille, wrapping back round the corners to the fenders ahead of the tires
@@ -12555,11 +12645,11 @@ function buildBumpers(M, P, b) {
       [-0.4, 0, 0.4].forEach((z) => put(tubeMesh([[xn + 0.02 - Math.abs(z) * 0.05, yh, z], [xn - 0.035, yl, z]], T * 0.9, tm, 4))); // uprights
       [1, -1].forEach((s) => { put(tubeMesh([[xn - 0.04, yl, s * 0.4], [xn + 0.01, yh, s * 0.62]], T * 0.8, tm, 4)); // diagonal gusset tube
         put(tubeMesh([[xn - 0.1, yh + 0.01, s * 0.66], [P.xF + 0.55, P.wheelY0 + 0.05, s * 0.44]], T * 0.9, tm, 6)); }); // braces back to the frame
-      const sp = (pts) => { const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); gq.setIndex([0, 1, 2, 0, 2, 3]); gq.computeVertexNormals(); return put(mk(gq, alu)); };
+      const sp = (pts, holes) => put(plateQuad(pts, [1, -0.4, 0], 0.005, alu, holes));
       // (the aluminum sits in front of the uprights & lower bar and wraps under it — no tube runs through it)
       sp([[xn + 0.005, yl - 0.035, -0.66], [xn + 0.005, yl - 0.035, 0.66], [P.xF + 0.3, P.wheelY0 - 0.14, 0.46], [P.xF + 0.3, P.wheelY0 - 0.14, -0.46]]); // full-width skid sloping back under
       sp([[P.xF + 0.3, P.wheelY0 - 0.14, -0.46], [P.xF + 0.3, P.wheelY0 - 0.14, 0.46], [P.xF - 0.45, P.wheelY0 - 0.12, 0.42], [P.xF - 0.45, P.wheelY0 - 0.12, -0.42]]); // flat belly section
-      sp([[xn + 0.005, yl - 0.035, 0.44], [xn + 0.005, yl - 0.035, -0.44], [xn + 0.05, yh - 0.035, -0.44], [xn + 0.05, yh - 0.035, 0.44]]); // aluminum face panel between the bars (the plate bolts here)
+      sp([[xn + 0.005, yl - 0.035, 0.44], [xn + 0.005, yl - 0.035, -0.44], [xn + 0.05, yh - 0.035, -0.44], [xn + 0.05, yh - 0.035, 0.44]], [-0.33, 0.33].map((x) => [x, 0, 0.12, 0.05, 0.024])); // aluminum face panel between the bars (the plate bolts here)
       anchors.bar = { x: xn + 0.03, y: yh + 0.065, len: 1.2, onHoop: true };
       anchors.fog = [1, -1].map((s) => [xn + 0.02, yh - 0.05, s * 0.52]);
     } else {
@@ -12570,9 +12660,9 @@ function buildBumpers(M, P, b) {
       // which hangs from the hoop's underside out in front of it)
       put(tubeMesh([[xn, yh, 0], [xn - 0.085, yl + 0.02, 0]], T * 0.9, tm, 4));
       [1, -1].forEach((s) => put(tubeMesh([[xn, yh, s * 0.42], [P.xF + 0.5, P.wheelY0 + 0.02, s * 0.42]], T * 0.9, tm, 6)));
-      const sp = (pts) => { const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3)); gq.setIndex([0, 1, 2, 0, 2, 3]); gq.computeVertexNormals(); return put(mk(gq, alu)); };
+      const sp = (pts, holes) => put(plateQuad(pts, [1, -0.4, 0], 0.005, alu, holes));
       sp([[xn - 0.02, yl + 0.03, -0.5], [xn - 0.02, yl + 0.03, 0.5], [P.xF + 0.25, P.wheelY0 - 0.13, 0.46], [P.xF + 0.25, P.wheelY0 - 0.13, -0.46]]); // belly skid
-      sp([[xn - 0.02, yl + 0.03, 0.5], [xn - 0.02, yl + 0.03, -0.5], [xn + 0.016, yh - 0.04, -0.52], [xn + 0.016, yh - 0.04, 0.52]]); // big face skid up to the hoop, over the radiator
+      sp([[xn - 0.02, yl + 0.03, 0.5], [xn - 0.02, yl + 0.03, -0.5], [xn + 0.016, yh - 0.04, -0.52], [xn + 0.016, yh - 0.04, 0.52]], [-0.36, 0.36].map((x) => [x, 0, 0.16, 0.05, 0.024])); // big face skid up to the hoop, over the radiator
       [-0.3, 0.3].forEach((z) => put(rbox(xn - 0.075, xn - 0.045, yl + 0.06, yh - 0.08, z - 0.012, z + 0.012, tm, 0.003))); // (its stiffening ribs, behind it)
       anchors.bar = { x: xn + 0.04, y: yh + 0.05, len: 1.1, onHoop: true };
       anchors.fog = [1, -1].map((s) => [xn + 0.03, yh - 0.06, s * 0.28]);
@@ -12655,7 +12745,7 @@ function buildBumpers(M, P, b) {
       [1, -1].forEach((s) => put(rbox(R + 0.1, R + 0.32, yb + 0.02, yt - 0.01, s * Z - 0.03, s * Z + 0.0, rbM, 0.005))); // end caps
       put(rbox(R + 0.02, R + 0.14, yb - 0.004, yb + 0.002, -Z + 0.06, Z - 0.06, M.boot, 0.002)); // underside lip
     }
-    if (rt === 'hooke') { // the square steel bumper below, plus two flush LED cube lights in its face
+    if (rt === 'hooke' && !P.fit) { // the square steel bumper below, plus two flush LED cube lights in its face
       [1, -1].forEach((s) => {
         put(rbox(R - 0.035, R - 0.01, rb + 0.12, rb + 0.21, s * 0.62 - 0.05, s * 0.62 + 0.05, M.boot, 0.008));
         put(rbox(R - 0.04, R - 0.032, rb + 0.13, rb + 0.2, s * 0.62 - 0.04, s * 0.62 + 0.04, new THREE.MeshStandardMaterial({ color: 0xf2f5ff, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.15 }), 0.006));
@@ -12729,11 +12819,11 @@ function buildBumpers(M, P, b) {
       dbl(yU, yL, Z);
       put(rbox(R - 0.05, R + 0.18, yL - 0.06, yU + 0.02, -0.26, 0.26, rbM, 0.008)); // center receiver plate
     } else {
-      const dov = rt === 'dovetailSpare', step = rt === 'step' || rt === 'hooke' || rt === 'swingSpare' || rt === 'dualSwing', yt = yCut ?? rb + (step ? 0.27 : 0.3), yb = yCut ? yt - (step ? 0.19 : 0.15) : rb + (step ? 0.02 : 0.08), c = step ? Wz : 0.46;
+      const fr = P.fit && !yCut ? fittedRear(M, P, rt, rbM, put) : null, dov = rt === 'dovetailSpare' || !!fr, step = rt === 'step' || rt === 'hooke' || rt === 'swingSpare' || rt === 'dualSwing', yt = fr ? fr.yt : yCut ?? rb + (step ? 0.27 : 0.3), yb = yCut ? yt - (step ? 0.19 : 0.15) : rb + (step ? 0.02 : 0.08), c = step ? Wz : 0.46;
       if (!dov) put(loftMesh(plateProfile(R, 0.3, yb, yt, -c, -1), plateProfile(R, 0.3, yb, yt, c, -1), rbM));
       if (dov) { /* (the half-cut tube is the bumper) */ } else if (!step) [1, -1].forEach((s) => put(loftMesh(plateProfile(R, 0.3, yb, yt, s * c, -1), plateProfile(R + 0.3, 0.18, P.wheelY0 + 0.2, yt + 0.01, s * Wz, -1), rbM)));
       else if (rt === 'step') put(rbox(R + 0.02, R + 0.22, yt - 0.002, yt + 0.006, -0.5, 0.5, M.diamond, 0.003)); // diamond-plate step pad
-      if (rt === 'swingSpare' || rt === 'dualSwing' || rt === 'hcSwing' || dov) { // the swing-out carrier: hinge post on the driver corner, an arm across behind the liftgate, a spare upright on it
+      if (rt === 'swingSpare' || rt === 'dualSwing' || rt === 'hcSwing' || rt === 'dovetailSpare') { // the swing-out carrier: hinge post on the driver corner, an arm across behind the liftgate, a spare upright on it
         // (tight: an SUV with its liftgate measured — the arm runs just behind the gate and the tire hangs right behind the arm)
         const tight = P.gateX != null, xb = tight ? P.postX - 0.045 : R - 0.03, hz = -Wz + 0.1, sw = spareWheel(M, P), dual = rt === 'dualSwing';
         put(cylAxis(0.035, 0.16, rbM, 'y', 14).translateX(xb).translateY(yt + 0.08).translateZ(hz)); // hinge post
@@ -12776,10 +12866,10 @@ function buildBumpers(M, P, b) {
     }
     }
     // 2" receiver + D-rings
-    const ry = yCut ? yCut - 0.05 : rb + 0.05;
+    const fold = P.fit && ['hc', 'hooke', 'step', 'swingSpare', 'dualSwing', 'hcSwing'].includes(rt), low = rt === 'prerunner' || rt === 'tube', ry = yCut ? yCut - 0.05 : fold ? rb - 0.062 : rb + 0.05;
     put(rbox(R - 0.03, R + 0.3, ry - 0.03, ry + 0.03, -0.03, 0.03, rbM, 0.004));
     put(rbox(R - 0.032, R - 0.026, ry - 0.022, ry + 0.022, -0.022, 0.022, M.boot, 0.002));
-    if (!RB_HC.includes(rt)) [1, -1].forEach((s) => put(dRing(M, R + (/^dovetail/.test(rt) ? -0.03 : 0.02), yCut ? yCut - 0.05 : rb + 0.24, s * 0.4, -1)));
+    if (!RB_HC.includes(rt)) [1, -1].forEach((s) => put(dRing(M, R + (/^dovetail/.test(rt) ? -0.03 : P.fit && low ? -0.045 : fold ? 0.008 : 0.02), yCut ? yCut - 0.05 : P.fit && low ? (rt === 'tube' ? rb + 0.11 : P.wheelY0 + 0.07) : fold ? rb + 0.085 : rb + 0.24, s * (P.fit && low ? (rt === 'tube' ? 0.225 : 0.19) : fold ? 0.31 : 0.4), -1)));
   }
   // 2000–02 factory bumper: the black rubber rub strip across the middle of its face (following the bumper's measured curve,
   // bridging the centre slot)
@@ -12827,6 +12917,9 @@ function buildBumpers(M, P, b) {
     else if (rt === 'hcHang') { const HB = hcBumperGeom(P, rt); plateR(HB.xFace - 0.005, HB.yb - 0.085, -1, HB.plateZ); } // (hung below it, on the straps)
     else if (rt === 'dualSpare') { const sp = P.spareSpec, w2 = sp ? sp.w : 0.27; plateR(R - 0.04 - 0.13 - w2 - 0.01, rb + 0.16, -1); } // (out on the carrier, under the spares)
     else if (rt === 'trophyRear') { const HB = hcBumperGeom(P, 'hcFlat'); plateR(HB.xFace - 0.005, (HB.yb + HB.yt) / 2 + 0.02, -1); }
+    else if (P.fit && rt === 'tube') plateR(R - 0.056, rb + 0.125, -1);
+    else if (P.fit && rt === 'prerunner') plateR(R - 0.055, P.wheelY0 + 0.055, -1);
+    else if (P.fit && ['hc', 'hooke', 'step', 'swingSpare', 'dualSwing', 'hcSwing'].includes(rt)) plateR(R - 0.006, rb + 0.103, -1);
     else plateR(R - 0.035, rb + (rt === 'prerunner' ? 0.2 : rt === 'tube' ? 0.125 : rt === 'slim' ? 0.195 : 0.15), -1);
     // front: raised over the bumper's centre gap and stood 3 cm off its face (measured across the plate's whole footprint,
     // so the bumper's curve never pokes through), on two short black brackets bolted into the bumper
@@ -12846,7 +12939,7 @@ const RB_HC = ['hcFlat', 'hcHang', 'trophyRear', 'dualSpare'];
 // lying with its axle along z (face +z). userData: R (tire radius), w (width)
 function spareWheel(M, P) {
   const sp = P.spareSpec; if (!sp) return null;
-  const w = buildWheel(M, sp); w.userData.R = sp.R; w.userData.w = sp.w; w.traverse((o) => { o.castShadow = true; }); return w;
+  const w = sp.make ? sp.make() : buildWheel(M, sp); w.userData.R = sp.R; w.userData.w = sp.w; w.traverse((o) => { o.castShadow = true; }); return w;
 }
 function hcBumperGeom(P, rt) {
   const rb = P.rearBumperY, slim = rt === 'hcHang', yt = P.rbCut ? P.rbCut.y - 0.004 : rb + (slim ? 0.265 : 0.255), yb = P.rbCut ? yt - (slim ? 0.09 : 0.12) : rb + (slim ? 0.175 : 0.135);
@@ -13077,7 +13170,7 @@ addSpot(px + 0.05, y, z, 0.42, 17, 48, lm.light, z + s * 8 * Math.tan(((b.ditchA
       [rec.y0 - 0.002, rec.y1 + 0.002].forEach((y) => put(rbox(rec.xf - 0.004, rec.face - 0.004, y - 0.002, y + 0.002, rec.z0, rec.z1, M.boot, 0.001))); // the slot's cut edges, top & bottom
       addSpot(rec.xf + 0.05, rec.y, 0, 0.5, 22, 85, lm.light, 0, 4, 0.16);
     } else {
-      const an = anchors.bar || { x: P.front - 0.01, y: P.bumperY + 0.2, len: 1 };
+      const an = anchors.bar || (P.fit && P.fit.barY && P.bumperFace ? { x: P.fit.xAt(0.2), y: P.fit.barY, len: 0.56 } : { x: P.front - 0.01, y: P.bumperY + 0.2, len: 1 });
       const len = Math.min(bb.len * INCH, an.len), bar = lightBar(M, { ...bb, len: len / INCH }, lm);
       put(bar, an.x + (an.onHoop ? 0.01 : 0), an.y, 0);
       addSpot(an.x + 0.05, an.y, 0, 0.5, 20, 80, lm.light, 0, 4, 0.16);
@@ -14714,9 +14807,9 @@ function carTurbo(put, pos, s, polished, iron, side = 1) {
 // manifold) — each with a front-mount intercooler behind the lower grille and charge pipes down the bay's front corners.
 function buildTurboPlumbing(put, A, P, bay, roof, kit, Mt) {
   const { polished, iron, alu, blueSil } = Mt, castAlu = Mt.rawAlu || Mt.castAlu, turboM = epm(kit === 'stock' ? castAlu : polished, 'boost');
-  const big = kit === 'big', single = kit === 'single', stock = kit === 'stock', zIn = P.halfW - 0.2;
+  const big = kit === 'big', single = kit === 'single', stock = kit === 'stock', zIn = Math.min(P.halfW - 0.2, bay.pipeZ || 9); /* (between the headlamps, not through them) */
   const pipeM = kit === 'hybrid' || stock ? epm(new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.45, metalness: 0.6 }), 'pipe') : polished;
-  const icX = bay.noseX || bay.xB + 0.2, icY0 = P.wheelY0 - 0.08, icY1 = P.wheelY0 + (big || single ? 0.27 : 0.2), icW = Math.min(zIn - 0.02, big || single ? 0.52 : 0.44), icM = (P.wheelY0 + icY0 + (icY1 - P.wheelY0)) / 2 + 0.02;
+  const cY = bay.coolY, icX = bay.noseX || bay.xB + 0.2, icY0 = cY ? cY[0] - (big || single ? 0.03 : 0) : P.wheelY0 - 0.08, icY1 = cY ? cY[1] : P.wheelY0 + (big || single ? 0.27 : 0.2), icW = Math.min(zIn - 0.02, big || single ? 0.52 : 0.44), icM = (P.wheelY0 + icY0 + (icY1 - P.wheelY0)) / 2 + 0.02;
   put(rbox(icX - (big || single ? 0.09 : 0.06), icX, icY0, icY1, -icW, icW, new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.5, metalness: 0.7, map: extraTex('icfins', 64, 64, (x, w, h) => { x.fillStyle = '#ddd'; x.fillRect(0, 0, w, h); x.fillStyle = '#555'; for (let i = 0; i < h; i += 4) x.fillRect(0, i, w, 1.5); }, [1, 14]) }), 0.01));
   [-1, 1].forEach((s) => { const et = rbox(icX - 0.08, icX + 0.005, icY0 - 0.01, icY1 + 0.01, s * icW, s * (icW + 0.05), castAlu, 0.02); put(et); });
   const coupM = stock ? new THREE.MeshStandardMaterial({ color: 0x0e0e0f, roughness: 0.8 }) : blueSil; // (factory couplers are black rubber)
@@ -14790,7 +14883,7 @@ function buildTruckEngineBay(M, P, b, bay) {
     const hub = cylAxis(0.07, 0.1, caseP, 'x', 24); hub.position.set(hx - 0.05, hy, hz); put(hub);
     const pul = cylAxis(0.048, 0.03, alu, 'x', 20); pul.position.set(hx - 0.12, hy, hz); put(pul);
     const cone = cylAxis(0.07, 0.15, new THREE.MeshStandardMaterial({ color: 0x9b1c1c, roughness: 0.85 }), 'x', 20, 0.05); cone.position.set(hx + 0.12, hy, hz + 0.03); put(cone);
-    const icX = bay.noseX || bay.xB + 0.2, icY0 = P.wheelY0 - 0.06, icY1 = P.wheelY0 + 0.24;
+    const icX = bay.noseX || bay.xB + 0.2, icY0 = bay.coolY ? bay.coolY[0] : P.wheelY0 - 0.06, icY1 = bay.coolY ? bay.coolY[1] : P.wheelY0 + 0.24;
     put(rbox(icX - 0.07, icX, icY0, icY1, -0.48, 0.48, new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.5, metalness: 0.7, map: extraTex('icfins', 64, 64, (x, w, h) => { x.fillStyle = '#ddd'; x.fillRect(0, 0, w, h); x.fillStyle = '#555'; for (let i = 0; i < h; i += 4) x.fillRect(0, i, w, 1.5); }, [1, 14]) }), 0.01));
     const yHi = (x, z) => roof(x, z, 0.05) - 0.07, cx = bay.xB + 0.03;
     put(tubeMesh([[hx + 0.01, hy + 0.07, hz - 0.03], [cx, yHi(cx, 0.55), 0.55], [cx + 0.03, icY1 - 0.02, 0.55], [icX - 0.04, (icY0 + icY1) / 2, 0.5]], 0.035, polished, 24));
@@ -14903,7 +14996,7 @@ function buildCarEngineBay(M, P, b, bay) {
     const pul = cylAxis(0.04, 0.026, alu, 'x', 20); pul.position.set(hx - 0.105, hy, hz); put(pul);
     const cone = cylAxis(0.055, 0.12, new THREE.MeshStandardMaterial({ color: 0x2f8f3a, roughness: 0.9 }), 'x', 20, 0.04); cone.position.set(hx + 0.08, hy - 0.035, hz + 0.05); put(cone); // (green cone filter, like the kit)
     // intercooler behind the lower grille; the pipes run down the bay's front corners, past the radiator
-    const icX = bay.noseX || bay.xB + 0.2, icY0 = P.wheelY0 - 0.05, icY1 = P.wheelY0 + 0.2;
+    const icX = bay.noseX || bay.xB + 0.2, icY0 = bay.coolY ? bay.coolY[0] : P.wheelY0 - 0.05, icY1 = bay.coolY ? bay.coolY[1] : P.wheelY0 + 0.2;
     put(rbox(icX - 0.06, icX, icY0, icY1, -0.42, 0.42, new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.5, metalness: 0.7, map: extraTex('icfins', 64, 64, (x, w, h) => { x.fillStyle = '#ddd'; x.fillRect(0, 0, w, h); x.fillStyle = '#555'; for (let i = 0; i < h; i += 4) x.fillRect(0, i, w, 1.5); }, [1, 14]) }), 0.01));
     const cx = bay.xB + 0.02, yHi = (x, z) => roof(x, z, 0.04) - 0.055;
     put(tubeMesh([[hx + 0.01, hy + 0.06, hz - 0.03], [hx + 0.07, yHi(hx + 0.07, 0.48), 0.48], [cx, yHi(cx, 0.52) - 0.02, 0.52], [cx + 0.03, icY1 - 0.02, 0.52], [icX - 0.03, (icY0 + icY1) / 2, 0.44]], 0.032, polished, 28)); // hot side
@@ -17102,13 +17195,13 @@ vec4 na = texture2D( gxN, vec2( gxP.x + gxP.z * 0.71, gxP.y * 0.9 + gxP.z * 0.43
             float m = ( na.g - 0.5 ) * 0.5 + ( nb.r - 0.5 ) * 0.6; material.diffuseColor *= 1.0 + gxW.w * 0.42 * m; material.roughness = clamp( material.roughness + gxW.w * 0.24 * ( na.r - 0.5 ), 0.05, 1.0 );
             if ( gxW.x > 0.0 ) { float sc = gxW.x * smoothstep( 0.42, 0.78, gxNw.y + ( na.r - 0.5 ) * 0.7 ); material.diffuseColor = mix( material.diffuseColor, vec3( 0.78, 0.83, 0.9 ) * ( 0.9 + 0.2 * na.g ), sc ); material.roughness = mix( material.roughness, 0.85, sc ); material.specularColor = mix( material.specularColor, vec3( 0.04 ), sc ); }
           #elif ! defined( APX_NOCOAT ) /* (a windshield has a picture of its own of what's on it: see WSF) */
-#if ( defined( APX_LENS ) || defined( APX_REFL ) ) && defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
+#if ( defined( APX_LENS ) || defined( APX_REFL ) || defined( APX_LAMPD ) ) && defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV )
 for ( int i = 0; i < 4; i ++ ) { vec4 b = gxB[ i ]; if ( b.x - b.y < 1.0 ) continue; mat3 lM = mat3( gxC[ i ] ); vec3 p = ( gxC[ i ] * vec4( gxP, 1.0 ) ).xyz; if ( p.x > b.x + 0.4 || p.x < b.y - 0.4 || abs( p.z ) > b.z + 0.3 || p.y > b.w + 0.5 || p.y < -0.8 ) continue;
 vec2 c1 = floor( p.zy * vec2( 58.0, 46.0 ) ), h = fract( sin( vec2( dot( c1, vec2( 12.9898, 78.233 ) ), dot( c1, vec2( 39.346, 11.135 ) ) ) ) * 43758.5453 ) - 0.5; vec2 fl = vec2( sin( p.z * 364.0 ), sin( p.y * 289.0 ) ); bool rdL = diffuseColor.r > 1.7 * max( diffuseColor.g, diffuseColor.b ); if ( rdL ) { material.diffuseColor *= vec3( 0.95, 0.22, 0.2 ); material.specularColor *= 0.45; } /* (red lamp plastic is deep red, not pink) */
 #if defined( APX_LENS )
 vec3 vv = normalize( vViewPosition ), rW = ( vec4( refract( -vv, dot( normal, vv ) < 0.0 ? -normal : normal, 0.68 ), 0.0 ) * viewMatrix ).xyz, d = lM * rW; d.x = -d.x; d.zy += h * 0.62 + fl * 0.16; vec3 e = textureCubeUV( envMap, normalize( d * lM ), 0.08 ).rgb * envMapIntensity; float mx = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), sp = mx - min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
 totalEmissiveRadiance += min( e, vec3( 3.0 ) ) * ( rdL ? vec3( 0.3, 0.016, 0.01 ) : p.x < b.y + 1.1 && sp < 0.3 * mx ? vec3( 0.004 ) : sp > 0.12 ? diffuseColor.rgb * diffuseColor.rgb * 0.7 : vec3( 0.26 ) /* (at the back there's red plastic behind the clear glass) */ ) / clamp( diffuseColor.a, 0.12, 1.0 ) * smoothstep( 0.05, 0.5, abs( dot( normal, vv ) ) ); /* (light goes in through the glass, bends, comes back off the cut reflector behind it) */
-#else
+#elif defined( APX_REFL )
 if ( metalnessFactor > 0.2 ) normal = normalize( normal + ( viewMatrix * vec4( vec3( 0.0, h.y * 0.34 + fl.y * 0.1, h.x * 0.34 + fl.x * 0.1 ) * lM, 0.0 ) ).xyz );
 #endif
 break; }
@@ -17871,8 +17964,8 @@ if (abs(vCutP.z) > uSlant.w && vCutP.x < uSlant.x && vCutP.x > uSlantX && vCutP.
     const FBc = FRONT_BUMPERS[build.frontBumper] || FRONT_BUMPERS.stock;
     // (the pre-runner hoop: everything under its line goes, right across — the factory bumper's top was body skin left standing
     // between the hoop and the grille)
-    const hoopCut = FBc === FRONT_BUMPERS.prerunnerHoop && P && P.hoopY ? P.hoopY + 0.012 : null;
-    if (P && model && !FBc.factory) [1, -1].forEach((s) => { const a = 0.42, c = FBc.cutFenders ? P.halfW + 0.15 : P.halfW - 0.1; list.push([[P.xF + 0.25, P.bumperY - 0.25, s > 0 ? a : -c], [P.front + 0.2, hoopCut || P.hoodY - 0.41, s > 0 ? c : -a]]); });
+    const hoopCut = P && P.fit && !FBc.factory ? null : FBc === FRONT_BUMPERS.prerunnerHoop && P && P.hoopY ? P.hoopY + 0.012 : null, fitCut = P && P.fit ? P.fit.top + 0.004 : 0;
+    if (P && model && !FBc.factory) [1, -1].forEach((s) => { const a = 0.42, c = FBc.cutFenders ? P.halfW + 0.15 : P.halfW - 0.1; list.push([[P.xF + 0.25, P.bumperY - 0.25, s > 0 ? a : -c], [P.front + 0.2, hoopCut || fitCut || P.hoodY - 0.41, s > 0 ? c : -a]]); });
     if (hoopCut) list.push([[P.front - 0.45, P.wheelY0 - 0.6, -0.43], [P.front + 0.3, hoopCut, 0.43]]);
     // the low-profile cut: the factory bumper cut flat right across, just under the fog lamps (ahead of the front wheels)
     // (back to the wheel openings: the fenders' lower front corners between the tyre and the bumper come off too)
@@ -18311,7 +18404,7 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     const P = base.P, k = (sp.x > (P.xF + P.xR) / 2 ? 'F' : 'B') + (sp.s > 0 ? 'P' : 'D'), w = new THREE.Group();
     const cal = new THREE.Group(); cal.name = 'calHolder'; w.add(cal);
     const base0 = ownWheelBase(k); if (!base0) return w;
-    const uni = rs && rs.uni ? rs.uni / base0.Rmax : 1; if (rs && rs.uni) rs = null; // (a truck's: the whole wheel at the size its tire really is)
+    const tb = rs && rs.uni && model.prof && model.prof.ownBrakes ? rs : null, uni = rs && rs.uni ? rs.uni / base0.Rmax : 1; if (rs && rs.uni) rs = null; // (a truck's: the whole wheel at the size its tire really is)
     const R0 = base0.Rmax, f0 = rs && rs.f0, edge0 = rs ? Math.min(R0 * 0.92, ((f0.rim / 2) * INCH + 0.012) * (R0 / ((f0.dia / 2) * INCH))) : 0;
     const kRim = rs ? rs.t.rim / f0.rim : 1, kW = rs ? THREE.MathUtils.clamp(rs.t.width / f0.width, 0.7, 1.45) : 1, R1 = rs ? rs.R : R0, edge1 = edge0 * kRim;
     // (a wheel of another width: the rim's own, the tire's comes in from there. Another offset: the center and its spokes move in the barrel, toward the
@@ -18320,8 +18413,8 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     const resized = !!rs && (Math.abs(kRim - 1) > 1e-3 || Math.abs(kW - 1) > 1e-3 || Math.abs(kR - 1) > 1e-3 || Math.abs(dEt) > 1e-4 || Math.abs(R1 - R0) > 5e-4);
     const remap = (r) => (r <= edge0 ? r * kRim : edge1 + ((r - edge0) * (R1 - edge1)) / Math.max(1e-4, R0 - edge0));
     // (a model built for the game leaves its brakes to us, so they're the same ones on any wheel; another car's own go when it gets a kit)
-    const mine = !!(rs && rs.kit && ((model.prof && model.prof.detailed) || rs.kit !== 'stock')), gone = (m) => (model.prof && model.prof.detailed ? m.name === 'Satin' : /dis[ck]|rotor|freni|brake/i.test(m.name || ''));
-    if (mine) { const br = brakeParts(M, { BK: CAR_BRAKES[rs.kit] || CAR_BRAKES.stock, rotR: carRotorR({ brakes: rs.kit, front: rs.front, cfg: WROOM.cfg(base.vehicle) }, (rs.t.rim / 2) * INCH), hatR: 0.099, zk: CAR_OE_OFFSET_MM / 1000 + rs.dEt - rs.sp, front: rs.front, s: sp.s }); const turn = br.turn; mergeStatic(turn); turn.traverse((o) => { if (o.isMesh) tag(o, 'wheel'); }); w.add(turn); br.cal.traverse((o) => { if (o.isMesh) tag(o, 'wheel'); }); cal.add(br.cal); }
+    const mine = !!tb || !!(rs && rs.kit && ((model.prof && model.prof.detailed) || rs.kit !== 'stock')), gone = (m) => (model.prof && model.prof.detailed ? m.name === 'Satin' : /dis[ck]|rotor|freni|brake/i.test(m.name || ''));
+    if (mine) { const br = tb ? brakeParts(M, { BK: null, rotR: carRotorR({ front: tb.front, cfg: WROOM.cfg(base.vehicle) }, tb.rim), hatR: 0.099, zk: OE_OFFSET_MM / 1000, front: tb.front, s: sp.s }) : brakeParts(M, { BK: CAR_BRAKES[rs.kit] || CAR_BRAKES.stock, rotR: carRotorR({ brakes: rs.kit, front: rs.front, cfg: WROOM.cfg(base.vehicle) }, (rs.t.rim / 2) * INCH), hatR: 0.099, zk: CAR_OE_OFFSET_MM / 1000 + rs.dEt - rs.sp, front: rs.front, s: sp.s }); const turn = br.turn; mergeStatic(turn); turn.traverse((o) => { if (o.isMesh) tag(o, 'wheel'); }); w.add(turn); br.cal.traverse((o) => { if (o.isMesh) tag(o, 'wheel'); }); cal.add(br.cal); }
     base0.forEach(({ mat, cal: isCal, geo }) => {
       if (mine && (isCal || gone(mat))) return;
       let g = geo;
@@ -18334,6 +18427,13 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     });
     return w;
   }
+  // a truck's own factory wheel in another size: the rim alone, for a tire of your choice (buildWheel's ownRim) or for the spare
+  const rimOnly = (m) => !/tire|tyre|rubber/i.test(m.name || '') && m.name !== 'Satin';
+  const ownRimFor = (b, t, front, s) => (model && model.prof && model.prof.ownBrakes && model.wheelFit && model.wheelFit.meshes.length && b.wheelStyle === 'model' ? (g) => {
+    const base0 = ownWheelBase((front ? 'F' : 'B') + (s > 0 ? 'P' : 'D')); if (!base0) return; const f0 = tireSpec('stock', base.vehicle, 0), R0 = base0.Rmax, e0 = Math.min(R0 * 0.92, ((f0.rim / 2) * INCH + 0.012) * (R0 / ((f0.dia / 2) * INCH))), k = ((t.rim / 2) * INCH + 0.012) / e0, kz = THREE.MathUtils.clamp(rimWidthOf(b, t, front ? 'F' : 'R') / rimWidthOE(b, f0), 0.7, 1.5), dEt = (etOf(b, front ? 'F' : 'R') - OE_OFFSET_MM) / 1000;
+    base0.forEach(({ mat, cal, geo }) => { if (cal || !rimOnly(mat)) return; const q = geo.clone(); q.userData = {}; const p = q.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y); p.setXYZ(i, x * k, y * k, p.getZ(i) * (kz + (1 - kz) * (1 - THREE.MathUtils.smoothstep(r, e0 * 0.7, e0 * 0.93))) + dEt * (1 - THREE.MathUtils.smoothstep(r, e0 * 0.78, e0 * 0.95))); } p.needsUpdate = true; q.computeBoundingSphere(); const m = new THREE.Mesh(q, mat); m.castShadow = m.receiveShadow = true; g.add(m); });
+  } : null);
+  const spareOwn = (b, t, R, own) => (own && model.prof && model.prof.ownBrakes ? () => { const g = new THREE.Group(), base0 = ownWheelBase('FP'); if (base0) { const u = R / base0.Rmax; base0.forEach(({ mat, cal, geo }) => { if (cal || mat.name === 'Satin') return; const q = geo.clone(); q.userData = {}; q.scale(u, u, u); const m = new THREE.Mesh(q, mat); m.castShadow = m.receiveShadow = true; g.add(m); }); } return tag(g, 'wheel'); } : null);
   function rebuildWheels(t, style, R, b, own = false, tR = t, carT = null) {
     wheels.forEach((w) => { truck.remove(w); w.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); });
     wheels = [];
@@ -18341,11 +18441,11 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     // model's own measured wheels, so it sits exactly on the ground)
     const mR = model && model.wheelFit && !model.wheelFit.synthetic && !model.reference ? model.wheelFit.R : null;
     const axR = (front) => (!carT ? R : mR && !carT.rail ? (mR * (front ? t : tR).dia) / (front ? carT.f0 : carT.r0).dia : (((front ? t : tR).dia / 2) * INCH));
-    const own0 = !!(carT && carT.rail), specOf = (ts, Rx, front) => ({ ...(own0 ? {} : { rimW: rimWidthOf(b, ts, front ? 'F' : 'R') * INCH, et: etOf(b, front ? 'F' : 'R') / 1000, sp: ((front ? b.spacerF : b.spacerR) || 0) * INCH }), R: Rx, w: ts.width * INCH, rimR: (ts.rim / 2) * INCH + 0.012, style, tireBrand: tireBrandId(b), pad: b.padStyle, beadColor: beadOf(b), brakes: b.car && !own0 ? b.carBrakes || 'stock' : null, cfg: WROOM.cfg(base.vehicle), front });
+    const own0 = !!(carT && carT.rail), specOf = (ts, Rx, front) => ({ ...(own0 ? {} : { rimW: rimWidthOf(b, ts, front ? 'F' : 'R') * INCH, et: etOf(b, front ? 'F' : 'R') / 1000, sp: ((front ? b.spacerF : b.spacerR) || 0) * INCH }), R: Rx, w: ts.width * INCH, rimR: (ts.rim / 2) * INCH + 0.012, style, tireBrand: tireBrandId(b), pad: b.padStyle, beadColor: beadOf(b), brakes: b.car && !own0 ? b.carBrakes || 'stock' : null, cfg: WROOM.cfg(base.vehicle), front, oemTread: ((model && model.prof) || {}).oemTread, oem: !!b.oem, mk: (base.vehicle.make || '').toUpperCase() });
     base.P.spots.forEach((sp) => {
       const { x, s, z } = sp, off = offOf(sp), front = isFrontSpot(sp), ts = front ? t : tR, Rx = axR(front); // (out by the hub's own shift, the offset and the spacer: see etOf)
       const cal = b.caliperColor && b.caliperColor !== 'factory' && CALIPER_COLORS[b.caliperColor] ? CALIPER_COLORS[b.caliperColor][1] : null;
-      const w = own ? ownWheel(sp, carT ? { t: ts, f0: front ? carT.f0 : carT.r0, R: Rx, rim: b.ownRim || null, cal, rimW: carT.rail ? 0 : rimWidthOf(b, ts, front ? 'F' : 'R'), dEt: carT.rail ? 0 : (etOf(b, front ? 'F' : 'R') - CAR_OE_OFFSET_MM) / 1000, kit: carT.rail ? null : b.carBrakes || 'stock', sp: ((front ? b.spacerF : b.spacerR) || 0) * INCH, front } : { uni: Rx }) : mergeStatic(buildWheel(M, { ...specOf(ts, Rx, front), s }), (o) => o.name === 'calHolder');
+      const w = own ? ownWheel(sp, carT ? { t: ts, f0: front ? carT.f0 : carT.r0, R: Rx, rim: b.ownRim || null, cal, rimW: carT.rail ? 0 : rimWidthOf(b, ts, front ? 'F' : 'R'), dEt: carT.rail ? 0 : (etOf(b, front ? 'F' : 'R') - CAR_OE_OFFSET_MM) / 1000, kit: carT.rail ? null : b.carBrakes || 'stock', sp: ((front ? b.spacerF : b.spacerR) || 0) * INCH, front } : { uni: Rx, front, rim: (ts.rim / 2) * INCH }) : mergeStatic(buildWheel(M, { ...specOf(ts, Rx, front), s, ownRim: carT ? null : ownRimFor(b, ts, front, s) }), (o) => o.name === 'calHolder');
       { const pf = (model && model.prof) || {}, bead = own ? Math.max(Rx * (ts.rim / ts.dia) + 0.014, Rx * (pf.beadAt || pf.tireFrom || 0)) : (ts.rim / 2) * INCH + 0.012 + 0.012, sr = own && pf.ownSide ? null : sideRing(w, Rx, bead, own || !(TIRE_BRANDS[tireBrandId(b)] || TIRE_BRANDS.oem).text ? 'DAYGO' : '', own || !(TIRE_BRANDS[tireBrandId(b)] || TIRE_BRANDS.oem).text ? (carT ? 'SPORT TOURING ' : 'ALL TERRAIN ') + (ts.size || '') : '', own ? pf.sideTop || 0.12 : 0.26); if (sr) { tag(sr, 'wheel'); w.add(sr); } }
       w.userData.wy = Rx; w.userData.tw = ts.width * INCH;
       w.position.set(x, Rx, s * (z + off)); w.userData.p0 = w.position.clone();
@@ -19265,6 +19365,12 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
       // (from the grille's own vertices — a cut piece's bounds can still be its whole parent's)
       let gy = Infinity; (Zb.grille || []).forEach((m) => { m.updateMatrixWorld(true); const p = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : p.count; for (let k = 0; k < n; k++) { v.fromBufferAttribute(p, ix ? ix.getX(k) : k).applyMatrix4(m.matrixWorld); if (v.x > P.front - 0.5) gy = Math.min(gy, v.y); } });
       P.hoopY = Number.isFinite(gy) ? THREE.MathUtils.clamp(gy - 0.022, P.hoodY - 0.46, P.hoodY - 0.2) : null;
+      // (a truck built for the game: its nose measured all the way across, for steel that fits it. top: under the grille; face: the bumper's front by how
+      // far out it is; end: how wide it goes; nose: the hood's front edge; low: the factory skid's bottom; coolX: the intercooler's front)
+      P.fit = null; if ((model.prof || {}).ownBrakes && Number.isFinite(gy)) { const B = new Array(13).fill(0), vs = (ms, fn) => (ms || []).forEach((m) => { const p = m.geometry.attributes.position; if (!p || !p.array) return; m.updateMatrixWorld(true); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); fn(v); } }); let zm = 0, hx = -9, ny = 9;
+        vs(Zb.frontBumper, (q) => { if (q.x < P.xF + 0.4) return; const z = Math.abs(q.z), k = Math.round(z / 0.1); if (k < 13) B[k] = Math.max(B[k], q.x); zm = Math.max(zm, z); }); vs(Zb.hood, (q) => { if (Math.abs(q.z) < 0.4) hx = Math.max(hx, q.x); }); vs(Zb.hood, (q) => { if (Math.abs(q.z) < 0.4 && q.x > hx - 0.03) ny = Math.min(ny, q.y); });
+        for (let k = 1; k < 13; k++) if (!B[k]) B[k] = B[k - 1] - 0.08; const xAt = (z) => { const q = Math.min(11.999, Math.abs(z) / 0.1), i = Math.floor(q); return B[i] + (B[i + 1] - B[i]) * (q - i); };
+        P.fit = { top: gy - 0.022, xAt, end: Math.min(zm - 0.02, P.halfW + 0.03), nose: ny < 9 ? ny : P.hoodY - 0.14, rz: 0.955, low: Math.max(P.fbBottom != null ? P.fbBottom : P.wheelY0 - 0.08, model.prof.coolY ? model.prof.coolY[0] - 0.05 : 0), coolX: model.prof.coolX || P.front - 0.32, barY: model.prof.barY }; P.hoopY = P.fit.top - 0.026; }
       if (P.fbBottom != null) { const C2 = V(P.front - 0.6, P.fbBottom + 0.07, 0); for (let a = -48; a <= 48; a += 3) { const t = (a * Math.PI) / 180, d = V(Math.cos(t), 0, Math.sin(t)); rcr.set(C2.clone().addScaledVector(d, 3), d.clone().negate()); rcr.far = 3;
         const h = rcr.intersectObjects(bz, false)[0]; if (h) P.skidRing.push([h.point.x, h.point.z]); } } }
     // the snorkel's line (passenger side, +z): up the A-pillar's outside — at each height the first body met going back from the
@@ -19303,7 +19409,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
     // factory bumper face below the grille (for a recessed light bar): first non-guard surface straight ahead
     // (all of these are rays straight in from the nose — the probe grid's fore-aft cells, not the raycaster)
     const noseHit = (y, z) => probeAll(V(P.front + 1, y, z), V(-1, 0, 0), 2.5).find((x) => !['guard', 'grille'].includes(x.object.userData.zone));
-    { const by = P.bumperY + 0.17;
+    { const by = (model.prof && model.prof.barY) || P.bumperY + 0.17;
       const bh = noseHit(by, 0.12);
       P.bumperFace = { x: bh ? bh.point.x : P.front - 0.05, y: by };
       // front plate: a little higher, over the bumper's centre gap; its mount is the bumper's most-forward point anywhere
@@ -19341,7 +19447,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
       const hp = [...((model.zones || {}).hood || []), ...((model.zones || {}).hoodInner || [])], hv = hp.map((m) => m.visible); hp.forEach((m) => { m.visible = false; });
       const top = probe(V((P.cowlX + P.front - 0.45) / 2, P.hoodY + 1, 0), V(0, -1, 0)); hp.forEach((m, i) => { m.visible = hv[i]; });
       const skinY = Math.min(skinHit ? skinHit.point.y : P.hoodY, skinHit2 ? skinHit2.point.y : P.hoodY);
-      model.bay = { own: !!(model.prof && model.prof.ownEngine), xA: P.cowlX - 0.05, xB: P.front - 0.47, topY: top && top.point.y < P.hoodY - 0.04 ? top.point.y : P.hoodY - 0.2, hoodY: P.hoodY, skinY };
+      model.bay = { pipeZ: (model.prof || {}).pipeZ, coolY: (model.prof || {}).coolY, own: !!(model.prof && model.prof.ownEngine), xA: P.cowlX - 0.05, xB: P.front - 0.47, topY: top && top.point.y < P.hoodY - 0.04 ? top.point.y : P.hoodY - 0.2, hoodY: P.hoodY, skinY };
       if (model.prof) { // (a lineup model's hood — a sedan's clears its engine by millimetres: map the hood's underside — up from below, the hood
         // panels only — so the bay's add-ons can be kept under it; and where the factory engine cover sits)
         const zs = [0, 0.15, 0.3, 0.45, 0.6, 0.75], ys = [];
@@ -19355,7 +19461,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
         { const zw = P.halfW - 0.18, sd = (s) => ys.map((_, i) => { let y = 9; for (const dz of [-0.025, 0, 0.025]) { const h = probe(V(model.bay.xA + i * 0.05, P.hoodY + 1, s * (zw + dz)), V(0, -1, 0)); if (h && h.point.y > P.hoodY - 0.5) y = Math.min(y, h.point.y); } return y; }); model.bay.side = { x0: model.bay.xA, dx: 0.05, R: sd(1), L: sd(-1) }; }
         // (an intercooler fits just behind the lower grille: the nose's innermost face over its footprint)
         let nx = P.front - 0.2; [-0.42, -0.2, 0, 0.2, 0.42].forEach((z) => [-0.05, 0.08, 0.2].forEach((dy) => { const hh = probe(V(P.front + 1, P.wheelY0 + dy, z), V(-1, 0, 0)); if (hh && hh.point.x > P.front - 0.6) nx = Math.min(nx, hh.point.x); }));
-        model.bay.noseX = nx - 0.03;
+        model.bay.noseX = (model.prof || {}).coolX || nx - 0.03;
         const cv = (model.zones || {}).engineCover; if (cv && cv.length) { // (its own triangles: the zone pieces share the whole sheet's vertices)
           const bx = new THREE.Box3(), v = V(0, 0, 0); cv.forEach((m) => { m.updateMatrixWorld(true); const pa = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : pa.count; for (let k = 0; k < n; k++) bx.expandByPoint(v.fromBufferAttribute(pa, ix ? ix.getX(k) : k).applyMatrix4(m.matrixWorld)); });
           model.bay.cover = { min: bx.min.toArray(), max: bx.max.toArray() }; }
@@ -19539,10 +19645,10 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
   }
   // Headlights: the model's lens texture (painted-on black squares) is replaced with a fully clear lens over the chrome reflectors.
   const isLens = (bm) => !!bm.map || (bm.transparent && !(bm.metalness > 0.7));
-  function lampMat(bm, kind, opt) {
+  function lampMat(bm, kind, opt, outer) {
     opt = opt || 'oem';
     if (kind === 'tail' && opt === 'oem') return bm;
-    if (opt === 'oem' && model.prof && model.prof.detailed) return bm; // (a detailed model's own lamps, exactly as built)
+    if (opt === 'oem' && !outer && model.prof && model.prof.detailed) return bm; // (a detailed model's own lamps, exactly as built)
     // the lamp's reflector bowl: the model's light-grey / "chrome" parts inside the headlight (not the bulbs, not the dark housing)
     const lumB = bm.color ? 0.2126 * bm.color.r + 0.7152 * bm.color.g + 0.0722 * bm.color.b : 0;
     const reflector = (kind === 'head' && !isLens(bm) && !/^sphere/i.test(bm.name || '') && (/chrome/i.test(bm.name || '') || lumB > 0.25))
@@ -19593,7 +19699,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
   function dacomaLamps(b) { const Z = (model && model.zones) || {}; if (!Z.aftLamp) return; const on = b.headlights === 'tcProj'; [...Z.aftLamp, ...(Z.aftGlow || []), ...(Z.aftDrl || [])].forEach((m) => { m.visible = on; }); [...(Z.headlights || []), ...(Z.headGlow || [])].forEach((m) => { m.visible = !on; }); }
   function applyZones(b) {
     const Z = model.zones || {}, FB = FRONT_BUMPERS[b.frontBumper] || FRONT_BUMPERS.stock, own = model.prof || {};
-    if (!model.lampCut) { model.lampCut = true; const inn = new Set(['headlights', 'taillights'].flatMap((k) => Z[k] || [])), use = new Map(); ((model.parts && model.parts.meshes) || []).forEach((m) => [].concat(m.material).forEach((t) => { if (t) use.set(t, (use.get(t) !== false) && inn.has(m)); })); const put = (t, k) => { if (!t || !t.isMeshStandardMaterial || (t.defines && t.defines[k] !== undefined)) return; t.defines = { ...(t.defines || {}), [k]: '' }; t.needsUpdate = true; }; ['headLens', 'headGlass', 'tailLens', 'tailGlass', 'lampLens', 'fogLens'].forEach((k) => (Z[k] || []).forEach((m) => [].concat(m.material).forEach((t) => put(t, 'APX_LENS')))); inn.forEach((m) => [].concat(m.material).forEach((t) => { if (use.get(t)) put(t, 'APX_REFL'); })); } // (lamp glass bends the light going in; the housings behind it are cut like real reflectors)
+    if (!model.lampCut) { model.lampCut = true; const inn = new Set(['headlights', 'taillights'].flatMap((k) => Z[k] || [])), use = new Map(); ((model.parts && model.parts.meshes) || []).forEach((m) => [].concat(m.material).forEach((t) => { if (t) use.set(t, (use.get(t) !== false) && inn.has(m)); })); const put = (t, k) => { if (!t || !t.isMeshStandardMaterial || (t.defines && t.defines[k] !== undefined)) return; t.defines = { ...(t.defines || {}), [k]: '' }; t.needsUpdate = true; }; /* (lamps modeled all the way in show their own insides: no painted-on ones over them) */ if (own.realLamps) (Z.tailLens || []).forEach((m) => [].concat(m.material).forEach((t) => put(t, 'APX_LAMPD'))); else ['headLens', 'headGlass', 'tailLens', 'tailGlass', 'lampLens', 'fogLens'].forEach((k) => (Z[k] || []).forEach((m) => [].concat(m.material).forEach((t) => put(t, 'APX_LENS')))); if (!own.realLamps) inn.forEach((m) => [].concat(m.material).forEach((t) => { if (use.get(t)) put(t, 'APX_REFL'); })); } // (lamp glass bends the light going in; the housings behind it are cut like real reflectors)
     const show = (id, on) => (Z[id] || []).forEach((m) => { m.visible = on; });
     show('guard', FB === FRONT_BUMPERS.stock); show('guardMount', FB === FRONT_BUMPERS.stock); show('bumperCap', !!FB.factory); show('frontBumper', !!FB.factory); show('fbLower', !!FB.factory); /* (the low-profile cut slices it flat at the bar; hiding it whole left a ragged gap over the bar) */ show('fogs', !!FB.factory && (b.fog || 'none') === 'none'); show('fogLens', !!FB.factory && (b.fog || 'none') === 'none');
     // small bumper bits the model files with the headlights (a chrome bracket, the strip along the bumper top) — they sit
@@ -19798,6 +19904,11 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
       if (model.glassMats.includes(lm) && !lm.map) { const q = clearGlass(new THREE.MeshPhysicalMaterial({ color: 0xf6f9ff, transparent: true, opacity: 0.1, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.01, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1 })); q.userData = { lensOp: 0.1 }; ensureCut(q); zoneMatCache.set(key, q); return q; }
       const c = lm.clone(); c.userData = { lensOp: lm.opacity }; ensureCut(c); c.needsUpdate = true; zoneMatCache.set(key, c); return c; };
     (Z.headlights || []).forEach((m) => setMat(m, (bm) => ownLens(lampMat(bm, 'head', b.headlights))));
+    // (lamps modeled all the way in: their outer glass is water-clear, or wears the film you pick)
+    if (model.prof && model.prof.realLamps && !b.car) { const TO = b.taillights || 'oem'; const film = filmOn(b), once = (key, make) => { if (zoneMatCache.has(key)) return zoneMatCache.get(key); const q = make(); ensureCut(q); zoneMatCache.set(key, q); return q; };
+      (Z.headLens || []).forEach((m) => setMat(m, (bm) => (film ? once(`${bm.uuid}|film|${b.headlights}`, () => filmGlass(film)) : lampMat(bm, 'head', b.headlights, true)))); (Z.tailLens || []).forEach((m) => setMat(m, (bm) => (TO === 'clear' ? lampMat(bm, 'tail', TO) : bm)));
+      if (film) (Z.headlights || []).forEach((m) => setMat(m, (bm) => (bm.name === 'LampAmber' ? bm : once(`${bm.uuid}|filmed|${b.headlights}`, () => { const q = bm.clone(); q.userData = { ...bm.userData, noGlow: true }; return filmed(q, film); })))); lampGlow(b, Z, setMat);
+      (Z.tailGlass || []).forEach((m) => setMat(m, (bm) => { const key = `${bm.uuid}|tglass|${TO}`; if (zoneMatCache.has(key)) return zoneMatCache.get(key); const q = TO === 'dark' ? [0x0b0c0e, 0.8] : TO === 'smoke' ? [0x1c1d20, 0.5] : [0xf6f7f8, 0.08], gm = clearGlass(new THREE.MeshPhysicalMaterial({ color: q[0], transparent: true, opacity: q[1], roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.01, depthWrite: false, side: THREE.FrontSide, envMapIntensity: 1 }), q[1] < 0.2 ? 0.04 : 1); gm.userData = { noGlow: true }; ensureCut(gm); zoneMatCache.set(key, gm); return gm; })); }
     const era = model.bedInfo && model.bedInfo.era;
     if (era && era.early) (Z.headlights || []).forEach((m) => setMat(m, (bm) => earlyHeadMat(lampMat(bm, 'head', b.headlights))));
     (Z.taillights || []).forEach((m) => setMat(m, (bm) => { const lm = lampMat(bm, 'tail', b.taillights); return era && era.earlyTail ? earlyTailMat(lm) : lm; }));
@@ -20028,7 +20139,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
     const Z = model.zones || {}, LP = CAR_LIPS[b.lip] || CAR_LIPS.none, DF = CAR_DIFFUSERS[b.diffuser] || CAR_DIFFUSERS.none, hatch0 = hatchOf(base.vehicle), SP = hatch0 && b.spoiler === 'roof' ? CAR_SPOILERS.none : CAR_SPOILERS[b.spoiler] || CAR_SPOILERS.none;
     const tips = carTipsOf(b), tf = TIP_FINISHES[carTipFinishOf(b)] || TIP_FINISHES.polished;
     const key = [b.lip, b.diffuser, b.spoiler, b.skirt, b.skirt && skirtFinishOf(b), b.skirtColor, lipFinishOf(b), b.lipColor, diffFinishOf(b), b.diffColor, b.spoilerFinish, b.spoilerColor, tips, carTipFinishOf(b), b.color, b.finish, b.subs, b.freshener, b.ambient,
-      b.plate, b.plateStyle, b.plateText, b.plateFront, b.plateRear, b.plateFrontMount, base.vehicle.trim, !!b.oem, model.obj.uuid].join('|');
+      b.plate, b.plateStyle, b.plateText, b.plateFront, b.plateRear, b.plateFrontMount, base.vehicle.trim, !!b.oem, !!b.car, model.obj.uuid].join('|'); /* (car or truck: loading a saved truck from a car built the car's plate and cabin glow onto the truck, and they stayed) */
     if (key === carKitKey && carKit) return;
     dropCarKit(); carKitKey = key;
     const h = model.holder, tr = model.trunk, q0 = tr ? tr.pivot.quaternion.clone() : null;
@@ -20264,21 +20375,36 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
     const sm = bm.clone(); if (sm.color) sm.color.set(hex).multiplyScalar(0.85); if ('roughness' in sm) sm.roughness = Math.max(0.5, sm.roughness); if ('metalness' in sm) sm.metalness = 0;
     ensureCut(sm); sm.needsUpdate = true; zoneMatCache.set(key, sm); return sm;
   }
+  // a colored film over lamps that are modeled all the way in: everything behind it takes its color, the glass itself stays clear
+  const LAMP_FILM = { amber: [1, 0.74, 0.1], blue: [0.34, 0.56, 1], red: [1, 0.13, 0.11] };
+  const filmOn = (b) => (model.prof && model.prof.realLamps && LAMP_FILM[b.headlights]) || null;
+  const filmed = (mt, film) => { if (mt.color) { const g = 0.75 * Math.max(mt.color.r, mt.color.g, mt.color.b) * (mt.transparent ? 0.3 : 1); mt.color.setRGB((mt.color.r * 0.25 + g) * film[0], (mt.color.g * 0.25 + g) * film[1], (mt.color.b * 0.25 + g) * film[2]); } if (mt.emissive) mt.emissive.setRGB(mt.emissive.r * film[0], mt.emissive.g * film[1], mt.emissive.b * film[2]); return mt; };
+  const filmGlass = (film) => clearGlass(new THREE.MeshPhysicalMaterial({ color: new THREE.Color(...film), transparent: true, opacity: 0.2, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.01, depthWrite: false, side: THREE.FrontSide, envMapIntensity: 1 }), 0.6);
+  // headlamp emitters (projectors, bulbs) and factory running-light rings: their own materials, lit in setLights
+  function lampGlow(b, Z, setMat) {
+    const film = filmOn(b), fk = film ? b.headlights : '';
+    ['headGlow', 'drlGlow'].forEach((zid) => (Z[zid] || []).forEach((m) => setMat(m, (bm) => {
+      const glass = /^head_bulb/.test(m.name || ''), key = `${bm.uuid}|${zid}|${glass}|${fk}`; if (zoneMatCache.has(key)) return zoneMatCache.get(key);
+      if (glass) { const pm = new THREE.MeshPhysicalMaterial({ color: 0x39434d, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.5, side: bm.side }); pm.userData = { [zid]: true }; if (film) filmed(pm, film); ensureCut(pm); zoneMatCache.set(key, pm); return pm; } // (a projector's glass is dark and glossy until it's lit, not a white ball)
+      const gm = new THREE.MeshStandardMaterial({ color: bm.color ? bm.color.clone() : 0xffffff, map: bm.map || null, emissive: 0xffffff, emissiveMap: bm.emissiveMap || bm.map || null, emissiveIntensity: 0, roughness: 0.25, metalness: 0, transparent: !!bm.transparent, opacity: bm.opacity, side: bm.side });
+      gm.userData = { [zid]: true }; if (film) filmed(gm, film); ensureCut(gm); zoneMatCache.set(key, gm); return gm;
+    })));
+  }
   function carZones(b, Z, setMat) {
     const k = TOD.lightK, own = model.prof || {}; void own;
     // headlamps: the lens is water-clear (it was solid black glass), so the chrome projector housing in the photo shows through
     const HO = b.headlights || 'oem', lensTint = { oem: [0xf6f9ff, 0.1], light: [0x2a2d31, 0.5], medium: [0x17191c, 0.68], dark: [0x0b0c0e, 0.82], limo: [0x050506, 0.93], black: [0xf6f9ff, 0.1], amber: [0xffc21a, 0.4], blue: [0x2f6fd8, 0.42], red: [0xc4141c, 0.42], drl: [0xf6f9ff, 0.1], quad: [0xf6f9ff, 0.1], halo: [0xf6f9ff, 0.1], clear: [0xffffff, 0.04] }[HO] || [0xf6f9ff, 0.1];
     (Z.headLens || []).forEach((m) => setMat(m, (bm) => {
       const key = `${bm.uuid}|hlens|${HO}`; if (zoneMatCache.has(key)) return zoneMatCache.get(key);
-      const lm = new THREE.MeshPhysicalMaterial({ color: lensTint[0], transparent: true, opacity: lensTint[1], roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.01, depthWrite: false, side: own.detailed ? THREE.FrontSide : THREE.DoubleSide, envMapIntensity: own.detailed ? 1 : 1.4 });
+      const lm = filmOn(b) ? filmGlass(filmOn(b)) : own.realLamps && lensTint[1] < 0.2 ? clearGlass(new THREE.MeshPhysicalMaterial({ color: lensTint[0], transparent: true, opacity: lensTint[1], roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.01, depthWrite: false, side: THREE.FrontSide, envMapIntensity: 1 })) : new THREE.MeshPhysicalMaterial({ color: lensTint[0], transparent: true, opacity: lensTint[1], roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.01, depthWrite: false, side: own.detailed ? THREE.FrontSide : THREE.DoubleSide, envMapIntensity: own.detailed ? 1 : 1.4 });
       ensureCut(lm); zoneMatCache.set(key, lm); return lm;
     }));
     // (the housings get their own materials: the sheet they're drawn on also carries the grille, the tail lamps… — lighting the
     // headlamps lit those too. Only the lamp pictures with a glow map light up; the plain trim around them doesn't)
     const housing = HO === 'black' || HO === 'quad' ? 'blackHousing' : (CAR_HEADLIGHTS[HO] || {}).clearHousing ? 'clearHousing' : null;
     (Z.headlights || []).forEach((m) => setMat(m, (bm) => {
-      const key = `${bm.uuid}|hhouse|${housing}`; if (zoneMatCache.has(key)) return zoneMatCache.get(key);
-      const hm = bm.clone(); if (housing && bm.map) { hm.map = atlasVariant(bm.map, housing); if (hm.emissiveMap) hm.emissiveMap = atlasVariant(bm.emissiveMap, housing); }
+      const film = filmOn(b), key = `${bm.uuid}|hhouse|${housing}|${film ? HO : ''}`; if (zoneMatCache.has(key)) return zoneMatCache.get(key);
+      const hm = bm.clone(); if (film && !/amber/i.test(bm.name || '')) filmed(hm, film); if (housing && bm.map) { hm.map = atlasVariant(bm.map, housing); if (hm.emissiveMap) hm.emissiveMap = atlasVariant(bm.emissiveMap, housing); }
       if (housing === 'clearHousing' && !bm.map && hm.color) { hm.color.lerp(new THREE.Color(0xd8dde2), 0.7); if ('metalness' in hm) { hm.metalness = 0.9; hm.roughness = 0.12; } } // (an untextured housing: bright chrome)
       // (an untextured one blacked out: gloss black — its amber corner stays amber)
       if (housing === 'blackHousing' && !bm.map && hm.color && !(hm.color.r > hm.color.b * 1.6 && hm.color.g > hm.color.b * 1.2)) { hm.color.setHex(0x0c0d0f); if ('metalness' in hm) { hm.metalness = 0.4; hm.roughness = 0.28; } }
@@ -20322,13 +20448,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
       const gm = tv === 'dark' ? clearLens(0x0b0c0e, 0.8) : tv === 'smoke' ? clearLens(0x1c1d20, 0.5) : clearLens(0xf6f7f8, 0.08); gm.userData = { noGlow: true };
       ensureCut(gm); zoneMatCache.set(key, gm); return gm;
     }));
-    // headlamp emitters (projectors, bulbs) and factory running-light rings: their own materials, lit in setLights
-    ['headGlow', 'drlGlow'].forEach((zid) => (Z[zid] || []).forEach((m) => setMat(m, (bm) => {
-      const glass = /^head_bulb/.test(m.name || ''), key = `${bm.uuid}|${zid}|${glass}`; if (zoneMatCache.has(key)) return zoneMatCache.get(key);
-      if (glass) { const pm = new THREE.MeshPhysicalMaterial({ color: 0x39434d, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.5, side: bm.side }); pm.userData = { [zid]: true }; ensureCut(pm); zoneMatCache.set(key, pm); return pm; } // (a projector's glass is dark and glossy until it's lit, not a white ball)
-      const gm = new THREE.MeshStandardMaterial({ color: bm.color ? bm.color.clone() : 0xffffff, map: bm.map || null, emissive: 0xffffff, emissiveMap: bm.emissiveMap || bm.map || null, emissiveIntensity: 0, roughness: 0.25, metalness: 0, transparent: !!bm.transparent, opacity: bm.opacity, side: bm.side });
-      gm.userData = { [zid]: true }; ensureCut(gm); zoneMatCache.set(key, gm); return gm;
-    })));
+    lampGlow(b, Z, setMat);
     // the rear bumper's red reflector strips: factory, smoked or blacked out
     const RR = b.rearReflectors || 'oem';
     (Z.rearReflector || []).forEach((m) => setMat(m, (bm) => {
@@ -20508,9 +20628,9 @@ rideGauge(dt); dashStep(dt);
     // (a lineup model on its own wheels drives on them too — copies on the rolling hubs, not a stand-in factory design; a car's
     // factory wheels stay its own through a new size or colour: resized & recoloured copies)
     const ownRoll = !!(modelR && model.prof && (ownWheels(b) || (carT && b.wheelStyle === 'model')) && model.wheelFit.meshes.length);
-    const key = `${ownRoll ? 'own|' : ''}${t.size}|${tR.size}|${t.dia}|${t.width}|${t.rim}|${style}|${b.tireBrand}|${b.padStyle || ''}|${beadOf(b) || ''}|${JSON.stringify(b.ownRim || null)}|${b.caliperColor || ''}|${b.car ? b.carBrakes || 'stock' : ''}|${rig.wy.toFixed(4)}|${rig.offF.toFixed(4)}|${rig.offR.toFixed(4)}|${b.spacerF}|${b.spacerR}|${etOf(b, 'F')}|${etOf(b, 'R')}|${rimWidthOf(b, t, 'F')}|${rimWidthOf(b, tR, 'R')}|${P.spots.map((s) => s.x.toFixed(3) + s.z.toFixed(3)).join()}`;
+    const key = `${ownRoll ? 'own|' : ''}${b.oem ? 'oem|' : ''}${t.size}|${tR.size}|${t.dia}|${t.width}|${t.rim}|${style}|${b.tireBrand}|${b.padStyle || ''}|${beadOf(b) || ''}|${JSON.stringify(b.ownRim || null)}|${b.caliperColor || ''}|${b.car ? b.carBrakes || 'stock' : ''}|${rig.wy.toFixed(4)}|${rig.offF.toFixed(4)}|${rig.offR.toFixed(4)}|${b.spacerF}|${b.spacerR}|${etOf(b, 'F')}|${etOf(b, 'R')}|${rimWidthOf(b, t, 'F')}|${rimWidthOf(b, tR, 'R')}|${P.spots.map((s) => s.x.toFixed(3) + s.z.toFixed(3)).join()}`;
     if (key !== wheelKey) { wheelKey = key; rebuildWheels(t, style, rig.wy, b, ownRoll, tR, carT); if (cutHere()) return; }
-    P.spareSpec = { noBrake: true, rimW: rimWidthOf(b, t, 'F') * INCH, et: etOf(b, 'F') / 1000, R: rig.wy, w: t.width * INCH, rimR: (t.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, pad: b.padStyle, beadColor: beadOf(b) }; // (spares match the truck's wheels)
+    P.spareSpec = { noBrake: true, rimW: rimWidthOf(b, t, 'F') * INCH, et: etOf(b, 'F') / 1000, R: rig.wy, w: t.width * INCH, rimR: (t.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, pad: b.padStyle, beadColor: beadOf(b), oemTread: ((model && model.prof) || {}).oemTread, oem: !!b.oem, mk: (base.vehicle.make || '').toUpperCase(), make: spareOwn(b, t, rig.wy, ownRoll), ownRim: b.car ? null : ownRimFor(b, t, true, 1) }; // (spares match the truck's wheels)
     if (railV) { // the rail's own parts (panels in the livery, engine, cockpit, lights, whips, bumper, roof, spare), and its frame's finish
       const rk = JSON.stringify([b.railEngine, b.railLivery, b.color, b.railAccent, b.railFrame, b.railRoof, b.railBar, b.railWhips, b.railWhipColor, b.railBumper, b.railSeats, b.railSpare, b.railZoomies, b.railBody, b.railScreen, wheelKey]);
       if (rk !== railKey || !railParts) { railKey = rk;
@@ -28424,7 +28544,7 @@ HUT.truck(d, hitShape || P, m); // (…and buildings)
     const fIx = P.spots.map((_, i) => i).filter((i) => fr[i]), axleTiltF = sasF && fIx.length === 2 ? Math.atan2(rig.susp[fIx.find((i) => P.spots[i].s > 0)] - rig.susp[fIx.find((i) => P.spots[i].s < 0)], 2 * zr) : 0;
     wheels.forEach((w, i) => { const sp = P.spots[i]; const cam = fr[i] ? (sasF ? -axleTiltF : ttbF ? -sp.s * Math.asin(THREE.MathUtils.clamp(rig.susp[i] / (sp.z + 0.14), -0.4, 0.4)) : -sp.s * rig.susp[i] * CAMBER_GAIN) : b.car ? -sp.s * rig.susp[i] * CAMBER_GAIN : -axleTilt; /* (a car's rear wheels hang on their own arms too) */ /* (a beam: the wheel leans exactly as far as its beam has swung) */ if (DMG.arm[i]) DMG.cam[i] += (DMG.camT[i] + (DMG.arm[i] === 1 ? 0.035 * Math.sin(d.spinA[i] * 1.3) * Math.min(1, Math.abs(d.u) / 6) : 0) - DMG.cam[i]) * Math.min(1, dt * 10); w.rotation.set(cam - sp.s * camberRad(b, fr[i]) + sp.s * DMG.cam[i], (sp.s < 0 ? Math.PI : 0) + seenTurn(d.wh[i] ? d.wh[i].st || 0 : fr[i] ? st : rs, fr[i] ? rig.vF : rig.vR), sp.s > 0 ? -d.spinA[i] : d.spinA[i]); holdCaliper(w); if (d.wh[i]) d.wh[i].cam = cam + sp.s * DMG.cam[i] + (d.roll - rollG); /* (how far it leans off square to the ground: see w.my) */ }); // (+ a car's static camber)
     { // ---- a car's tires against its own fenders & liners: where they really touch they buzz, smoke and hold the noise (see WROOM)
-      let rb = 0; const WF = b.car ? WROOM.fit(b, veh) : null, v0 = Math.abs(d.u);
+      let rb = 0; const WF = b.car ? WROOM.fit(b, veh) : rail ? null : WROOM.truck(b, veh), v0 = Math.abs(d.u);
       if (WF) wheels.forEach((w, i) => { const s = P.spots[i].s, e = WROOM.at(WF, fr[i] ? 'F' : 'R', Math.max(0, rig.susp[i]), -s * (w.rotation.y - (s < 0 ? Math.PI : 0)), rubE), h = e[0] > 2 ? Math.min(1, 0.35 + (e[0] - 2) / 14) : 0, k = Math.max(h, e[1] > 2 ? Math.min(0.4, 0.1 + (e[1] - 2) / 50) : 0); if (k > rb) rb = k;
         if (h && v0 > 5 && Math.random() < dt * h * Math.min(16, v0)) { V1r.set(w.position.x, w.position.y + w.userData.wy * 0.92, w.position.z); truck.localToWorld(V1r); FX.emit(0, V1r.x, V1r.y, V1r.z, rn(0.4) + Math.cos(d.yaw) * d.u * 0.4, 0.4 + Math.random() * 0.4, rn(0.4) - Math.sin(d.yaw) * d.u * 0.4, 1.1, 0.18, 0.9, [0.78, 0.78, 0.8], 0.22 * h, -0.3, 1.4); } });
       d.rub = (d.rub || 0) + (rb - (d.rub || 0)) * Math.min(1, dt * 18); }

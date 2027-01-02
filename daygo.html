@@ -1133,7 +1133,7 @@ function polyDoors(C) {
 // The Dundra's doors are shells of their own, with their cards, glass & frames: taken by where they sit (front / rear of the B-pillar)
 // The Dundra's hood: its real shut line (the groove down the fender tops), front to back as [x, distance from the middle]. The hood is cut along it
   // (parts that are chrome on the real thing but came without it: [color, metalness, roughness, drop its picture], by file and material name)
-  const MATFIX = { chrome: ['#c9ced3', 1, 0.1], 'dord-d50-12.glb': { Color_003: ['#c9ced3', 1, 0.12] } };
+  const MATFIX = { chrome: ['#c9ced3', 1, 0.1], 'car.glb': { '9___Default': ['#b8040e', 0, 0.06, 0, 0.74] }, 'dord-d50-12.glb': { Color_003: ['#c9ced3', 1, 0.12] } };
   const DUNDRA_HOOD = [[1.25, 0.8055], [1.35, 0.807], [1.42, 0.8083], [1.49, 0.8096], [1.7, 0.8098], [1.77, 0.8083], [1.84, 0.8068], [1.91, 0.8053], [1.98, 0.8038], [2.05, 0.8023], [2.12, 0.7993], [2.19, 0.796], [2.26, 0.7918], [2.33, 0.7858], [2.4, 0.7753], [2.5, 0.763]];
 const dundraDoors = { fog: [0.57, 0.68, 0.056], hoodSeam: DUNDRA_HOOD, slices: [{ mats: /^2___Default$/, planes: [{ axis: 'seam', pts: DUNDRA_HOOD, at: 0, box: { x: [1.28, 2.46], y: [1.02, 1.38], az: [0.66, 0.92] } }] }], coverSkirt: true, doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.92, parts: (s) => { if (s.minAz < 0.62 || s.min.y < 0.46 || s.max.y > 1.98) return null; const sd = s.c.z > 0 ? 'r' : 'l'; if (s.min.x > -0.06 && s.max.x < 1.3) return 'door_f' + sd; if (s.min.x > -0.9 && s.max.x < 0.3) return 'door_r' + sd; return null; } }; // (its inner card & lower moulding reach 9 cm ahead of the skin, under the B-pillar)
 // the Dacoma is built by tools/build-dacoma.js with every piece named for where it goes: part[_fl…]__z_<zone>
@@ -1200,10 +1200,16 @@ const box = (u, v, w, h) => { x.fillStyle = '#0d161c'; rideRR(x, u, v, w, h, 9);
 T(st.gear, 440, 52, F(64), st.gear === 'R' ? '#ff6a2a' : '#ffffff'); T(`${st.man ? 'MANUAL' : 'AUTO'} · 4x4`, 440, 92, F(15), '#ff9a1f'); [[124, 'FUEL', st.fuel, st.fuel < 0.15 ? '#ff3b2a' : '#38c172'], [162, 'TEMP', (st.temp - 40) / 200, st.temp > 215 ? '#ff3b2a' : '#2fb7ff']].forEach(([v, n, q, c]) => { T(n, 388, v - 12, F(13), '#9fb2bf', 'left'); if (n === 'TEMP') T(Math.round(st.temp) + '°F', 492, v - 12, F(14), '#dfe9f0', 'right'); x.fillStyle = '#1b2830'; x.fillRect(388, v, 104, 12); x.fillStyle = c; x.fillRect(388, v, 104 * Math.max(0, Math.min(1, q)), 12); });
 T(`${odo} mi`, 22, 224, F(21), '#dfe9f0', 'left'); T(st.clock, 256, 224, F(21), '#dfe9f0'); T(`${st.out}°F outside`, 490, 224, F(19), '#dfe9f0', 'right'); }
 // The Dexus ISD's live gauges sit in the hooded dials of its dash
-function isdFix(obj) { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.117), dashLive().mat); me.name = 'int_gauges__z_screen'; me.position.set(0.4495, 0.853, -0.36); me.rotation.y = -Math.PI / 2; me.castShadow = false; obj.add(me); obj.userData.gauges = 1; }
-function d92Fix(obj) { isdFix(obj); const me = obj.children[obj.children.length - 1]; me.scale.setScalar(0.9); me.position.set(0.3205, 0.845, -0.36); }
-function d81Fix(obj) { isdFix(obj); const me = obj.children[obj.children.length - 1]; me.scale.setScalar(0.95); me.position.set(0.2985, 0.909, -0.3675); } // (on the left half of the long curved screen)
-function dacomaFix(obj) { { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.117), dashLive().mat); me.name = 'int_gauges__z_screen'; me.position.set(0.6075, 1.21, -0.4); me.rotation.y = -Math.PI / 2; me.castShadow = false; obj.add(me); obj.userData.gauges = 1; }
+  // (the cabins modeled for this game. Their seats get seams: how far a spot is from its seat's middle, and how far along it, kept where a picture's coordinates
+  // would be — see APX_CAB. And what's playing on the screen in the dash. F, R: [half a seat's width, the seats' middles])
+  function cabFix(obj, F, R) { obj.userData.cab = 1; obj.updateMatrixWorld(true); const inv = obj.matrixWorld.clone().invert(), v = new THREE.Vector3(); let scr = null;
+    obj.traverse((m) => { if (!m.isMesh) return; const n = m.name || ''; if (/^int_screen__/.test(n)) scr = m; const S = /^int_seatf__/.test(n) ? F : /^int_seatr__/.test(n) ? R : null, p = S && m.geometry.attributes.position; if (!p) return; const M = inv.clone().multiply(m.matrixWorld), uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(M); let b = null, e = 9; S.forEach((s) => { const k = Math.abs(v.z - s[1]) / s[0]; if (k < e) { e = k; b = s; } }); uv[i * 2] = 10 + v.z - b[1]; uv[i * 2 + 1] = 1 + v.y - v.x + 4 * Math.round(b[0] * 50); } m.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); });
+    if (scr) { const b = new THREE.Box3(), P = scr.geometry.attributes.position, M = inv.clone().multiply(scr.matrixWorld); let lo = 9, hi = 9; for (let i = 0; i < P.count; i++) b.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(M)); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.y < b.min.y + 0.01) lo = Math.min(lo, v.x); if (v.y > b.max.y - 0.01) hi = Math.min(hi, v.x); } const w = b.max.z - b.min.z - 0.006, h = b.max.y - b.min.y - 0.006, me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), CarPlay.mat(w / h)); me.name = 'int_carplay__z_screen'; me.rotation.order = 'YXZ'; me.rotation.set(-Math.atan2(hi - lo, h), -Math.PI / 2, 0); me.position.set((lo + hi) / 2 - 0.0015, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2); me.castShadow = false; obj.add(me); } }
+  function carGauges(obj) { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.117), dashLive().mat); me.name = 'int_gauges__z_screen'; me.position.set(0.4495, 0.853, -0.36); me.rotation.y = -Math.PI / 2; me.castShadow = false; obj.add(me); obj.userData.gauges = 1; return me; }
+  function isdFix(obj) { carGauges(obj); cabFix(obj, [[0.25, -0.36], [0.25, 0.36]], [[0.3, -0.36], [0.3, 0.36]]); }
+  function d92Fix(obj) { const me = carGauges(obj); me.scale.setScalar(0.9); me.position.set(0.3205, 0.845, -0.36); cabFix(obj, [[0.25, -0.36], [0.25, 0.36]], [[0.27, -0.33], [0.27, 0.33]]); }
+  function d81Fix(obj) { const me = carGauges(obj); me.scale.setScalar(0.95); me.position.set(0.2985, 0.909, -0.3675); cabFix(obj, [[0.255, -0.365], [0.255, 0.365]], [[0.235, -0.36], [0.235, 0.36], [0.125, 0]]); } // (on the left half of the long curved screen)
+  function dacomaFix(obj) { cabFix(obj, [[0.255, -0.4], [0.255, 0.4]], [[0.2, -0.39], [0.2, 0], [0.2, 0.39]]); { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.117), dashLive().mat); me.name = 'int_gauges__z_screen'; me.position.set(0.6075, 1.21, -0.4); me.rotation.y = -Math.PI / 2; me.castShadow = false; obj.add(me); obj.userData.gauges = 1; }
   { /* the header over the back window: the roof's edge sat up to 4 cm above the back of the cab with nothing between them */ let R = null, C = null; obj.traverse((o) => { if (o.isMesh && /^body_roof__/.test(o.name)) R = R || o; else if (o.isMesh && /^body_cabback__/.test(o.name)) C = C || o; });
     if (R && C) { obj.updateMatrixWorld(true); const I = obj.matrixWorld.clone().invert(), pts = (m) => { const a = m.geometry.attributes.position, M4 = I.clone().multiply(m.matrixWorld), L = []; for (let i = 0; i < a.count; i++) L.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(M4)); return L; }, A = pts(R), B = pts(C), x0 = Math.min(...A.map((p) => p.x)), y0 = Math.max(...B.map((p) => p.y));
       const up = A.filter((p) => p.x < x0 + 0.003).sort((a, b) => a.z - b.z || b.y - a.y), dn = B.filter((p) => p.y > y0 - 0.003).sort((a, b) => a.z - b.z || a.x - b.x), at = (L, z, k) => { let i = 0; while (i < L.length - 2 && L[i + 1].z < z) i++; const a = L[i], b = L[i + 1], t = THREE.MathUtils.clamp((z - a.z) / ((b.z - a.z) || 1), 0, 1); return a[k] + (b[k] - a[k]) * t; };
@@ -1222,7 +1228,7 @@ function dacomaFix(obj) { { const me = new THREE.Mesh(new THREE.PlaneGeometry(0.
   decal('gate_badge2__z_none', [['V6', '800 400px Arial, sans-serif', 0.5]], 0.08, 0.045, xTail - 0.0175, 0.945, -0.54, -Math.PI / 2, '#d6d9dd');
   return null; }
 // (the 13th Gen Daptor, built from scratch: tools/build-daptor.js: live gauges, its lettering drawn on the thin sheets that lie on the bedsides & the tailgate)
-function daptorFix(obj, gp = [0.8105, 1.359, -0.42, 1.08]) { isdFix(obj); const gm = obj.children[obj.children.length - 1]; gm.position.set(gp[0], gp[1], gp[2]); gm.scale.setScalar(gp[3]); obj.updateMatrixWorld(true);
+function daptorFix(obj, gp = [0.8105, 1.359, -0.42, 1.08]) { const gm = carGauges(obj); gm.position.set(gp[0], gp[1], gp[2]); gm.scale.setScalar(gp[3]); cabFix(obj, [[0.27, -0.42], [0.27, 0.42]], [[0.27, -0.42], [0.27, 0.42], [0.145, 0]]); obj.updateMatrixWorld(true);
   const word = (w, h, fn) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; fn(cv.getContext('2d')); const tx = new THREE.CanvasTexture(cv); tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 8; return tx; };
   const mat = (tx, o) => new THREE.MeshStandardMaterial({ name: 'Decal', map: tx, transparent: true, alphaTest: 0.2, roughness: 0.9, metalness: 0, envMapIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, ...o });
   const side = mat(word(1024, 200, (c) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 900 150px "Arial Black", Arial, sans-serif'; const w = c.measureText('DAPTOR').width; c.translate(512, 104); c.scale(930 / w, 1); c.lineJoin = 'round'; c.lineWidth = 8; c.strokeStyle = '#c3c7cc'; c.strokeText('DAPTOR', 0, 0); c.fillStyle = '#191b1e'; c.fillText('DAPTOR', 0, 0); }));
@@ -1259,7 +1265,7 @@ const STOCK_MODELS = {
     uvCut: [{ mat: /^Material_1$/, size: 1024, rects: [[4, 408, 170, 482], [2, 482, 242, 550], [686, 474, 1020, 509]] }, { mat: /^Material_3$/, size: 1024, rects: [[930, 126, 1024, 182]] }],
     texFill: [{ mat: /^Material_1$/, size: 1024, round: true, rects: [[924, 652, 1012, 712, '#b9bdc2'], [-40, 395, 200, 552, '#101113'], [840, 476, 1000, 506, '#4a4c50']] }],
     // (the grille's oval: a body-colour ring round a dark insert on the centre bar — blanked with a colour-matched oval)
-    plug: [{ mat: /^Material_3$/, axis: 'x', disc: true, flat: true, min: [-7.73436, 2.79203, -0.53115], max: [-7.36698, 3.16495, 0.17364] }],
+    plug: [{ mat: /^Material_3$/, axis: 'x', disc: true, flat: true, emblem: 'DORD', min: [-7.73436, 2.79203, -0.53115], max: [-7.36698, 3.16495, 0.17364] }],
     // (its bumpers are in the body's white atlas, so the paint would take them: chrome from the factory)
     zoneDefaults: { frontBumper: { hex: '#d9dcdf', finish: 'chrome' }, rearBumper: { hex: '#d9dcdf', finish: 'chrome' }, fbLower: { hex: '#18191b', finish: 'matte' } }, // (+ the black lower air dam)
     // (the chrome bumper's bottom edge cut straight, so the black air dam under it meets it cleanly instead of in a sawtooth)
@@ -10787,6 +10793,11 @@ function textureKeyColor(tc) {
 //    thousands of little meshes into one per material, tag badges & the trim-only extras
 // Returns { police: [meshes shown only on a trim matching prof.policeTrim] }.
 const TEX_SWAP = new WeakMap(); // painted-over texture → its original (developer mode shows the original)
+// (a grille emblem: an oval of black gloss with a chrome rim and letters, the made-up maker's own)
+function emblemMat(word) {
+  const mk = (bg, ring, srgb) => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); x.fillStyle = ring; x.fillRect(0, 0, 512, 256); x.fillStyle = bg; x.beginPath(); x.ellipse(256, 128, 236, 108, 0, 0, Math.PI * 2); x.fill(); x.strokeStyle = ring; x.lineWidth = 4; x.beginPath(); x.ellipse(256, 128, 222, 94, 0, 0, Math.PI * 2); x.stroke(); x.fillStyle = ring; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'italic 900 112px Archivo, Arial Black, Arial, sans-serif'; const w = x.measureText(word).width; x.save(); x.translate(256, 134); x.scale(Math.min(1.5, 330 / w), 1); x.fillText(word, 0, 0); x.restore(); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; if (srgb) t.encoding = THREE.sRGBEncoding; return t; };
+  const mr = mk('#003000', '#001fff'); return new THREE.MeshStandardMaterial({ name: 'emblem', map: mk('#07080a', '#d3d8dd', true), metalnessMap: mr, roughnessMap: mr, metalness: 1, roughness: 1 });
+}
 function prepModel(obj, prof, report) {
   prof = prof || {};
   if (prof.fix) { obj.updateMatrixWorld(true); const t = prof.fix(obj); if (t) report.push({ lvl: 'fix', text: t }); } // (that model's own one-off repair)
@@ -10907,7 +10918,8 @@ const d = b.dot(n), w = b.length(); if (d > 0) pos += w; else if (d < 0) neg += 
       const dA = (w[1] + 2 * (w[3] || 0) * a + (w[4] || 0) * b) / hA, dB = (w[2] + (w[4] || 0) * a + 2 * (w[5] || 0) * b) / hB; nv.set(0, 0, 0); nv.setComponent(D, sg); nv.setComponent(A, -sg * dA); nv.setComponent(B, -sg * dB); nv.transformDirection(inv); nor.push(nv.x, nv.y, nv.z);
       uvA.push(srcUV[i][0], srcUV[i][1]); colA.push(...srcC[i]); });
     const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g2.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(uvA, 2)); g2.setAttribute('color', new THREE.Float32BufferAttribute(colA, 3)); g2.setIndex(srcI);
-    const m2 = new THREE.Mesh(g2, fillMat); m2.name = 'plug'; Object.assign(m2.userData, { badge: true, plug: true, plugMat: fillMat.name || '' }); obj.add(m2);
+      if (pl.emblem) { const uv = g2.attributes.uv, nr = g2.attributes.normal; srcP.forEach((q, i) => { const a = (q[A] - cA) / hA, b = (q[B] - cB) / hB; uv.setXY(i, 0.5 - 0.5 * sg * b, 0.5 + 0.5 * a); nv.set(0, 0, 0); nv.setComponent(D, sg); nv.setComponent(A, 0.3 * a); nv.setComponent(B, 0.16 * b); nv.transformDirection(inv); nr.setXYZ(i, nv.x, nv.y, nv.z); }); } /* (slightly domed, like a real one) */
+      const m2 = new THREE.Mesh(g2, pl.emblem ? emblemMat(pl.emblem) : fillMat); m2.name = 'plug'; Object.assign(m2.userData, { badge: true, plug: true, plugMat: pl.emblem ? '-emblem' : fillMat.name || '' }); obj.add(m2);
   });
   if (drop.length && (prof.hide)) report.push({ lvl: 'fix', text: `Left out ${drop.length} part${drop.length > 1 ? 's' : ''} this game draws its own way (lines, chassis bits, extras).` });
   // uvCut: triangles whose texture coordinates land in a region of the texture (pixels of a size × size atlas) — a badge
@@ -11021,7 +11033,8 @@ function installPaintShader(m) {
         uniform float uPaintOn, uKeyLum, uTol, uWrapOn, uRough, uMetal, uCoat, uCoatRough, uOrigCoat, uOrigCoatRough, uFlk; uniform vec4 uGlo, uScr;
         uniform vec3 uKey, uTarget, uTrim, uTrimMin, uTrimMax, uTrimLow, uTrimGlass; uniform float uTrimDet, uTrimSill, uTrimRear, uTrimTexF, uTrimTexK, uTrimWs2; uniform vec4 uTrimWs; uniform mat4 uTrimMat; uniform sampler2D uWrap, uWrap2, uTrimTex; uniform vec4 uLiv; varying vec3 vPW; varying vec3 vPN;
         float apexHs(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
-        float apexNs(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(apexHs(i), apexHs(i + vec2(1.0, 0.0)), f.x), mix(apexHs(i + vec2(0.0, 1.0)), apexHs(i + vec2(1.0, 1.0)), f.x), f.y); }
+        vec3 apexH3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+  float apexNs(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(apexHs(i), apexHs(i + vec2(1.0, 0.0)), f.x), mix(apexHs(i + vec2(0.0, 1.0)), apexHs(i + vec2(1.0, 1.0)), f.x), f.y); }
         vec2 apexChroma(vec3 c, float l) { return vec2(c.r - c.g, (c.r + c.g) * 0.5 - c.b) / max(l, 0.03); }
         // a livery: laid along the body's sides in its rest space (it rides with the truck), passenger side on uWrap, driver
         // side on uWrap2; premultiplied, so its edges stay clean over the paint. uLiv: centre x, 1 / length, band bottom, 1 / band
@@ -11098,8 +11111,8 @@ pbase *= 1.0 - 0.6 * uFlk * smoothstep(0.22, 0.6, dot(pbase, vec3(0.2126, 0.7152
           { float fk = paintMask * (1.0 - trimMask) * smoothstep(0.25, 0.5, uMetal), fd = length(vViewPosition); fk *= 1.0 - smoothstep(3.0, 14.0, fd);
             if (fk > 0.01) { vec3 q = (uTrimMat * vec4(vPW, 1.0)).xyz, an = abs(normalize(mat3(uTrimMat) * normalize(vPN))); vec2 fu = an.y > max(an.x, an.z) ? q.xz : an.x > an.z ? q.zy : q.xy; fu = mat2(0.809, 0.588, -0.588, 0.809) * fu;
               /* (each sparkle is about a pixel wide however far away you stand: fixed cells smaller than a pixel drew a woven pattern over the paint) */
-              float px = clamp(fd * 0.00062, 0.00022, 0.02), lv = log2(px * 1.5), l0 = floor(lv), lf = lv - l0; vec2 ce = floor(fu / exp2(l0)) + l0 * 37.0, cf = floor(fu / exp2(l0 + 1.0)) + (l0 + 1.0) * 37.0;
-              vec3 h = fract(sin(vec3(dot(ce, vec2(127.1, 311.7)), dot(ce, vec2(269.5, 183.3)), dot(ce, vec2(419.2, 371.9)))) * 43758.5453) - 0.5, h2 = fract(sin(vec3(dot(cf, vec2(127.1, 311.7)), dot(cf, vec2(269.5, 183.3)), dot(cf, vec2(419.2, 371.9)))) * 43758.5453) - 0.5; h = mix(h, h2, lf) * min(1.0, 0.0007 / px) * 0.4;
+              float px = clamp(max(length(dFdx(fu)), length(dFdy(fu))) * 0.8, 0.00022, 0.02), lv = log2(px * 1.5), l0 = floor(lv), lf = lv - l0; vec2 ce = floor(fu / exp2(l0)) + l0 * 37.0, cf = floor(fu / exp2(l0 + 1.0)) + (l0 + 1.0) * 37.0;
+              vec3 h = apexH3(ce) - 0.5, h2 = apexH3(cf) - 0.5; /* (sines of big whole numbers aren't random enough: the eye saw the weave in them) */ h = mix(h, h2, lf) * min(1.0, 0.0007 / px) * 0.4;
               normal = normalize(normal + h * 0.3 * fk);
 normal = normalize(normal + h * 0.3 * fk); material.roughness = mix(material.roughness, 0.3, fk * 0.5); } }`)
       // (deep colour under a wet-looking clear coat. The strength that makes the reflections read used to multiply the flat light on
@@ -11116,7 +11129,7 @@ normal = normalize(normal + h * 0.3 * fk); material.roughness = mix(material.rou
         reflectedLight.directDiffuse *= mix(1.0, uGlo.y, paintMask * (1.0 - trimMask));
         reflectedLight.indirectDiffuse *= 1.0 - 0.55 * trimMask; reflectedLight.indirectSpecular *= 1.0 - 0.7 * trimMask; // (under a roof there's only a windowful of sky)`);
   };
-  m.userData.paintFn = m.onBeforeCompile; m.customProgramCacheKey = () => 'apex-paint6';
+  m.userData.paintFn = m.onBeforeCompile; m.customProgramCacheKey = () => 'apex-paint7';
   m.needsUpdate = true;
   return U;
 }
@@ -16921,6 +16934,14 @@ float gxPat( int i, vec3 L, vec3 D ) { vec4 q = gxL[ i * 4 + 3 ]; float k = abs(
       (async () => { const get = (u) => new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => { const c = document.createElement('canvas'); c.width = c.height = TN; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0, TN, TN); res(x.getImageData(0, 0, TN, TN).data); }; i.onerror = rej; i.src = u; });
         const L = await Promise.all([GROUND_SETS.snow.h, GROUND_SETS.mud.h, GROUND_SETS.snow.d.replace(/2k/g, '1k'), GROUND_SETS.mud.d].map(get)); L.forEach((d, k) => { let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 44) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } const m = 255 / Math.max(1, hi - lo); for (let i = 0; i < d.length; i += 4) tpx[i + k] = Math.max(0, Math.min(255, (d[i] - lo) * m)); }); stuck.needsUpdate = true; })().catch(() => { /* offline: the noise does */ });
       const Du = keep(new T.Color(0.5, 0.42, 0.33)); { const L = T.ShaderLib.physical.uniforms, L2 = T.ShaderLib.standard.uniforms; [L, L2].forEach((q) => { q.gxT = { value: stuck }; }); }
+      // (what a cabin is made of, in one picture: leather's pebbles, molded plastic's finer grain, woven cloth, carpet. Worked out a strip at a time once the page is up)
+      const IN = 512, ipx = new Uint8Array(IN * IN * 4), cabT = [0, 1, 2, 3].map(() => { const t = keep(new T.DataTexture(new Uint8Array(IN * IN * 4).fill(128), IN, IN, T.RGBAFormat)); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; });
+      // (each kind ends up as its own picture: its slopes and its height, so a spot needs one look-up)
+      const cabPack = (k) => { const o = cabT[k].image.data, h = (i, j) => ipx[((j & (IN - 1)) * IN + (i & (IN - 1))) * 4 + k]; for (let j = 0; j < IN; j++) for (let i = 0; i < IN; i++) { const q = (j * IN + i) * 4; o[q] = Math.max(0, Math.min(255, 128 + (h(i + 1, j) - h(i - 1, j)) / 2)); o[q + 1] = Math.max(0, Math.min(255, 128 + (h(i, j + 1) - h(i, j - 1)) / 2)); o[q + 2] = h(i, j); o[q + 3] = 255; } cabT[k].needsUpdate = true; if (k < 3) setTimeout(() => cabPack(k + 1), 30); };
+      { const L = T.ShaderLib.physical.uniforms, L2 = T.ShaderLib.standard.uniforms; [L, L2].forEach((q) => { cabT.forEach((t, k) => { q['gxI' + k] = { value: t }; }); }); }
+      { const cell = (n, sd) => { const r = mulberry32(sd), J = new Float32Array(n * n * 2); for (let i = 0; i < J.length; i++) J[i] = 0.12 + 0.76 * r(); return (u, v) => { const x = u * n, y = v * n, i0 = Math.floor(x), j0 = Math.floor(y); let a = 9, b = 9; for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) { const k = (((j % n) + n) % n * n + ((i % n) + n) % n) * 2, dx = i + J[k] - x, dy = j + J[k + 1] - y, d = Math.sqrt(dx * dx + dy * dy); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return b - a; }; }, c1 = cell(58, 11), c2 = cell(116, 12), ss = T.MathUtils.smoothstep; let row = 0;
+        const strip = () => { const t0 = performance.now(); while (row < IN && performance.now() - t0 < 7) { const v = row / IN; for (let i = 0; i < IN; i++) { const u = i / IN, q = (row * IN + i) * 4, s = ((row >> 1 & 255) * N + (i >> 1 & 255)) * 4, lo = px[s] / 255; ipx[q] = 255 * Math.min(1, ss(c1(u, v), 0, 0.34) * (0.8 + 0.3 * lo)); ipx[q + 1] = 255 * Math.min(1, ss(c2(u, v), 0, 0.42) * (0.82 + 0.25 * lo)); const a = u * 64, b = v * 64, d = (Math.floor(a) + Math.floor(b)) % 4 < 2, f = d ? Math.abs(Math.sin(a * Math.PI)) : Math.abs(Math.sin(b * Math.PI)); ipx[q + 2] = 255 * (0.25 + 0.6 * f) * (0.75 + 0.25 * px[s + 3] / 255); ipx[q + 3] = 255 * Math.min(1, 0.2 * px[s + 3] / 255 + 0.9 * px[((row & 255) * N + (i & 255)) * 4 + 2] / 255); } row++; } if (row < IN) setTimeout(strip, 12); else cabPack(0); }; setTimeout(strip, 2500); }
+      SC.uv_pars_vertex += '\n#ifdef APX_CAB\nvarying vec3 vCb, vCn; varying vec2 vCu;\n#endif\n'; SC.uv_pars_fragment += '\n#ifdef APX_CAB\nvarying vec3 vCb, vCn; varying vec2 vCu;\n#endif\n'; SC.uv_vertex += '\n#ifdef APX_CAB\nvCb = position; vCn = normal; vCu = uv;\n#endif\n';
       // ---- WHAT'S ON EVERY SURFACE. On a vehicle: snow, mud and dust, thickest where the tires throw them (the sills, behind the wheels, the tailgate and the
       // plate), packed into the wheels, lying on top while it snows; never in the cabin. On the ground: broad and fine noise in its color, its shine and its
       // shape, so no two spots are the same. On whatever stands on the map: an uneven, weathered tone, and snow on its upper sides where there's snow about
@@ -16928,6 +16949,21 @@ float gxPat( int i, vec3 L, vec3 D ) { vec4 q = gxL[ i * 4 + 3 ]; float k = abs(
         #if defined( STANDARD ) && ! defined( GX_SPARS )
         #define GX_SPARS
         uniform sampler2D gxT;
+        #ifdef APX_CAB
+        #if APX_CAB == 1
+        uniform sampler2D gxI1;
+        #define gxI gxI1
+        #elif APX_CAB == 2
+        uniform sampler2D gxI0;
+        #define gxI gxI0
+        #elif APX_CAB == 3
+        uniform sampler2D gxI2;
+        #define gxI gxI2
+        #else
+        uniform sampler2D gxI3;
+        #define gxI gxI3
+        #endif
+        #endif
         /* (c: where in each of the three pictures) */
          vec2 gxH3( vec2 c1, vec2 c2, vec2 c3, float l ) { vec4 t = textureLod( gxT, c1, l ); float a = textureLod( gxN, c2, l - 2.0 ).r, b = textureLod( gxN, c3, l - 0.6 ).g; return vec2( t.r * 0.36 + a * 0.4 + b * 0.24, t.g * 0.34 + b * 0.36 + a * 0.3 ); }
                  #endif`;
@@ -16935,6 +16971,23 @@ float gxPat( int i, vec3 L, vec3 D ) { vec4 q = gxL[ i * 4 + 3 ]; float k = abs(
         #if defined( STANDARD ) && defined( GX_SPARS )
         {
           vec3 gxP = gxWP, gxNw = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz ); float gxD = length( vViewPosition );
+          #if defined( APX_CAB )
+          /* (a cabin's surfaces: 1 molded plastic, 2 leather, 3 cloth, 4 carpet. Their grain is laid on from the side each spot faces, in the part's own space, so it turns with a door or a wheel. Seats carry their seams in their texture coordinates: see cabFix) */
+          { float cf = 1.0 - smoothstep( 1.6, 4.6, gxD ); vec3 cA = abs( vCn ), cq = vCb * ( APX_CAB == 4 ? 11.0 : APX_CAB == 3 ? 9.0 : APX_CAB == 2 ? 9.5 : 6.25 ), cX = dFdx( cq ), cY = dFdy( cq ), sx = dFdx( -vViewPosition ), sy = dFdy( -vViewPosition ); vec2 ux = dFdx( vCu ), uy = dFdy( vCu );
+          if ( cf > 0.0 ) { bool ax = cA.x > cA.y && cA.x > cA.z, ay = ! ax && cA.y > cA.z; vec2 c = ax ? cq.zy : ay ? cq.xz : cq.xy, gx = ax ? cX.zy : ay ? cX.xz : cX.xy, gy = ax ? cY.zy : ay ? cY.xz : cY.xy;
+          vec3 g0 = textureGrad( gxI, c, gx, gy ).rgb; float h0 = g0.b;
+          vec2 sl = ( g0.rg - 0.50196 ) * 512.0 * ( APX_CAB == 1 ? 0.00013 : APX_CAB == 2 ? 0.00012 : APX_CAB == 3 ? 0.00022 : 0.0005 ), dH = vec2( dot( sl, gx ), dot( sl, gy ) );
+          material.diffuseColor *= mix( 1.0, APX_CAB == 1 ? 0.84 + 0.22 * h0 : APX_CAB == 2 ? 0.8 + 0.26 * h0 : APX_CAB == 3 ? 0.55 + 0.75 * h0 : 0.35 + 0.6 * h0, cf ); material.roughness = clamp( material.roughness + cf * ( APX_CAB == 2 ? 0.1 - 0.17 * h0 : 0.1 - 0.16 * h0 ), 0.3, 1.0 );
+          if ( vCu.x > 5.0 ) { float a = vCu.x - 10.0, W = floor( vCu.y * 0.25 ), l = vCu.y - 4.0 * W, w = W * 0.02, d = abs( a ) - w * 0.62, pa = abs( ux.x ) + abs( uy.x ) + 1e-5, pl = abs( ux.y ) + abs( uy.y ) + 1e-5, sg = a < 0.0 ? -1.0 : 1.0;
+          float gr = exp( -d * d / 0.000009 ), t = ( fract( l / 0.062 ) - 0.5 ) * 0.062, mid = 1.0 - smoothstep( -0.012, -0.007, d ), ch = exp( -t * t / 0.000016 ) * mid;
+          dH += 0.0022 * gr * ( 2.0 * d / 0.000009 ) * sg * vec2( ux.x, uy.x ) * 0.5 + 0.002 * ch * ( 2.0 * t / 0.000016 ) * vec2( ux.y, uy.y ) * 0.5;
+          material.diffuseColor *= 1.0 - 0.6 * max( gr, 0.75 * ch );
+          #if APX_CAB == 2
+          { vec2 pc = vec2( a, l ) / 0.0075; pc.x += 0.5 * mod( floor( pc.y ), 2.0 ); pc = fract( pc ) - 0.5; material.diffuseColor *= 1.0 - 0.75 * ( 1.0 - smoothstep( 0.1, 0.19, length( pc ) ) ) * mid * ( 1.0 - ch ) * ( 1.0 - smoothstep( 0.0012, 0.003, max( pa, pl ) ) ); }
+          #endif
+          float r = abs( abs( d ) - 0.0062 ), da = fract( l / 0.0086 ), ds = mix( smoothstep( 0.1, 0.2, da ) * ( 1.0 - smoothstep( 0.82, 0.92, da ) ), 0.7, smoothstep( 0.002, 0.005, pl ) ), st = clamp( ( 0.0007 + 0.5 * pa - r ) / max( pa, 0.0004 ), 0.0, 1.0 ) * min( 1.0, 0.0014 / pa ) * ds; material.diffuseColor = mix( material.diffuseColor, vec3( 0.34, 0.33, 0.31 ), st * cf ); }
+          vec3 R1 = cross( sy, normal ), R2 = cross( normal, sx ); float fD = dot( sx, R1 ); normal = normalize( abs( fD ) * normal - cf * sign( fD ) * ( dH.x * R1 + dH.y * R2 ) ); } }
+          #endif
           #if defined( APX_GROUND )
             float A = gxW.w * smoothstep( 0.08, 0.3, material.roughness ), nr = 1.0 - smoothstep( 25.0, 90.0, gxD );
             #if defined( GX_LITE )
@@ -17135,7 +17188,7 @@ iblIrradiance *= vO; radiance *= mix( vO, 1.0, 0.2 );
     const shOk = (f, u, n = 0) => f === OBC || (n < 5 && ((!!u.detF && f === u.detF && shOk(u.detPrev || OBC, u, n + 1)) || (!!u.batF && f === u.batF) || (!!u.paintFn && f === u.paintFn) || (!!u.archFn && f === u.archFn && !!u.archWrap && shOk(u.archWrap.prev, u, n + 1)) || (!!u.cutWrap && f === u.cutWrap && shOk(u.cutPrev, u, n + 1)))), plain = (m) => { const f = m.onBeforeCompile; if (f === OBC) return true; if (m.__shf !== f) { m.__shf = f; m.__sho = shOk(f, m.userData); } return m.__sho; };
     // (which list of points a shape has, and how many times it's been changed: a dented door put right gets its old list back, and that can have the very same count)
     let vN = 0; const vOf = (g) => { const p = g.attributes.position; return (p.__vi || (p.__vi = ++vN)) * 1024 + (p.version & 1023); };
-    const needUv = (m) => { if (m.__uvv !== m.version) { m.__uvv = m.version; m.__uv = TEX.some((k) => m[k]); } return m.__uv; };
+    const needUv = (m) => { if (m.__uvv !== m.version) { m.__uvv = m.version; m.__uv = TEX.some((k) => m[k]) || !!(m.defines && m.defines.APX_CAB); } return m.__uv; };
     const PALS = new Map(), palIds = new Set(), q8 = (v) => (v > 0 ? (v < 1 ? Math.round(v * 255) : 255) : 0), pk = (a, b, c) => q8(a) + q8(b) * 256 + q8(c) * 65536;
     const flat = (m) => m.type === 'MeshStandardMaterial' || (m.type === 'MeshPhysicalMaterial' && !(m.clearcoat > 0) && !(m.transmission > 0) && !(m.sheen > 0) && !(m.iridescence > 0) && m.ior === 1.5 && m.specularIntensity === 1 && m.specularColor.r === 1 && m.specularColor.g === 1 && m.specularColor.b === 1), cutOnly = (m) => { const f = m.onBeforeCompile, u = m.userData; return f === OBC || (!u.paintFn && !u.paintU && (u.cutWrap === f || u.archFn === f || u.batF === f) && shOk(f, u)); }; /* (parts cut by the wheel arches share one cut shader: they can go in the same draw too) */
 const mkPal = (m) => { if (!flat(m) || !cutOnly(m) || needUv(m) || m.vertexColors || m.flatShading || m.wireframe || !m.depthWrite || !m.depthTest || !m.colorWrite || m.stencilWrite || m.polygonOffset || !m.fog || !m.toneMapped || m.blending !== T.NormalBlending || m.dithering || m.aoMap || m.lightMap || m.displacementMap || (m.defines && Object.keys(m.defines).some((k) => k !== 'STANDARD' && k !== 'PHYSICAL')) || m.userData.noPal) return null;
@@ -18351,6 +18404,9 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
       if (out.has(q)) { if (!dimCopy.has(q)) { const c = q.clone(); c.userData = {}; ensureCut(c); c.needsUpdate = true; dimCopy.set(q, c); } t = dimCopy.get(q); t.color.copy(q.color); if (t.userData.molded) t.color.setHex(0x1b1c1e); } molded(t);
       if (t.userData.env1 === undefined) t.userData.env1 = t.envMapIntensity; t.envMapIntensity = Math.min(1.1, t.userData.env1) * (0.45 + (t.metalness > 0.5 ? 0.5 : 1.75) * Math.pow(1 - THREE.MathUtils.smoothstep(lumOf(t), 0.004, 0.26), 2)); return t; }; // (black plastic & leather get more: your eyes open up in a dark cabin, and a dash in daylight is never pitch black)
     CAB_ZONES.forEach((z) => (model.zones[z] || []).forEach((m) => { m.material = Array.isArray(m.material) ? m.material.map(dim) : dim(m.material); }));
+    if (model.obj && model.obj.userData.cab) { const K = { IntPlastic: 1, IntDark: 1, IntLeather: 2, IntAccent: 2, IntFabric: 3, IntCarpet: 4 }; model.parts.meshes.forEach((m) => meshMats(m).forEach((q) => { const k = K[q.name]; if (!k || !q.isMeshStandardMaterial || (q.defines && q.defines.APX_CAB)) return; q.defines = { ...(q.defines || {}), APX_CAB: k }; q.needsUpdate = true; }));
+        // (and the upholstery you picked, on their seats: vinyl, leather, perforated, suede)
+        const IT = build && INTERIOR_TRIMS[build.intTrim], sk = { vinyl: 1, leather: 2, perf: 2, suede: 3 }[build && build.intTrim]; if (sk && IT) ['seats', 'interiorRear'].forEach((z) => (model.zones[z] || []).forEach((m) => { const up = (q) => { if (!q || !q.defines || !/^Int(Leather|Fabric|Accent)$/.test(q.name) || q.userData.cabK === build.intTrim) return q; const key = `${q.uuid}|cabk|${build.intTrim}`; let c = zoneMatCache.get(key); if (!c) { c = q.clone(); c.defines = { ...q.defines, APX_CAB: sk }; c.userData.cabK = build.intTrim; c.roughness = Math.max(0.42, IT.rough); ensureCut(c); c.needsUpdate = true; zoneMatCache.set(key, c); } c.color.copy(q.color); c.envMapIntensity = q.envMapIntensity; return c; }; m.material = Array.isArray(m.material) ? m.material.map(up) : up(m.material); })); } /* (the cabins modeled for this game: see cabFix) */
   }
   // (each car keeps its own arch line: a car fitted in the background, or a quick switch, left its line on the one you see, and that one's tires lost their tops)
   function ownArches() { archU.uArchM.of = model; const a = model.arch; archU.uArchOn.value = a ? 1 : 0; if (!a) return; for (let i = 0; i < 16; i++) { archU.uArchF.value[i] = a.F[i]; archU.uArchR.value[i] = a.R[i]; } archU.uArchX.value.copy(a.X); archU.uArchMid.value = a.mid; archU.uArchZ.value = a.Z; }
@@ -19554,7 +19610,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
       // brightness is its texture's, not just its tint's — the dark plastics stay dark)
       const ownStock = own.detailed && (b.intColor || 'stock') === 'stock' && (b.intTrim || 'cloth') === 'cloth';
       const tone = (zid, k) => (Z[zid] || []).forEach((m) => setMat(m, (bm) => {
-        if (ownStock) return bm;
+        if (ownStock || (model.obj.userData.cab && /^(GlossBlack|IntSilver|Satin|Chrome|Gauge|Screen)/.test(bm.name || ''))) return bm; /* (trim keeps its metal and its gloss black) */
         const lum = (bm.color ? 0.2126 * bm.color.r + 0.7152 * bm.color.g + 0.0722 * bm.color.b : 0) * texLum(bm.map);
         // (a lineup model's dark textured cabin — the Daptors' black leather — takes the colour through its own texture's detail)
         if (lum < 0.25 && b.intColor !== 'black') {
@@ -19571,7 +19627,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
         if (zid === 'interior' && IT.sheen) fm.roughness = Math.max(0.3, IT.rough - IT.sheen * 0.4);
         detail(fm, kindOf(zid), freqOf(kindOf(zid))); ensureCut(fm); fm.needsUpdate = true; zoneMatCache.set(key, fm); return fm;
       }));
-      tone('interior', 1); tone('dash', 0.62); tone('steer', 0.55);
+      tone('interior', 1); tone('dash', 0.62); tone('steer', 0.55); if (model.obj.userData.cab && !(model.prof && model.prof.car)) tone('seats', 0.9);
       // the cabin is low-poly with flat facets — seats, door panels and dash shaded in visible triangles. Smooth shading across
       // gentle bends (hard edges over ~50° stay crisp), once per mesh
       if (!own.detailed) ['interior', 'dash', 'steer'].forEach((zid) => (Z[zid] || []).forEach((m) => { if (!m.userData.smoothN && m.geometry) { smoothNormals(m.geometry, 50); m.userData.smoothN = true; } })); }
@@ -20201,7 +20257,7 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
     { const hh = (b.headliner || 'oem') === 'oem' ? null : headlinerHex(b); (Z.headliner || []).forEach((m) => setMat(m, (bm) => (!hh ? bm : bm.map ? recolorMat(bm, hh, null, 1, true) : plainSeat(bm, hh)))); }
     // the dash display: a live cluster & iDrive screen (drawCarScreen, redrawn a few times a second while it's on), mapped across
     // the panel's face from the driver's side to the middle
-    (Z.screen || []).forEach((m) => { if (/^int_(gauges|cluster)/.test(m.name)) return; /* (the live dials & the dark panel behind them) */
+    (Z.screen || []).forEach((m) => { if (/^int_(gauges|cluster|carplay)/.test(m.name) || (/^int_screen/.test(m.name) && model.obj.userData.cab)) return; /* (the live dials & the dark panel behind them) */
       if (!m.userData.scrUV) { const g = m.geometry, p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, h = model.holder, bx = new THREE.Box3(), v = V(0, 0, 0), L = new Map(); h.updateMatrixWorld(true); m.updateMatrixWorld(true);
         for (let k = 0; k < n; k++) { const vi = ix ? ix.getX(k) : k; if (L.has(vi)) continue; v.fromBufferAttribute(p, vi).applyMatrix4(m.matrixWorld); h.worldToLocal(v); L.set(vi, v.clone()); bx.expandByPoint(v); }
         const uv = new Float32Array(p.count * 2); L.forEach((w, vi) => { uv[2 * vi] = (w.z - bx.min.z) / Math.max(1e-3, bx.max.z - bx.min.z); uv[2 * vi + 1] = (w.y - bx.min.y) / Math.max(1e-3, bx.max.y - bx.min.y); });
@@ -20680,7 +20736,7 @@ if (!lights.ground.parent) truck.add(lights.ground); // rock-light glow on the g
         out = new THREE.MeshStandardMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(out, mt);
       }
       ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].forEach((k) => { if (out[k]) out[k].anisotropy = aniso; });
-      { const fx = MATFIX[(opts.name || '').replace(/^.*[\\/]/, '')], f = (fx && fx[out.name]) || (/^chrome$/i.test(out.name || '') && !(out.metalness > 0.5) && !out.map ? MATFIX.chrome : null); if (f && out.color && out.metalness !== undefined) { out.userData.m0 = out.metalness; out.color.set(f[0]); out.metalness = f[1]; out.roughness = f[2]; if (f[3]) out.map = null; } }
+      { const fx = MATFIX[(opts.name || '').replace(/^.*[\\/]/, '')], f = (fx && fx[out.name]) || (/^chrome$/i.test(out.name || '') && !(out.metalness > 0.5) && !out.map ? MATFIX.chrome : null); if (f && out.color && out.metalness !== undefined) { out.userData.m0 = out.metalness; out.color.set(f[0]); out.metalness = f[1]; out.roughness = f[2]; if (f[3]) out.map = null; if (f[4]) out.opacity = f[4]; } }
       swap.set(mt, out); return out;
     }
     if (unlit) report.push({ lvl: 'fix', text: `Upgraded ${unlit} unlit material${unlit > 1 ? 's' : ''} to physically-based shading (reacts to sun, sky & reflections).` });
@@ -29477,10 +29533,16 @@ const CarPlay = (() => {
     x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.font = '34px Segoe UI Symbol, Arial';
     x.fillText('⏮', 380, 248); x.fillText(playing ? '⏸' : '▶', 474, 250); x.fillText('⏭', 568, 248);
     x.fillStyle = '#5b636e'; x.font = '600 13px Segoe UI, Arial'; x.fillText('CarPlay', W - 60, H - 16);
-    tex.needsUpdate = true;
-  };
-  MusicSys.subscribe(draw); setInterval(draw, 20000); draw();
-  return { tex };
+        tex.needsUpdate = true; more.forEach((m) => m.draw());
+      };
+      // (the cars' own screens: the same picture, with a clock beside it on a wide one, the climate under it on a tall one)
+      const more = new Map(), mat = (asp) => { const k = asp > 1.95 || asp < 1.65 ? asp.toFixed(2) : ''; let m = more.get(k); if (m) return m.mat; const c = document.createElement('canvas'), wide = asp > 1.95; c.width = k && wide ? Math.round(H * asp) : W; c.height = k && !wide ? Math.round(W / asp) : H; const q = c.getContext('2d'), tx = k ? new THREE.CanvasTexture(c) : tex; if (k) { tx.encoding = THREE.sRGBEncoding; tx.anisotropy = 4; tx.userData.keep = true; }
+        m = { mat: new THREE.MeshStandardMaterial({ name: 'ScreenLive', color: 0x0c0d0f, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.9, roughness: 0.22, metalness: 0 }), draw: () => { if (!k) return; const w = c.width, h = c.height, d = new Date(); q.fillStyle = '#080b10'; q.fillRect(0, 0, w, h); q.drawImage(cv, 0, 0); q.textAlign = 'center';
+          if (wide) { const x0 = W + (w - W) / 2; q.fillStyle = '#1a2029'; q.fillRect(W, 24, 2, h - 48); q.fillStyle = '#f2f4f7'; q.font = '300 92px Segoe UI, Arial'; q.fillText(d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, ''), x0, 158); q.fillStyle = '#9aa3ad'; q.font = '500 24px Segoe UI, Arial'; q.fillText(d.toLocaleDateString([], { weekday: 'long' }), x0, 204); q.fillText(d.toLocaleDateString([], { month: 'long', day: 'numeric' }), x0, 236); q.fillStyle = '#ff7a2f'; q.fillRect(x0 - 46, 262, 92, 3); q.fillStyle = '#c3c9d1'; q.font = '600 22px Segoe UI, Arial'; q.fillText('70°   AUTO   70°', x0, 306); }
+          else { const y = (H + h) / 2 + 9; q.fillStyle = '#1a2029'; q.fillRect(24, H, w - 48, 2); q.fillStyle = '#f2f4f7'; q.font = '600 26px Segoe UI, Arial'; q.fillText('70°', 90, y); q.fillText('70°', w - 90, y); q.fillStyle = '#9aa3ad'; q.font = '600 18px Segoe UI, Arial'; q.fillText('AUTO', 190, y - 2); q.fillText('A/C', w - 190, y - 2); for (let i = 0; i < 5; i++) { q.fillStyle = i < 2 ? '#ff7a2f' : '#2a313c'; q.fillRect(w / 2 - 58 + i * 25, y - 16 - i * 2, 16, 12 + i * 2); } }
+          tx.needsUpdate = true; } }; more.set(k, m); m.draw(); return m.mat; };
+      MusicSys.subscribe(draw); setInterval(draw, 20000); draw();
+      return { tex, mat };
 })();
 
 /* =====================================================================

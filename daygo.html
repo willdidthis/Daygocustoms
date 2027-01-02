@@ -81,6 +81,7 @@
 <script src="gore-config.js" onerror="window.GORE_CONFIG = null"></script>
 <!-- one file per car: its published figures and the room round its wheels, measured from its own model -->
 <script src="models/specs/dexus-isd.js" onerror="0"></script>
+<script src="models/specs/dmw-d3-d92.js" onerror="0"></script>
 
 <style>
   /* the look is willdidthis.com after dark: its fonts, its night colors, and one accent used sparingly. Accents are rgb
@@ -1308,7 +1309,7 @@ const STOCK_MODELS = {
     // (the trunk lid's shut lines, cut exactly: deck front & sides, face sides & bottom, the corner step between them)
     slices: [{ mats: /^LIVREA$/, planes: [{ axis: 'x', at: -1.654, box: { y: [0.9, 1.1], az: [0, 0.66] } }, { axis: 'az', at: 0.62, box: { x: [-2.35, -1.6], y: [0.9, 1.1] } },
       { axis: 'az', at: 0.56, box: { x: [-2.35, -1.95], y: [0.66, 0.95] } }, { axis: 'y', at: 0.69, box: { x: [-2.35, -1.95], az: [0, 0.58] } }, { axis: 'y', at: 0.93, box: { x: [-2.35, -1.95], az: [0.53, 0.65] } }] }] } },
-  'DMW|D3|D92': { url: 'models/dmw-d3-d92-3.glb', ident: {}, prof: { car: true, detailed: true, fix: d92Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+  'DMW|D3|D92': { url: 'models/dmw-d3-d92-4.glb', ident: {}, prof: { car: true, detailed: true, fix: d92Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     // (built from scratch: tools/build-d92.js, the same way as the ISD: two long doors with frameless glass, the rear side windows & the carbon roof are the body's)
     towerOut: 0.08, plateY: { rear: 0.787, out: 0.031 }, doorGroups: [/^door_fl_/, /^door_fr_/], doorHingeZ: 0.8, trunk: /^trunk_/ } },
   'DMW|D3 Touring|D81': { url: 'models/dmw-d3-touring-2.glb', ident: {}, prof: { car: true, detailed: true, fix: d81Fix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
@@ -19872,9 +19873,9 @@ const boxes = new Map(), v = V(0, 0, 0), out = [];
         const N = G.map((R, j) => R.map((p, i) => { const a = G[j][Math.max(0, i - 2)], c = G[j][Math.min(n0 - 1, i + 2)], d = G[Math.max(0, j - 2)][i], e = G[Math.min(NR - 1, j + 2)][i], n = V(0, 0, 0).crossVectors(c.clone().sub(a), e.clone().sub(d)).normalize(); return n.x < 0 ? n.negate() : n; }));
         const at = (t, yk) => { const f = t * (n0 - 1), i = Math.min(n0 - 2, Math.floor(f)), u = f - i, g0 = yk * (NR - 1), j = Math.min(NR - 2, Math.floor(g0)), w = g0 - j, mx = (A) => A[j][i].clone().multiplyScalar((1 - u) * (1 - w)).addScaledVector(A[j][i + 1], u * (1 - w)).addScaledVector(A[j + 1][i], (1 - u) * w).addScaledVector(A[j + 1][i + 1], u * w); return { p: mx(G), n: mx(N).normalize(), h: lk(hi, f) - lk(lo, f) }; };
         // where the projectors go: turned part of the way into the lamp's own sweep, as deep as their glass needs to clear the lens
-        const spots = (H.quad ? [[0.17, 0.52, 0.0215], [0.37, 0.52, 0.0215], [0.57, 0.52, 0.0215]] : [[0.3, 0.52, 0.036], [0.62, 0.53, 0.029]]).map(([t, yk, r]) => { const q = at(t, yk), rr = Math.min(r, q.h * 0.36), d = V(1, 0, 0).lerp(q.n, 0.35).normalize(), cs = Math.max(0.3, d.dot(q.n)), sn = Math.sqrt(1 - cs * cs), dp = 0.01 + rr * 0.3 + (rr * 1.15 * sn) / cs; return { c: q.p.clone().addScaledVector(d, -dp), d, r: rr, q }; });
+        const spots = (H.quad ? [[0.17, 0.52, 0.0215], [0.37, 0.52, 0.0215], [0.57, 0.52, 0.0215]] : [[0.3, 0.52, 0.036], [0.62, 0.53, 0.029]]).map(([t, yk, r]) => { const q = at(t, yk), rr = Math.min(r, q.h * 0.36), d = V(1, 0, 0).lerp(q.n, 0.35).normalize(), cs = Math.max(0.3, d.dot(q.n)), sn = Math.sqrt(1 - cs * cs), dp = 0.01 + rr * 0.3 + (rr * 1.15 * sn) / cs; return { c: q.p.clone().addScaledVector(d, -dp), d, r: rr, q, deep: Math.max(0.064, dp + rr * 1.35 * sn + 0.006) }; });
         { // the housing: the lens's own shape set in behind it, with a bowl sunk round each projector
-          const pos = [], idx = [], rows = NR + 2; for (let j = 0; j < rows; j++) { const wall = j === 0 || j === rows - 1, k = THREE.MathUtils.clamp(j - 1, 0, NR - 1); for (let i = 0; i < n0; i++) { const p = G[k][i], n = N[k][i], e = Math.min(1, Math.min(i, n0 - 1 - i) / 2); let dp = wall ? 0.0022 : (0.008 + 0.026 * e); if (!wall) spots.forEach((o) => { const u = p.clone().sub(o.q.p), dd = u.addScaledVector(n, -u.dot(n)).length() / (o.r * 1.5); dp = Math.max(dp, 0.034 + 0.03 * (1 - THREE.MathUtils.smoothstep(dd, 0.55, 1.15))); }); pos.push(p.x - n.x * dp, p.y - n.y * dp, p.z - n.z * dp); } }
+          const pos = [], idx = [], rows = NR + 2; for (let j = 0; j < rows; j++) { const wall = j === 0 || j === rows - 1, k = THREE.MathUtils.clamp(j - 1, 0, NR - 1); for (let i = 0; i < n0; i++) { const p = G[k][i], n = N[k][i], e = Math.min(1, Math.min(i, n0 - 1 - i) / 2); let dp = wall ? 0.0022 : (0.008 + 0.026 * e); if (!wall) spots.forEach((o) => { const u = p.clone().sub(o.q.p), dd = u.addScaledVector(n, -u.dot(n)).length() / (o.r * 1.5); dp = Math.max(dp, 0.034 + (o.deep - 0.034) * (1 - THREE.MathUtils.smoothstep(dd, 0.86, 1.3))); }); pos.push(p.x - n.x * dp, p.y - n.y * dp, p.z - n.z * dp); } }
           for (let j = 0; j < rows - 1; j++) for (let i = 0; i < n0 - 1; i++) { const a = j * n0 + i, c = a + n0; if (s > 0) idx.push(a, c, a + 1, a + 1, c, c + 1); else idx.push(a, a + 1, c, a + 1, c + 1, c); }
           const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setIndex(idx); hg.computeVertexNormals(); add(mk(hg, housM)); }
         // each one a black barrel, a domed glass lens and a bright trim ring; the triple-LED units sit in squared bezels

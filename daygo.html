@@ -83,6 +83,7 @@
 <script src="models/specs/dexus-isd.js" onerror="0"></script>
 <script src="models/specs/dmw-d3-d92.js" onerror="0"></script>
 <script src="models/specs/dord-d50-13-daptor.js" onerror="0"></script>
+<script src="models/specs/dord-d50-14.js" onerror="0"></script>
 
 <style>
   /* the look is willdidthis.com after dark: its fonts, its night colors, and one accent used sparingly. Accents are rgb
@@ -267,10 +268,10 @@ const CATALOG = {
         ['Daptor Crew Cab', '3.5L HO TurboBoost V6', 450, 510, '315/70R17', 11.5, 30.2, 23.0, 22.9, 5525],
         ['Daptor Pursuit Crew Cab', '3.5L HO TurboBoost V6', 450, 510, '315/70R17', 11.5, 30.2, 23.0, 22.9, 5650],
       ] },
-      { gen: '14th Gen', years: [2021, 2024], body: 'pickup', fs: 'ifs', dims: [145.0, 232.6, 86.3, 78.5], cab: 'crew', trims: [
+      { gen: '14th Gen', years: [2021, 2024], body: 'pickup', fs: 'ifs', dims: [145.4, 232.6, 86.6, 79.8], cab: 'crew', trims: [
         ['Daptor Crew Cab', '3.5L HO TurboBoost V6', 450, 510, '315/70R17', 12.0, 31.0, 23.9, 22.7, 5700],
         ['Daptor 37 Crew Cab', '3.5L HO TurboBoost V6', 450, 510, '37x12.50R17', 13.1, 33.1, 24.9, 24.4, 5800],
-        ['Daptor R Crew Cab', '5.2L Supercharged V8', 720, 640, '37x12.50R17', 13.1, 33.2, 24.9, 24.4, 6000],
+        ['Daptor R Crew Cab', '5.2L Supercharged V8', 720, 640, '37x12.50R17', 13.1, 33.1, 24.9, 24.4, 6000],
       ] },
     ],
   },
@@ -1278,7 +1279,7 @@ const STOCK_MODELS = {
   'Dord|D-D50|13th Gen Daptor': { url: 'models/dord-d50-13-daptor-3.glb', ident: { cab: 'crew' }, prof: { engine3d: true, detailed: true, realLamps: true, ownBrakes: true, oemTread: 'at3', pipeZ: 0.575, barY: 0.622, coolY: [0.51, 0.73], coolX: 2.46, fix: daptorFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.98, slider: { hw: 0.2, y: [0.05, 0.9] }, plateRearAt: [0.022, 0.146], colorKeep: { grille: /^(GrilleMesh|MeshBlack|LampAmber|GlossBlack|SkidSilver)$/, frontBumper: /^(GrilleMesh|MeshBlack|SkidSilver|LampAmber)$/, trim: /^(MeshBlack|BedLiner|Satin)$/, steps: /^(TrimBlack|Under)$/ }, police: /\bpopo_/, policeTrim: /Pursuit/ } },
   // (built from scratch: tools/build-daptor-r.js & build-daptor-r2.js)
-  'Dord|D-D50|14th Gen': { url: 'models/dord-d50-14-2.glb', ident: { cab: 'crew' }, prof: { engine3d: true, detailed: true, fix: daptorRFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
+  'Dord|D-D50|14th Gen': { url: 'models/dord-d50-14-3.glb', ident: { cab: 'crew' }, prof: { engine3d: true, detailed: true, realLamps: true, ownBrakes: true, oemTread: 'ko2', pipeZ: 0.575, barY: 0.672, coolY: [0.53, 0.74], coolX: 2.46, fix: daptorRFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     doorGroups: [/^door_fl_/, /^door_rl_/, /^door_fr_/, /^door_rr_/], doorHingeZ: 0.98, slider: { hw: 0.2, y: [0.05, 0.9] }, plateRearAt: [0.036, 0.097], colorKeep: { grille: /^(GrilleMesh|MeshBlack|LampAmber|GlossBlack|LetterGray)$/, frontBumper: /^(GrilleMesh|MeshBlack|SkidSilver|LampAmber)$/, trim: /^(MeshBlack|BedLiner|Satin|LetterGray)$/, steps: /^(TrimBlack|Under)$/ } } },
   'Dexus|ISD|2nd Gen': { url: 'models/dexus-isd-3.glb', ident: {}, prof: { car: true, detailed: true, realLamps: true, fix: isdFix, ownMirror: true, paint: /^Paint$/, glass: /^Glass$/, notGlass: /^(LampLens|TailGlass|FogLens)$/, zoneOf: dacomaZone,
     // (built from scratch: tools/build-isd.js. Every piece says what it is, each door is its own group with its own glass, the trunk lid carries its half of the lamps)
@@ -1840,7 +1841,8 @@ const GRILLE_DESC = { stock: 'The grille it came with.', 'trd-pro': 'Matte-black
 // the 2000–02 factory grille (shown in place of the modeled 2003–06 one when the model year is 2000–02 and the grille is stock)
 const EARLY_GRILLE = { label: 'Factory 2000–02 grille', insert: 'early', chrome: true };
 // Fiberglass widebody (FiberwerX-style pre-runner parts: ~4" bulge, 2.5" rise, trophy-style bedsides)
-const BULGE_FIXED = ['headlights', 'taillights', 'grille', 'mirrors', 'mirrorGlass', 'fogs', 'fogLens', 'handles', 'guard'];
+const BULGE_LAMPS = ['headlights', 'headLens', 'headGlass', 'headGlow', 'drlGlow', 'taillights', 'tailLens', 'tailGlass', 'brakeGlow', 'revGlow']; // (every piece of a lamp stays together, and the sheet metal still meets it at its edge)
+const BULGE_FIXED = [...BULGE_LAMPS, 'grille', 'mirrors', 'mirrorGlass', 'fogs', 'fogLens', 'handles', 'guard'];
 const FIBERGLASS = {
   none: { label: 'Factory steel fenders / bedsides', price: 0, bulge: 0, gap: 0 },
   fw2:  { label: '+2" bulge · 1" rise fiberglass', price: 1250, bulge: 2, rise: 1, gap: 1.4, desc: 'Subtle bolt-on fiberglass: a 2" bulge that keeps the stock look while clearing 33–35" tires.' },
@@ -2944,6 +2946,11 @@ function tireOnRim(size, rim) {
   const m = String(size).match(/(\d{3})\s*\/\s*(\d{2})/); if (m) return `${m[1]}/${Math.round(((((t.dia - rim) / 2) * 25.4) / +m[1]) * 20) * 5}R${rim}`;
   return String(size).replace(/R\s*\d+(\.\d+)?\s*$/i, 'R' + rim);
 }
+// the tire a vehicle's 3D model stands on: its first trim's (another trim may come on bigger ones)
+function modelTire(v) {
+  const g = ((CATALOG[v.make] || {})[v.model] || [])[v.genIdx], t = v.source === 'catalog' && g && g.trims && g.trims[0] && g.trims[0][4];
+  return typeof t === 'string' ? parseTire(t) : { dia: v.stockDia, width: v.stockWidth, rim: v.stockRim };
+}
 function tireSpec(id, v, rim) {
   const opt = TIRE_OPTIONS.find((t) => t.id === id) || CAR_TIRES.find((t) => t.id === id) || TIRE_OPTIONS[0];
   const size0 = opt.size || v.tire, size = tireOnRim(size0, rim);
@@ -3000,8 +3007,8 @@ const WROOM = (() => {
   let tLast = [null, null, null]; const truck = (b, v) => { if (tLast[0] === b && tLast[1] === v) return tLast[2]; const o = truckFit(b, v); tLast = [b, v, o]; return o; };
   const truckFit = (b, v) => { const c = cfg(v); if (b.car || !c || !c.room) return null; const TV = wheelTravel(b), key = 'T' + vehicleKey(v) + JSON.stringify([b.tire, b.rimD, b.lift, b.liftR, b.rearSpring, b.rearLink, b.offsetF, b.offsetR, b.spacerF, b.spacerR, b.rimWF, b.rimWR, b.wheelStyle, b.portal, b.lca, b.uca, b.frontSusp, b.rearSteer, b.trimF, b.trimR, b.flares, b.bmc, b.fiberF, b.fiberR, b.frontBumper, TV.front, TV.rear]); let o = fits.get(key); if (o) return o;
     o = { truck: true, holds: null, need: 0, lock: 0.6, T: {} }; const r = [0, 0];
-    ['F', 'R'].forEach((ax) => { const C = cloud(v, ax), t = tireOf(b, v, ax), F = ax === 'F', R = (C.R * t.dia) / v.stockDia, tv = F ? TV.front : TV.rear, rel = ((TRIMS[(F ? b.trimF : b.trimR) || 'none'] || TRIMS.none).inch || 0) + (b.flares ? 0.8 : 0) + (F && b.bmc ? 0.6 : 0) + (FIBERGLASS[F ? b.fiberF : b.fiberR] || FIBERGLASS.none).gap + (F && !(FRONT_BUMPERS[b.frontBumper] || FRONT_BUMPERS.stock).factory ? 0.5 : 0);
-      const T = (o.T[ax] = { C, R, hw: (C.half * t.width) / v.stockWidth, rim: (R * t.rim) / t.dia, out: wheelShiftIn(b, ax) * INCH, cam: 0, gain: F && !noArms(b) ? CAMBER_GAIN : 0, rel: rel * INCH }), up = -((F ? b.lift || 0 : rearLiftOf(b)) + portalIn(b)) * INCH, B = Math.max(2, tv * bumpShare(tv)) * INCH, e = { up, B, travel: B / INCH, lockH: 1, lockS: 1 };
+    ['F', 'R'].forEach((ax) => { const C = cloud(v, ax), t = tireOf(b, v, ax), F = ax === 'F', m0 = modelTire(v), R = (C.R * t.dia) / m0.dia, tv = F ? TV.front : TV.rear, rel = ((TRIMS[(F ? b.trimF : b.trimR) || 'none'] || TRIMS.none).inch || 0) + (b.flares ? 0.8 : 0) + (F && b.bmc ? 0.6 : 0) + (FIBERGLASS[F ? b.fiberF : b.fiberR] || FIBERGLASS.none).gap + (F && !(FRONT_BUMPERS[b.frontBumper] || FRONT_BUMPERS.stock).factory ? 0.5 : 0);
+      const T = (o.T[ax] = { C, R, hw: (C.half * t.width) / m0.width, rim: (R * t.rim) / t.dia, out: wheelShiftIn(b, ax) * INCH, cam: 0, gain: F && !noArms(b) ? CAMBER_GAIN : 0, rel: rel * INCH }), up = -((F ? b.lift || 0 : rearLiftOf(b)) + portalIn(b)) * INCH, B = Math.max(2, tv * bumpShare(tv)) * INCH, e = { up, B, travel: B / INCH, lockH: 1, lockS: 1 };
       if (pen(T, up, 0, r)[0] > 0.003) { let w = up; while (w > up - 0.5 && pen(T, w, 0, r)[0] > 0.003) w -= 0.006; const n = (up - w) / INCH; if (n > o.need) { o.need = n; o.holds = ax; } }
       const h = first(T, 0, 0.003, up, up + B, 0.006), s = first(T, 1, 0.003, up, up + B, 0.006); e.bump = h === null ? B / INCH : (h - up) / INCH; e.liner = s === null ? B / INCH : (s - up) / INCH; e.hits = h !== null; e.brushes = s !== null;
       if (F) for (let q = 1; q <= 12; q++) [1, -1].forEach((sg) => { pen(T, up, (sg * o.lock * q) / 12, r); if (r[0] > 0.003 && e.lockH === 1) e.lockH = (q - 1) / 12; if (r[1] > 0.003 && e.lockS === 1) e.lockS = (q - 1) / 12; }); o[ax] = e; });
@@ -18430,7 +18437,7 @@ if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
   // a truck's own factory wheel in another size: the rim alone, for a tire of your choice (buildWheel's ownRim) or for the spare
   const rimOnly = (m) => !/tire|tyre|rubber/i.test(m.name || '') && m.name !== 'Satin';
   const ownRimFor = (b, t, front, s) => (model && model.prof && model.prof.ownBrakes && model.wheelFit && model.wheelFit.meshes.length && b.wheelStyle === 'model' ? (g) => {
-    const base0 = ownWheelBase((front ? 'F' : 'B') + (s > 0 ? 'P' : 'D')); if (!base0) return; const f0 = tireSpec('stock', base.vehicle, 0), R0 = base0.Rmax, e0 = Math.min(R0 * 0.92, ((f0.rim / 2) * INCH + 0.012) * (R0 / ((f0.dia / 2) * INCH))), k = ((t.rim / 2) * INCH + 0.012) / e0, kz = THREE.MathUtils.clamp(rimWidthOf(b, t, front ? 'F' : 'R') / rimWidthOE(b, f0), 0.7, 1.5), dEt = (etOf(b, front ? 'F' : 'R') - OE_OFFSET_MM) / 1000;
+    const base0 = ownWheelBase((front ? 'F' : 'B') + (s > 0 ? 'P' : 'D')); if (!base0) return; const f0 = modelTire(base.vehicle), R0 = base0.Rmax, e0 = Math.min(R0 * 0.92, ((f0.rim / 2) * INCH + 0.012) * (R0 / ((f0.dia / 2) * INCH))), k = ((t.rim / 2) * INCH + 0.012) / e0, kz = THREE.MathUtils.clamp(rimWidthOf(b, t, front ? 'F' : 'R') / rimWidthOE(b, f0), 0.7, 1.5), dEt = (etOf(b, front ? 'F' : 'R') - OE_OFFSET_MM) / 1000;
     base0.forEach(({ mat, cal, geo }) => { if (cal || !rimOnly(mat)) return; const q = geo.clone(); q.userData = {}; const p = q.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y); p.setXYZ(i, x * k, y * k, p.getZ(i) * (kz + (1 - kz) * (1 - THREE.MathUtils.smoothstep(r, e0 * 0.7, e0 * 0.93))) + dEt * (1 - THREE.MathUtils.smoothstep(r, e0 * 0.78, e0 * 0.95))); } p.needsUpdate = true; q.computeBoundingSphere(); const m = new THREE.Mesh(q, mat); m.castShadow = m.receiveShadow = true; g.add(m); });
   } : null);
   const spareOwn = (b, t, R, own) => (own && model.prof && model.prof.ownBrakes ? () => { const g = new THREE.Group(), base0 = ownWheelBase('FP'); if (base0) { const u = R / base0.Rmax; base0.forEach(({ mat, cal, geo }) => { if (cal || mat.name === 'Satin') return; const q = geo.clone(); q.userData = {}; q.scale(u, u, u); const m = new THREE.Mesh(q, mat); m.castShadow = m.receiveShadow = true; g.add(m); }); } return tag(g, 'wheel'); } : null);
@@ -20627,7 +20634,8 @@ rideGauge(dt); dashStep(dt);
     rig.tw = rearSteerOf(b) ? Math.max(0.02, rearTire(b).w - 2 * rig.outR) : 0; // (twice how far in the tire reaches from the middle of its hub)
     // (a lineup model on its own wheels drives on them too — copies on the rolling hubs, not a stand-in factory design; a car's
     // factory wheels stay its own through a new size or colour: resized & recoloured copies)
-    const ownRoll = !!(modelR && model.prof && (ownWheels(b) || (carT && b.wheelStyle === 'model')) && model.wheelFit.meshes.length);
+    // (a trim on bigger tires than the model's own gets those tires on the same rim, not the whole wheel blown up)
+    const ownRoll = !!(modelR && model.prof && (ownWheels(b) || (carT && b.wheelStyle === 'model')) && model.wheelFit.meshes.length) && !(!carT && model.prof.ownBrakes && Math.abs(t.dia / modelTire(base.vehicle).dia - 1) > 0.01);
     const key = `${ownRoll ? 'own|' : ''}${b.oem ? 'oem|' : ''}${t.size}|${tR.size}|${t.dia}|${t.width}|${t.rim}|${style}|${b.tireBrand}|${b.padStyle || ''}|${beadOf(b) || ''}|${JSON.stringify(b.ownRim || null)}|${b.caliperColor || ''}|${b.car ? b.carBrakes || 'stock' : ''}|${rig.wy.toFixed(4)}|${rig.offF.toFixed(4)}|${rig.offR.toFixed(4)}|${b.spacerF}|${b.spacerR}|${etOf(b, 'F')}|${etOf(b, 'R')}|${rimWidthOf(b, t, 'F')}|${rimWidthOf(b, tR, 'R')}|${P.spots.map((s) => s.x.toFixed(3) + s.z.toFixed(3)).join()}`;
     if (key !== wheelKey) { wheelKey = key; rebuildWheels(t, style, rig.wy, b, ownRoll, tR, carT); if (cutHere()) return; }
     P.spareSpec = { noBrake: true, rimW: rimWidthOf(b, t, 'F') * INCH, et: etOf(b, 'F') / 1000, R: rig.wy, w: t.width * INCH, rimR: (t.rim / 2) * INCH + 0.012, style, tireBrand: b.tireBrand, pad: b.padStyle, beadColor: beadOf(b), oemTread: ((model && model.prof) || {}).oemTread, oem: !!b.oem, mk: (base.vehicle.make || '').toUpperCase(), make: spareOwn(b, t, rig.wy, ownRoll), ownRim: b.car ? null : ownRimFor(b, t, true, 1) }; // (spares match the truck's wheels)
@@ -21079,12 +21087,17 @@ if (!lights.ground.parent) truck.add(lights.ground); // rock-light glow on the g
       const map = new Map();
       model.parts.meshes.forEach((m) => {
         if (m.isSkinnedMesh || m.isInstancedMesh || model.wheelPieces.includes(m)) return;
-        const at = m.geometry.attributes.position; if (!map.has(at)) map.set(at, { attr: at, mesh: m, geos: [], fixed: [], fogs: [] }); map.get(at).geos.push(m.geometry);
+        const at = m.geometry.attributes.position; if (!map.has(at)) map.set(at, { attr: at, mesh: m, geos: [], fixed: [], fogs: [], lamps: [], bump: [] }); map.get(at).geos.push(m.geometry);
         // lamps, glass, grille & mirrors keep their exact factory shape — only the sheet metal flares (the bumper's fog lamps keep
         // their shape too, but ride out with the bumper around them so they stay centred in their pockets)
+        if (/^(head_amber|tail_marker)/.test(m.name)) return; // (a marker lamp set into the fender's lip goes where the lip goes)
         if (BULGE_FIXED.includes(m.userData.zone) || meshMats(m).some((mt) => model.glassMats.includes(mt))) map.get(at).fixed.push(m.geometry);
         if (m.userData.zone === 'fogs' || m.userData.zone === 'fogLens') map.get(at).fogs.push(m.geometry);
+        // (a lamp's edge is its lens: the housing may well run on under the fender)
+        if (BULGE_LAMPS.includes(m.userData.zone)) { const lens = ['headLens', 'headGlass', 'tailGlass'].includes(m.userData.zone) || meshMats(m).some((mt) => model.glassMats.includes(mt)) ? 1 : 0, c = m.geometry; map.get(at).lamps.push([c, lens, m.userData.zone[0]]); }
+        if (['frontBumper', 'fbLower', 'rearBumper'].includes(m.userData.zone)) map.get(at).bump.push(m.geometry);
       });
+      const lampC = new Map(), fogZ = [], hasLens = { h: 0, t: 0 }; map.forEach((e) => e.lamps.forEach((l) => { if (l[1] && hasLens[l[2]] !== undefined) hasLens[l[2]] = 1; }));
       const hq = model.hood && model.hood.pivot.quaternion.clone(); if (hq) { model.hood.pivot.quaternion.identity(); model.holder.updateMatrixWorld(true); } // rest = hood shut
       const v = V(0, 0, 0); updateCutMatrix(); // local → rest-pose body space (independent of lift / drive pitch & roll)
       model.bulge = [...map.values()].map((e) => {
@@ -21092,9 +21105,15 @@ if (!lights.ground.parent) truck.add(lights.ground); // rock-light glow on the g
         for (let i = 0; i < n; i++) { v.fromBufferAttribute(e.attr, i).applyMatrix4(mw); rest[3 * i] = v.x; rest[3 * i + 1] = v.y; rest[3 * i + 2] = v.z; }
         const nAttr = e.geos[0].attributes.normal, keep = new Uint8Array(n);
         e.fixed.forEach((g) => { const ix = g.index; if (ix) for (let k = 0; k < ix.count; k++) keep[ix.getX(k)] = 1; });
-        e.fogs.forEach((g) => { const ix = g.index; if (ix) for (let k = 0; k < ix.count; k++) keep[ix.getX(k)] = 2; }); // (2: moves rigidly with the bumper)
+        e.bump.forEach((g) => { const ix = g.index; if (ix) for (let k = 0; k < ix.count; k++) if (!keep[ix.getX(k)]) keep[ix.getX(k)] = 3; }); // (3: a bumper: out with the fender, never up with its arch)
+        e.fogs.forEach((g) => { const ix = g.index; if (ix) for (let k = 0; k < ix.count; k++) { const j = ix.getX(k); if (keep[j] !== 2) fogZ.push([rest[3 * j], rest[3 * j + 1], rest[3 * j + 2]]); keep[j] = 2; } }); // (2: moves rigidly with the bumper)
+        e.lamps.forEach(([g, lens, kd]) => { if (!lens && (kd === 'h' || kd === 'd' ? hasLens.h : hasLens.t)) return; const ix = g.index; if (ix && !lens) { const P = base.P, lim = P.R0 * 0.6; for (let k = 0; k < ix.count; k++) { const x = rest[3 * ix.getX(k)]; if (x > 0 ? x < P.xF + lim : x > P.xR - lim) return; } } // (one that reaches back over the wheel is no edge you can see)
+          if (ix) for (let k = 0; k < ix.count; k++) { const j = 3 * ix.getX(k), az = Math.abs(rest[j + 2]); lampC.set(`${Math.round(rest[j] / 0.025)},${Math.round(rest[j + 1] / 0.025)},${Math.round(az / 0.025)}`, [rest[j], rest[j + 1], az]); } });
         return { ...e, keep, base: e.attr.array.slice(), rest, inv: new THREE.Matrix3().setFromMatrix4(mw).invert(), nAttr, nBase: nAttr ? nAttr.array.slice() : null };
       });
+      model.bulgeLamps = [...lampC.values()].filter((p) => p[2] > base.P.halfW - 0.45);
+      // (each fog lamp by itself: where one ends and the next begins, across the bumper)
+      model.bulgeFogs = []; fogZ.sort((a, b) => a[2] - b[2]); let run = []; const endRun = () => { if (run.length) model.bulgeFogs.push([0, 1, 2].map((k) => run.reduce((s, p) => s + p[k], 0) / run.length)); run = []; }; fogZ.forEach((p, i) => { if (i && p[2] - fogZ[i - 1][2] > 0.012) endRun(); run.push(p); }); endRun();
       if (hq) { model.hood.pivot.quaternion.copy(hq); model.holder.updateMatrixWorld(true); }
     }
     const P = base.P, info = model.bedInfo || {}, sm = THREE.MathUtils.smoothstep, d = V(0, 0, 0);
@@ -21102,6 +21121,8 @@ if (!lights.ground.parent) truck.add(lights.ground); // rock-light glow on the g
     const cabRear = info.cabRear !== undefined ? info.cabRear : P.xR + 0.9, railY = info.railY !== undefined ? info.railY : P.hoodY - 0.05;
     // (an SUV has no bed: its rear quarter runs from the rear door's arch cut-out back to the bumper, up to the beltline)
     const suv = !!(model.prof && model.prof.suv), qFront = suv ? P.xR + P.R0 + 0.5 : cabRear, qTop = suv ? P.hoodY - 0.05 : railY;
+    // (the widening tapers off toward the lamps & meets them at their edge; a bumper that's no part of the wheel opening only goes out, never up with the arch)
+    const soft = !!(model.prof && model.prof.realLamps), xa = P.xF + P.R0 * 0.8, xb = P.xR - P.R0 * 0.8;
     const offset = (x, y, z) => {
       const az = Math.abs(z); if (az < P.halfW - 0.42) return null;
       const zf = sm(az, P.halfW - 0.42, P.halfW - 0.14); // outer skin moves, inner liners stay → the lip flares
@@ -21111,20 +21132,22 @@ if (!lights.ground.parent) truck.add(lights.ground); // rock-light glow on the g
         out += amt * (1 - sm(r, P.R0 + 0.22, P.R0 + 0.82)) * ends * top;
         if (rise && y > P.wheelY0 - 0.25) { const k = rise * (1 - sm(r, P.R0 + 0.05, P.R0 + 0.34)) * zf; rx += ((x - xc) / r) * k; ry += ((y - P.wheelY0) / r) * k; }
       };
-      if (fb && x > P.cowlX - 0.45) arch(P.xF, fb, fr, sm(x, P.cowlX - 0.42, P.cowlX - 0.12) * (1 - sm(x, P.front - 0.34, P.front - 0.06)), 1 - sm(y, P.hoodY - 0.24, P.hoodY - 0.03));
-      if (rb && x < qFront + 0.02) arch(P.xR, rb, rr, sm(x, P.rear + 0.03, P.rear + 0.3) * (1 - sm(x, qFront - (suv ? 0.3 : 0.22), qFront)), 1 - sm(y, qTop - 0.2, qTop - 0.01));
+      if (fb && x > P.cowlX - 0.45) arch(P.xF, fb, fr, sm(x, P.cowlX - 0.42, P.cowlX - 0.12) * (1 - sm(x, xa, P.front - 0.06)), 1 - sm(y, P.hoodY - 0.24, P.hoodY - 0.03));
+      if (rb && x < qFront + 0.02) arch(P.xR, rb, rr, sm(x, P.rear + 0.03, xb) * (1 - sm(x, qFront - (suv ? 0.3 : 0.22), qFront)), 1 - sm(y, qTop - 0.2, qTop - 0.01));
       if (!out && !rx && !ry) return null;
-      return [rx, ry, Math.sign(z) * out * zf];
+      const far = 0.22; let dm = far * far; for (const p of model.bulgeLamps || []) { const a = p[0] - x; if (a > far || a < -far) continue; const b = p[1] - y, c = p[2] - az, q = a * a + b * b + c * c; if (q < dm) dm = q; }
+      dm = Math.sqrt(dm); const q = sm(dm, 0.004, 0.075), q2 = sm(dm, 0.01, far); // (nothing at a lamp's edge; out again a hand's width behind it, up only well clear of it)
+      return [rx * q2, ry * q2, Math.sign(z) * out * zf * q];
     };
     model.bulgeAt = fb || rb ? offset : null; // (the bedside exhaust flange follows the widened skin)
     model.bulge.forEach((e) => {
       const arr = e.attr.array; arr.set(e.base);
       let moved = false;
-      const fogC = (z) => { const sp = (model.fogSpots || []).find((f) => Math.sign(f[2]) === Math.sign(z)); return sp ? offset(sp[0], sp[1], sp[2]) : null; };
+      const fogC = (z) => { let sp = null; (model.bulgeFogs || []).forEach((f) => { if (!sp || Math.abs(f[2] - z) < Math.abs(sp[2] - z)) sp = f; }); const o = sp ? offset(sp[0], sp[1], sp[2]) : null; return o && soft ? [0, 0, o[2]] : o; };
       if (fb || rb) for (let i = 0; i < e.attr.count; i++) {
         if (e.keep[i] === 1) continue;
         const o = e.keep[i] === 2 ? fogC(e.rest[3 * i + 2]) : offset(e.rest[3 * i], e.rest[3 * i + 1], e.rest[3 * i + 2]); if (!o) continue;
-        d.set(o[0], o[1], o[2]).applyMatrix3(e.inv); arr[3 * i] += d.x; arr[3 * i + 1] += d.y; arr[3 * i + 2] += d.z; moved = true;
+        if (soft && e.keep[i] === 3) d.set(0, 0, o[2]); else d.set(o[0], o[1], o[2]); d.applyMatrix3(e.inv); arr[3 * i] += d.x; arr[3 * i + 1] += d.y; arr[3 * i + 2] += d.z; moved = true;
       }
       e.attr.needsUpdate = true;
       if (e.nAttr) { // smooth normals over every piece that shares the buffers
